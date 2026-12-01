@@ -1075,13 +1075,14 @@ optgroup {
    ========================================= */
 select, input[type="text"], input[type="number"], input[type="date"], input[type="email"], input[type="password"], input[type="tel"], textarea, .form-input {
   width: 100%; 
-  padding: 10px 12px;
+  padding: 8px 12px;
   background-color: #ffffff !important; /* 入力欄は純白背景 */
   color: var(--text-heading) !important;
   border: 1px solid #e2e8f0 !important;
   border-radius: 2px !important; /* ほぼ直角 */
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   font-weight: var(--fw-normal);
+  line-height: 1.5;
   transition: all 0.2s ease;
   box-sizing: border-box;
 }
@@ -1093,7 +1094,7 @@ select, input[type="text"], input[type="number"], input[type="date"], input[type
 }
 
 select { cursor: pointer; }
-select option { background-color: #ffffff; color: var(--text-heading); padding: 10px; }
+select option { background-color: #ffffff; color: var(--text-heading); padding: 8px 10px; }
 
 /* フォーカス時のハイライト（青枠） */
 select:focus, input:focus, textarea:focus { 
@@ -9220,12 +9221,13 @@ th.sort-active .sort-icon {
 .member-modal-body select,
 .member-modal-body .form-input {
   width: 100%;
-  padding: 10px 12px;
+  padding: 8px 12px;
   background-color: #ffffff !important;
   color: var(--text-heading) !important;
   border: 1px solid #e2e8f0 !important;
   border-radius: 2px !important;
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
   box-sizing: border-box;
 }
 
@@ -10094,12 +10096,13 @@ a.btn-member-modal-save:hover {
 .equipment-modal-body select,
 .equipment-modal-body .form-input {
   width: 100%;
-  padding: 10px 12px;
+  padding: 8px 12px;
   background-color: #ffffff !important;
   color: var(--text-heading) !important;
   border: 1px solid #e2e8f0 !important;
   border-radius: var(--radius) !important;
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
   box-sizing: border-box;
 }
 
@@ -12923,7 +12926,7 @@ textarea.comment-textarea:active {
           </a>
           <a class="nav-item" id="navItemBulletin" onclick="switchTab('bulletin')">
             <span class="material-symbols-outlined mr-3">article</span>
-            活動記録
+            投稿
           </a>
           <a class="nav-item" onclick="switchTab('ranking')">
             <span class="material-symbols-outlined mr-3">leaderboard</span>
