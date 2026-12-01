@@ -630,7 +630,17 @@
 
         // スコアピル
         const scorePill = cardNode.querySelector('.pm-score-pill');
-        scorePill.textContent = `${match.myScore} - ${match.oppScore}`;
+        scorePill.replaceChildren();
+        const myScoreSpan = document.createElement('span');
+        myScoreSpan.textContent = String(match.myScore);
+        const hyphenSpan = document.createElement('span');
+        hyphenSpan.className = 'score-hyphen-sm';
+        hyphenSpan.textContent = '-';
+        const oppScoreSpan = document.createElement('span');
+        oppScoreSpan.textContent = String(match.oppScore);
+        scorePill.appendChild(myScoreSpan);
+        scorePill.appendChild(hyphenSpan);
+        scorePill.appendChild(oppScoreSpan);
         if (match.result === '勝利') {
           scorePill.classList.add('pm-score-win');
         } else if (match.result === '敗北') {

@@ -323,15 +323,12 @@
   text-align: left;
 }
 
-.score-hyphen {
-  margin: 0 6px;
-  opacity: 0.5;
-  font-weight: var(--fw-medium);
-}
-
+.score-hyphen,
 .score-hyphen-sm {
-  margin: 0 6px;
-  opacity: 0.5;
+  margin: 0 5px;
+  color: var(--text-main);
+  opacity: 0.65;
+  font-weight: var(--fw-medium);
 }
 
 /* 試合一覧カードのレイアウト */
