@@ -143,13 +143,9 @@
         return { master, reqLevel };
       }).filter(Boolean);
 
-      // REQUIRED_EITHER（練習時の水色/黄色ビブス等）のグループ充足判定
+      // REQUIRED_EITHER（練習時の水色/黄色ビブス等）の統合・充足判定
       const eitherEntries = activeEntries.filter(e => e.reqLevel === 'REQUIRED_EITHER');
-      const eitherCovered = eitherEntries.length > 0 && eitherEntries.some(({ master }) => {
-        if (resolvedByCode[master.equipment_code]) return true;
-        const codeItems = itemsByCode[master.equipment_code] || [];
-        return codeItems.some(it => getMemberAttStatus(it.member_id) === 'yes');
-      });
+      let eitherGroupHandled = false;
 
       // ボール合算カウント（チーム所有＋個人所有）
       const ballCodes = ['BALL_TEAM', 'BALL_PERSONAL'];
@@ -157,7 +153,88 @@
         return sum + (itemsByCode[code] || []).filter(it => getMemberAttStatus(it.member_id) === 'yes').length;
       }, 0);
 
-      const equipmentStatus = activeEntries.map(({ master, reqLevel }) => {
+      const equipmentStatus = [];
+      activeEntries.forEach(({ master, reqLevel }) => {
+        if (reqLevel === 'REQUIRED_EITHER') {
+          if (eitherGroupHandled) return;
+          eitherGroupHandled = true;
+
+          const groupAttendingNames = [];
+          const groupResolvedNames = [];
+          let groupResolvedId = null;
+          let groupExplicitNo = false;
+          let groupItemCount = 0;
+
+          eitherEntries.forEach(entry => {
+            const eCode = entry.master.equipment_code;
+            const eItems = itemsByCode[eCode] || [];
+            groupItemCount += eItems.length;
+
+            const eResolved = resolvedByCode[eCode];
+            if (eResolved) {
+              if (!groupResolvedId) groupResolvedId = eResolved.assignedMemberId;
+              if (eResolved.assignedMemberName && !groupResolvedNames.includes(eResolved.assignedMemberName)) {
+                groupResolvedNames.push(eResolved.assignedMemberName);
+              }
+            }
+
+            eItems.forEach(it => {
+              const st = getMemberAttStatus(it.member_id);
+              const mem = idToMember && it.member_id ? idToMember[it.member_id] : null;
+              if (st === 'yes' && mem && mem.name && !groupAttendingNames.includes(mem.name)) {
+                groupAttendingNames.push(mem.name);
+              } else if (st === 'no') {
+                groupExplicitNo = true;
+              }
+            });
+          });
+
+          const preferredEntry = eitherEntries.find(e => (itemsByCode[e.master.equipment_code] || []).length > 0) || eitherEntries[0];
+          const allBibs = eitherEntries.every(e => String(e.master.equipment_code || '').startsWith('BIBS_') || String(e.master.name || '').includes('ビブス'));
+          const groupName = allBibs ? 'ビブス' : eitherEntries.map(e => e.master.name).join(' / ');
+          const groupCode = preferredEntry.master.equipment_code;
+          const groupRuleType = preferredEntry.master.rule_type || 'ROTATION';
+
+          if (groupResolvedNames.length > 0) {
+            equipmentStatus.push({
+              code: groupCode,
+              name: groupName,
+              ruleType: groupRuleType,
+              count: 0,
+              isAlert: false,
+              alertLevel: 'NONE',
+              isResolved: true,
+              assignedMemberId: groupResolvedId,
+              assignedMemberName: groupResolvedNames.join(', ')
+            });
+          } else if (groupAttendingNames.length > 0) {
+            equipmentStatus.push({
+              code: groupCode,
+              name: groupName,
+              ruleType: groupRuleType,
+              count: 0,
+              isAlert: false,
+              alertLevel: 'NONE',
+              isResolved: false,
+              assignedMemberId: null,
+              assignedMemberName: groupAttendingNames.join(', ')
+            });
+          } else {
+            equipmentStatus.push({
+              code: groupCode,
+              name: groupName,
+              ruleType: groupRuleType,
+              count: 0,
+              isAlert: true,
+              alertLevel: (groupExplicitNo || groupItemCount === 0) ? 'RED' : 'YELLOW',
+              isResolved: false,
+              assignedMemberId: null,
+              assignedMemberName: '不在'
+            });
+          }
+          return;
+        }
+
         const code = master.equipment_code;
         const ruleType = master.rule_type || 'ROTATION';
         const codeItems = itemsByCode[code] || [];
@@ -187,7 +264,7 @@
             isAlert = true;
             alertLevel = 'YELLOW';
           }
-          return {
+          equipmentStatus.push({
             code,
             name: master.name,
             ruleType,
@@ -197,11 +274,12 @@
             isResolved: Boolean(resolved),
             assignedMemberId: resolved ? resolved.assignedMemberId : null,
             assignedMemberName: resolved ? resolved.assignedMemberName : (attendingNames.length > 0 ? attendingNames.join(', ') : null)
-          };
+          });
+          return;
         }
 
         if (resolved) {
-          return {
+          equipmentStatus.push({
             code,
             name: master.name,
             ruleType,
@@ -211,11 +289,12 @@
             isResolved: true,
             assignedMemberId: resolved.assignedMemberId,
             assignedMemberName: resolved.assignedMemberName
-          };
+          });
+          return;
         }
 
         if (attendingNames.length > 0) {
-          return {
+          equipmentStatus.push({
             code,
             name: master.name,
             ruleType,
@@ -225,7 +304,8 @@
             isResolved: false,
             assignedMemberId: null,
             assignedMemberName: attendingNames.join(', ')
-          };
+          });
+          return;
         }
 
         let isAlert = false;
@@ -233,15 +313,12 @@
         if (reqLevel === 'REQUIRED') {
           isAlert = true;
           alertLevel = (hasExplicitNoHolder || codeItems.length === 0) ? 'RED' : 'YELLOW';
-        } else if (reqLevel === 'REQUIRED_EITHER' && !eitherCovered) {
-          isAlert = true;
-          alertLevel = hasExplicitNoHolder ? 'RED' : 'YELLOW';
         } else if (reqLevel === 'RECOMMENDED') {
           isAlert = true;
           alertLevel = 'YELLOW';
         }
 
-        return {
+        equipmentStatus.push({
           code,
           name: master.name,
           ruleType,
@@ -251,7 +328,7 @@
           isResolved: false,
           assignedMemberId: null,
           assignedMemberName: '不在'
-        };
+        });
       });
 
       return {
