@@ -3741,17 +3741,39 @@ html.no-scroll {
 .result-score,
 .match-score {
   font-size: var(--fs-lg);
-  font-weight: var(--fw-bold);
-  padding: 4px 12px;
-  border-radius: 6px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
   text-align: center;
-  min-width: 80px;
+  min-width: 72px;
   margin: 0 8px;
+  background: transparent !important;
+  border: none !important;
 }
 
-.result-score.win, .match-score.win { color: #16a34a !important; background: #f0fdf4 !important; border: 1px solid #86efac !important; }
-.result-score.lose, .match-score.lose { color: #dc2626 !important; background: #fef2f2 !important; border: 1px solid #fca5a5 !important; }
-.result-score.draw, .match-score.draw { color: var(--text-main) !important; background: #f8fafc !important; border: 1px solid #cbd5e1 !important; }
+.result-score.win, .match-score.win,
+.match-card-score-box.win,
+.modal-score-box.win {
+  background: transparent !important;
+  border: none !important;
+  color: #16a34a !important;
+}
+
+.result-score.lose, .match-score.lose,
+.match-card-score-box.lose,
+.modal-score-box.lose {
+  background: transparent !important;
+  border: none !important;
+  color: #dc2626 !important;
+}
+
+.result-score.draw, .match-score.draw,
+.match-card-score-box.draw,
+.modal-score-box.draw {
+  background: transparent !important;
+  border: none !important;
+  color: var(--text-main) !important;
+}
 
 
 /* =========================================
@@ -3945,67 +3967,31 @@ html.no-scroll {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 3px 12px;
-  font-size: var(--fs-md);
-  font-weight: var(--fw-bold);
-  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
+  background: transparent !important;
+  border: none !important;
   color: var(--text-main);
-  min-width: 68px;
-}
-
-.match-card-score-box.win {
-  background: #f0fdf4 !important;
-  border: 1px solid #86efac !important;
-  color: #16a34a !important;
-}
-
-.match-card-score-box.lose {
-  background: #fef2f2 !important;
-  border: 1px solid #fca5a5 !important;
-  color: #dc2626 !important;
-}
-
-.match-card-score-box.draw {
-  background: #f8fafc !important;
-  border: 1px solid #cbd5e1 !important;
-  color: var(--text-main) !important;
+  min-width: 64px;
 }
 
 .modal-score-box {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 4px 14px;
-  border-radius: 6px;
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-bold);
+  padding: 2px 8px;
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
-  min-width: 72px;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
+  min-width: 68px;
+  background: transparent !important;
+  border: none !important;
   color: var(--text-main);
   flex-shrink: 0;
-}
-
-.modal-score-box.win {
-  background: #f0fdf4 !important;
-  border: 1px solid #86efac !important;
-  color: #16a34a !important;
-}
-
-.modal-score-box.lose {
-  background: #fef2f2 !important;
-  border: 1px solid #fca5a5 !important;
-  color: #dc2626 !important;
-}
-
-.modal-score-box.draw {
-  background: #f8fafc !important;
-  border: 1px solid #cbd5e1 !important;
-  color: var(--text-main) !important;
 }
 
 @media (max-width: 600px) {
@@ -4016,9 +4002,9 @@ html.no-scroll {
     gap: 8px !important;
   }
   .modal-score-box {
-    padding: 3px 10px !important;
+    padding: 2px 6px !important;
     font-size: var(--fs-lg) !important;
-    min-width: 64px !important;
+    min-width: 60px !important;
   }
   .modal-score-board .team-name {
     font-size: var(--fs-sm) !important;
@@ -4267,12 +4253,12 @@ html.no-scroll {
     align-items: center;
     justify-content: center;
     line-height: 1;
-    padding: 0 14px;
+    padding: 0 8px;
     box-sizing: border-box;
-    font-size: var(--fs-md);
-    font-weight: var(--fw-bold);
+    font-size: var(--fs-lg);
+    font-weight: 800;
     flex-shrink: 0;
-    margin: 0 14px;
+    margin: 0 10px;
   }
 
   .match-team {
