@@ -48,8 +48,8 @@
   --text-muted: #64748b;     /* 補助テキスト（説明文など・基準グレーと同系） */
   --text-subtle: #94a3b8;    /* 薄い補助グレー（順位・背番号・プレースホルダー系） */
   --border-color: #e2e8f0;   /* 境界線 */
-  --primary: #2563eb;        /* アクセントのブルー */
-  --primary-hover: #1d4ed8;  /* ホバー時のブルー */
+  --primary: #0077c7;        /* アクセントのブルー */
+  --primary-hover: #005e9e;  /* ホバー時のブルー */
   --radius: 4px;             /* 角丸 */
   --sidebar-height: 56px;    /* スマホ上部固定ヘッダーの実測値基準（JSで動的更新） */
   --font-sans: 'Inter', 'Noto Sans JP', sans-serif;
@@ -165,7 +165,7 @@ optgroup {
   .header-user-icon-btn.is-touch-active {
     background: #eff6ff;
     transform: translateY(-1px);
-    box-shadow: 0 3px 8px rgba(37, 99, 235, 0.18);
+    box-shadow: 0 3px 8px rgba(0, 119, 199, 0.18);
   }
 
   .header-user-icon-btn .material-symbols-outlined {
@@ -445,7 +445,7 @@ optgroup {
 .profile-avatar-preview-box.is-touch-active {
   border-color: var(--primary);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 4px 12px rgba(0, 119, 199, 0.18);
 }
 
 .profile-avatar-placeholder {
@@ -491,7 +491,7 @@ optgroup {
 .btn-avatar-select.is-touch-active {
   background: #dbeafe;
   transform: translateY(-1px);
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.14);
+  box-shadow: 0 2px 6px rgba(0, 119, 199, 0.14);
 }
 
 .btn-avatar-select:active:not(.is-touch-active) {
@@ -749,7 +749,7 @@ optgroup {
     background-color: var(--primary) !important;
     color: #ffffff !important;
     font-weight: var(--fw-bold);
-    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    box-shadow: 0 2px 6px rgba(0, 119, 199, 0.25);
     border-bottom: none !important;
   }
 
@@ -1152,24 +1152,24 @@ select:focus, input:focus, textarea:focus {
   width: 100% !important;
   height: 38px !important;
   padding: 0 16px !important;
-  background-color: var(--primary, #2563eb) !important;
+  background-color: var(--primary, #0077c7) !important;
   color: #ffffff !important;
-  border: 1px solid var(--primary, #2563eb) !important;
+  border: 1px solid var(--primary, #0077c7) !important;
   border-radius: 6px !important;
   font-size: var(--fs-sm) !important;
   font-weight: var(--fw-medium) !important;
   line-height: 1 !important;
   cursor: pointer !important;
   transition: all 0.15s ease !important;
-  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2) !important;
+  box-shadow: 0 1px 2px rgba(0, 119, 199, 0.2) !important;
   box-sizing: border-box !important;
   text-decoration: none !important;
   white-space: nowrap !important;
 }
 .btn-primary-action:hover:not(:disabled),
 .btn-primary-action.is-touch-active:not(:disabled) {
-  background-color: var(--primary-hover, #0369a1) !important;
-  border-color: var(--primary-hover, #0369a1) !important;
+  background-color: var(--primary-hover, #005e9e) !important;
+  border-color: var(--primary-hover, #005e9e) !important;
   transform: translateY(-1px);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important;
 }
@@ -2713,11 +2713,11 @@ html.no-scroll {
   background: #05b34c;
 }
 .btn-notif-push {
-  background: var(--primary, #0284c7);
+  background: var(--primary, #0077c7);
   color: #ffffff;
 }
 .btn-notif-push:hover {
-  background: #0369a1;
+  background: var(--primary-hover, #005e9e);
 }
 .profile-line-code-box {
   margin: 8px 0 6px;
@@ -2888,9 +2888,9 @@ html.no-scroll {
   justify-content: center !important;
   width: 100% !important;
   padding: 11px 16px !important;
-  background-color: var(--primary, #0284c7) !important;
+  background-color: var(--primary, #0077c7) !important;
   color: #ffffff !important;
-  border: 1px solid var(--primary, #0284c7) !important;
+  border: 1px solid var(--primary, #0077c7) !important;
   border-radius: var(--radius, 4px) !important;
   font-size: var(--fs-sm) !important;
   font-weight: var(--fw-medium) !important;
@@ -2901,8 +2901,8 @@ html.no-scroll {
 }
 #btnSaveNotificationSettings:hover:not(:disabled),
 #btnSaveNotificationSettings.is-touch-active:not(:disabled) {
-  background-color: var(--primary-hover, #0369a1) !important;
-  border-color: var(--primary-hover, #0369a1) !important;
+  background-color: var(--primary-hover, #005e9e) !important;
+  border-color: var(--primary-hover, #005e9e) !important;
   transform: translateY(-1px);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important;
 }
@@ -6207,7 +6207,7 @@ th.sort-active .sort-icon {
 }
 
 .cal-today-btn {
-  background: rgba(37, 99, 235, 0.1);
+  background: rgba(0, 119, 199, 0.1);
   border: 1px solid var(--primary);
   color: var(--primary);
   font-size: var(--fs-sm);
@@ -6226,7 +6226,7 @@ th.sort-active .sort-icon {
   background: var(--primary);
   color: #ffffff;
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 119, 199, 0.2);
 }
 
 .cal-today-btn:active:not(.is-touch-active) {
@@ -6251,7 +6251,7 @@ th.sort-active .sort-icon {
   background: var(--primary-hover);
   border-color: var(--primary-hover);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 4px 12px rgba(0, 119, 199, 0.25);
 }
 
 .btn-cal-add-event:active:not(.is-touch-active) {
@@ -6274,7 +6274,7 @@ th.sort-active .sort-icon {
 .btn-primary-sm.is-touch-active {
   background: var(--primary-hover);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 119, 199, 0.2);
 }
 
 .btn-primary-sm:active:not(.is-touch-active) {
@@ -7465,10 +7465,10 @@ th.sort-active .sort-icon {
 }
 
 .btn-attend-choice.btn-attend-yes.active {
-  background: #0284c7 !important;
-  border-color: #0284c7 !important;
+  background: var(--primary, #0077c7) !important;
+  border-color: var(--primary, #0077c7) !important;
   color: #ffffff !important;
-  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+  box-shadow: 0 2px 6px rgba(0, 119, 199, 0.25);
 }
 
 .btn-attend-choice.btn-attend-no.active {
@@ -7502,7 +7502,7 @@ th.sort-active .sort-icon {
   box-sizing: border-box;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 1px 2px rgba(0, 119, 199, 0.2);
   transition: all 0.15s ease;
 }
 
@@ -8031,7 +8031,7 @@ th.sort-active .sort-icon {
   background: rgba(0,0,0,0.05);
 }
 
-.btn-inline-yes.active { background: #0284c7 !important; color: white !important; }
+.btn-inline-yes.active { background: var(--primary, #0077c7) !important; color: white !important; }
 .btn-inline-no.active { background: #dc2626 !important; color: white !important; }
 .btn-inline-maybe.active { background: #64748b !important; color: white !important; }
 
@@ -8263,7 +8263,7 @@ th.sort-active .sort-icon {
   border-radius: var(--radius);
   cursor: pointer;
   transition: all 0.15s ease;
-  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 1px 3px rgba(0, 119, 199, 0.25);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -8273,7 +8273,7 @@ th.sort-active .sort-icon {
   background: var(--primary-hover);
   border-color: var(--primary-hover);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 4px 12px rgba(0, 119, 199, 0.25);
 }
 
 .btn-add-member:active:not(.is-touch-active) {
@@ -9310,7 +9310,7 @@ a.btn-member-modal-save {
   white-space: nowrap;
   flex-shrink: 0;
   transition: all 0.15s ease;
-  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 1px 2px rgba(0, 119, 199, 0.2);
   text-decoration: none !important;
 }
 
@@ -9704,7 +9704,7 @@ a.btn-member-modal-save:hover {
   border-radius: var(--radius);
   cursor: pointer;
   transition: all 0.15s ease;
-  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 1px 3px rgba(0, 119, 199, 0.25);
   white-space: nowrap;
 }
 
@@ -9713,7 +9713,7 @@ a.btn-member-modal-save:hover {
   background: var(--primary-hover);
   border-color: var(--primary-hover);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 4px 12px rgba(0, 119, 199, 0.25);
 }
 
 .btn-add-equipment:active:not(.is-touch-active) {
@@ -10218,7 +10218,7 @@ a.btn-member-modal-save:hover {
   white-space: nowrap;
   flex-shrink: 0;
   transition: all 0.15s ease;
-  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 1px 2px rgba(0, 119, 199, 0.2);
 }
 
 .btn-equipment-modal-save:hover {
@@ -10673,7 +10673,7 @@ a.btn-member-modal-save:hover {
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   cursor: pointer;
-  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 1px 3px rgba(0, 119, 199, 0.2);
   transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
@@ -10685,7 +10685,7 @@ a.btn-member-modal-save:hover {
 .btn-create-post.is-touch-active {
   background-color: var(--primary-hover);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 4px 12px rgba(0, 119, 199, 0.25);
 }
 
 .btn-create-post:active:not(.is-touch-active) {
@@ -11698,7 +11698,7 @@ textarea.comment-textarea:active {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: var(--primary, #0284c7);
+  background: var(--primary, #0077c7);
   color: #ffffff;
   border: none;
   padding: 6px 14px;
@@ -11710,7 +11710,7 @@ textarea.comment-textarea:active {
 }
 
 .btn-comment-submit:hover:not(:disabled) {
-  background: var(--primary-hover, #0369a1);
+  background: var(--primary-hover, #005e9e);
 }
 
 .btn-comment-submit:disabled {
@@ -11844,9 +11844,9 @@ textarea.comment-textarea:active {
 .header-bell-btn.is-touch-active {
   background: #eff6ff;
   border-color: #bfdbfe;
-  color: var(--primary, #2563eb);
+  color: var(--primary, #0077c7);
   transform: translateY(-1px);
-  box-shadow: 0 3px 8px rgba(37, 99, 235, 0.16);
+  box-shadow: 0 3px 8px rgba(0, 119, 199, 0.16);
 }
 
 .header-bell-btn .material-symbols-outlined {
@@ -12033,7 +12033,7 @@ textarea.comment-textarea:active {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #2563eb;
+  background: var(--primary, #0077c7);
   margin-top: 7px;
   flex-shrink: 0;
 }
@@ -12259,7 +12259,7 @@ textarea.comment-textarea:active {
 }
 
 .notif-toggle-switch input:checked+.notif-toggle-slider {
-  background-color: #2563eb;
+  background-color: var(--primary, #0077c7);
 }
 
 .notif-toggle-switch.is-external input:checked+.notif-toggle-slider {
