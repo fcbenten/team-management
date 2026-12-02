@@ -13,8 +13,8 @@
   --text-muted: #64748b;     /* 補助テキスト（説明文など・基準グレーと同系） */
   --text-subtle: #94a3b8;    /* 薄い補助グレー（順位・背番号・プレースホルダー系） */
   --border-color: #e2e8f0;   /* 境界線 */
-  --primary: #2563eb;        /* アクセントのブルー */
-  --primary-hover: #1d4ed8;  /* ホバー時のブルー */
+  --primary: #0077c7;        /* アクセントのブルー */
+  --primary-hover: #005e9e;  /* ホバー時のブルー */
   --radius: 4px;             /* 角丸 */
   --sidebar-height: 56px;    /* スマホ上部固定ヘッダーの実測値基準（JSで動的更新） */
   --font-sans: 'Inter', 'Noto Sans JP', sans-serif;
@@ -130,7 +130,7 @@ optgroup {
   .header-user-icon-btn.is-touch-active {
     background: #eff6ff;
     transform: translateY(-1px);
-    box-shadow: 0 3px 8px rgba(37, 99, 235, 0.18);
+    box-shadow: 0 3px 8px rgba(0, 119, 199, 0.18);
   }
 
   .header-user-icon-btn .material-symbols-outlined {
@@ -410,7 +410,7 @@ optgroup {
 .profile-avatar-preview-box.is-touch-active {
   border-color: var(--primary);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 4px 12px rgba(0, 119, 199, 0.18);
 }
 
 .profile-avatar-placeholder {
@@ -456,7 +456,7 @@ optgroup {
 .btn-avatar-select.is-touch-active {
   background: #dbeafe;
   transform: translateY(-1px);
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.14);
+  box-shadow: 0 2px 6px rgba(0, 119, 199, 0.14);
 }
 
 .btn-avatar-select:active:not(.is-touch-active) {
@@ -714,7 +714,7 @@ optgroup {
     background-color: var(--primary) !important;
     color: #ffffff !important;
     font-weight: var(--fw-bold);
-    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    box-shadow: 0 2px 6px rgba(0, 119, 199, 0.25);
     border-bottom: none !important;
   }
 

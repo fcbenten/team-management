@@ -231,7 +231,7 @@
 }
 
 .cal-today-btn {
-  background: rgba(37, 99, 235, 0.1);
+  background: rgba(0, 119, 199, 0.1);
   border: 1px solid var(--primary);
   color: var(--primary);
   font-size: var(--fs-sm);
@@ -250,7 +250,7 @@
   background: var(--primary);
   color: #ffffff;
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 119, 199, 0.2);
 }
 
 .cal-today-btn:active:not(.is-touch-active) {
@@ -275,7 +275,7 @@
   background: var(--primary-hover);
   border-color: var(--primary-hover);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 4px 12px rgba(0, 119, 199, 0.25);
 }
 
 .btn-cal-add-event:active:not(.is-touch-active) {
@@ -298,7 +298,7 @@
 .btn-primary-sm.is-touch-active {
   background: var(--primary-hover);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 119, 199, 0.2);
 }
 
 .btn-primary-sm:active:not(.is-touch-active) {
@@ -1489,10 +1489,10 @@
 }
 
 .btn-attend-choice.btn-attend-yes.active {
-  background: #0284c7 !important;
-  border-color: #0284c7 !important;
+  background: var(--primary, #0077c7) !important;
+  border-color: var(--primary, #0077c7) !important;
   color: #ffffff !important;
-  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+  box-shadow: 0 2px 6px rgba(0, 119, 199, 0.25);
 }
 
 .btn-attend-choice.btn-attend-no.active {
@@ -1526,7 +1526,7 @@
   box-sizing: border-box;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 1px 2px rgba(0, 119, 199, 0.2);
   transition: all 0.15s ease;
 }
 
@@ -2055,7 +2055,7 @@
   background: rgba(0,0,0,0.05);
 }
 
-.btn-inline-yes.active { background: #0284c7 !important; color: white !important; }
+.btn-inline-yes.active { background: var(--primary, #0077c7) !important; color: white !important; }
 .btn-inline-no.active { background: #dc2626 !important; color: white !important; }
 .btn-inline-maybe.active { background: #64748b !important; color: white !important; }
 

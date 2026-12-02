@@ -299,11 +299,11 @@
   background: #05b34c;
 }
 .btn-notif-push {
-  background: var(--primary, #0284c7);
+  background: var(--primary, #0077c7);
   color: #ffffff;
 }
 .btn-notif-push:hover {
-  background: #0369a1;
+  background: var(--primary-hover, #005e9e);
 }
 .profile-line-code-box {
   margin: 8px 0 6px;
@@ -474,9 +474,9 @@
   justify-content: center !important;
   width: 100% !important;
   padding: 11px 16px !important;
-  background-color: var(--primary, #0284c7) !important;
+  background-color: var(--primary, #0077c7) !important;
   color: #ffffff !important;
-  border: 1px solid var(--primary, #0284c7) !important;
+  border: 1px solid var(--primary, #0077c7) !important;
   border-radius: var(--radius, 4px) !important;
   font-size: var(--fs-sm) !important;
   font-weight: var(--fw-medium) !important;
@@ -487,8 +487,8 @@
 }
 #btnSaveNotificationSettings:hover:not(:disabled),
 #btnSaveNotificationSettings.is-touch-active:not(:disabled) {
-  background-color: var(--primary-hover, #0369a1) !important;
-  border-color: var(--primary-hover, #0369a1) !important;
+  background-color: var(--primary-hover, #005e9e) !important;
+  border-color: var(--primary-hover, #005e9e) !important;
   transform: translateY(-1px);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important;
 }
