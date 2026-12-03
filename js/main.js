@@ -191,6 +191,8 @@
   }
   window.applyInitialActiveTab = applyInitialActiveTab;
 
+  let handledOAuthCallbackOnStartup = false;
+
   window.addEventListener('DOMContentLoaded', function() {
     // 0. Google OAuth リダイレクトコールバック（?code=...）のチェック（PWAネイティブ完結）
     const isOAuthCallback = checkOAuthCallbackOnLoad();
@@ -198,6 +200,7 @@
       applyInitialActiveTab();
       updateMobileHeaderHeight();
       updateNavScrollIndicators();
+      initLoginFormListeners();
       return;
     }
 
@@ -277,6 +280,9 @@
     initPullToRefresh();
     initAvatarLightbox();
     initSwipeTabNavigation();
+    if (handledOAuthCallbackOnStartup) {
+      return;
+    }
     // 1. ローカルストレージにログインセッションが残っているか確認
     let savedUser = null;
     try {
@@ -601,6 +607,8 @@
       }
       return false;
     }
+
+    handledOAuthCallbackOnStartup = true;
 
     // URLから認可コードパラメータを即座に消去
     history.replaceState(null, '', window.location.pathname + window.location.hash);
