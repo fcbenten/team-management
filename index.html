@@ -2966,25 +2966,38 @@ html.no-scroll {
 }
 
 /* --- プロフィールモーダル内 ログアウトボタン --- */
+.profile-logout-area {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: center;
+}
 .btn-logout {
-  display: flex !important;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  background: #fff !important;
-  border: 1px solid #fca5a5 !important;
-  color: #ef4444 !important;
-  font-weight: var(--fw-medium) !important;
-  font-size: var(--fs-sm) !important;
-  padding: 9px 16px !important;
-  border-radius: 6px !important;
+  gap: 5px;
+  height: 34px;
+  padding: 0 16px;
+  background: #ffffff;
+  border: 1px solid #fca5a5;
+  color: #dc2626;
+  font-weight: var(--fw-medium);
+  font-size: var(--fs-xs);
+  line-height: 1;
+  border-radius: 6px;
   cursor: pointer;
-  transition: all 0.2s ease;
-  margin-bottom: 0 !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
-.btn-logout:hover {
-  background: #fef2f2 !important;
-  border-color: #f87171 !important;
+.btn-logout .material-symbols-outlined {
+  font-size: 16px;
+  line-height: 1;
+}
+.btn-logout:hover,
+.btn-logout.is-touch-active {
+  background: #fef2f2;
+  border-color: #f87171;
 }
 
 /* --- Googleアカウント強制連携モーダル --- */
@@ -8193,7 +8206,7 @@ th.sort-active .sort-icon {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 24px;
+  min-height: 30px;
   box-sizing: border-box;
   padding: 3px 10px;
   border-radius: var(--radius);
@@ -8244,7 +8257,9 @@ th.sort-active .sort-icon {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 3px 9px;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 8px;
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   border-radius: var(--radius);
@@ -8254,7 +8269,9 @@ th.sort-active .sort-icon {
   color: #ffffff;
   box-shadow: 0 1px 3px rgba(220, 38, 38, 0.35);
   transition: all 0.15s ease;
-  line-height: 1.2;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
   margin-left: 6px;
 }
 
@@ -12491,17 +12508,25 @@ textarea.comment-textarea:active {
           <span class="material-symbols-outlined profile-settings-nav-icon">settings</span>
           <span class="profile-settings-nav-text">
             <span class="profile-settings-nav-title">設定</span>
-            <span class="profile-settings-nav-desc">通知・パスワード・ログアウト</span>
+            <span class="profile-settings-nav-desc">通知・パスワード変更</span>
           </span>
         </span>
         <span class="material-symbols-outlined profile-settings-nav-arrow">chevron_right</span>
       </button>
+
+      <!-- ログアウト（プロフィール画面内・スクロール連動） -->
+      <div class="profile-logout-area">
+        <button type="button" class="btn-logout" onclick="openLogoutModal(event)">
+          <span class="material-symbols-outlined">logout</span>
+          <span>ログアウト</span>
+        </button>
+      </div>
     </div>
   </div>
 </div>
 
 <!-- =========================================
-     設定モーダル（通知設定、パスワード変更、ログアウト）
+     設定モーダル（通知設定、パスワード変更）
      ========================================= -->
 <div id="userSettingsModal" class="modal-overlay" onclick="closeUserSettingsModal(event)">
   <div class="modal-content profile-modal-content settings-modal-content">
@@ -12655,11 +12680,6 @@ textarea.comment-textarea:active {
           <button type="button" class="btn btn-primary-action w-full pw-submit-btn" onclick="handlePasswordChange()">パスワードを更新</button>
         </div>
       </div>
-    </div>
-    <div class="modal-footer profile-modal-footer">
-      <button type="button" class="btn btn-logout w-full" onclick="openLogoutModal(event)">
-        <span class="material-symbols-outlined mr-2">logout</span>ログアウト
-      </button>
     </div>
   </div>
 </div>
