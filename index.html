@@ -2416,11 +2416,24 @@ html.no-scroll {
    🏠 メイン画面 (index.html) 専用スタイル
    ========================================= */
 
-/* --- パスワード変更セクション (プロフィールモーダル内) --- */
+/* --- パスワード変更セクション (専用モーダル内) --- */
 .pw-section {
   margin-top: 20px;
   padding-top: 16px;
   border-top: 1px solid var(--border-color);
+}
+.pw-section.pw-section-standalone {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.settings-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.settings-menu-list .profile-settings-nav-btn {
+  margin-top: 0;
 }
 .pw-section-title {
   font-size: var(--fs-md);
@@ -12524,7 +12537,7 @@ textarea.comment-textarea:active {
 </div>
 
 <!-- =========================================
-     設定モーダル（通知設定、パスワード変更）
+     設定メニューモーダル（通知設定 / パスワード変更の選択）
      ========================================= -->
 <div id="userSettingsModal" class="modal-overlay" onclick="closeUserSettingsModal(event)">
   <div class="modal-content profile-modal-content settings-modal-content">
@@ -12538,9 +12551,49 @@ textarea.comment-textarea:active {
       <button type="button" class="modal-close" onclick="closeUserSettingsModal(event)">&times;</button>
     </div>
     <div class="modal-body profile-modal-body settings-modal-body">
-      <!-- 通知設定セクション -->
+      <div class="settings-menu-list">
+        <button type="button" id="btnOpenNotificationSettings" class="profile-settings-nav-btn" onclick="openUserNotificationSettingsModal(event)">
+          <span class="profile-settings-nav-left">
+            <span class="material-symbols-outlined profile-settings-nav-icon">notifications</span>
+            <span class="profile-settings-nav-text">
+              <span class="profile-settings-nav-title">通知設定</span>
+              <span class="profile-settings-nav-desc">LINE・プッシュ通知・受け取る項目</span>
+            </span>
+          </span>
+          <span class="material-symbols-outlined profile-settings-nav-arrow">chevron_right</span>
+        </button>
+
+        <button type="button" id="btnOpenPasswordSettings" class="profile-settings-nav-btn" onclick="openUserPasswordSettingsModal(event)">
+          <span class="profile-settings-nav-left">
+            <span class="material-symbols-outlined profile-settings-nav-icon">lock</span>
+            <span class="profile-settings-nav-text">
+              <span class="profile-settings-nav-title">パスワード変更</span>
+              <span class="profile-settings-nav-desc">ログインパスワードの更新</span>
+            </span>
+          </span>
+          <span class="material-symbols-outlined profile-settings-nav-arrow">chevron_right</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================
+     通知設定モーダル（設定メニューから遷移）
+     ========================================= -->
+<div id="userNotificationSettingsModal" class="modal-overlay" onclick="closeUserNotificationSettingsModal(event)">
+  <div class="modal-content profile-modal-content settings-modal-content">
+    <div class="modal-header settings-modal-header">
+      <div class="settings-modal-header-left">
+        <button type="button" class="modal-back-btn" onclick="backToUserSettingsModal('userNotificationSettingsModal', event)" aria-label="設定へ戻る" title="設定へ戻る">
+          <span class="material-symbols-outlined">arrow_back</span>
+        </button>
+        <div class="modal-title font-bold">通知設定</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closeUserNotificationSettingsModal(event)">&times;</button>
+    </div>
+    <div class="modal-body profile-modal-body settings-modal-body">
       <div class="profile-notif-section">
-        <div class="pw-section-title">通知設定</div>
         <div class="notif-section-desc">連絡やリマインドの受け取り方法を選択できます。</div>
 
         <!-- 通知手段の選択肢 -->
@@ -12657,26 +12710,37 @@ textarea.comment-textarea:active {
         </button>
         <div id="notifSaveMsg" class="notif-status-msg hidden"></div>
       </div>
+    </div>
+  </div>
+</div>
 
-      <!-- パスワード変更セクション -->
-      <div class="pw-section">
-        <div class="pw-section-title">パスワード変更</div>
-        
-        <button type="button" id="showPwChangeBtn" class="btn-edit w-full mb-12" onclick="togglePwChangeForm()">ログインパスワード変更</button>
-        
-        <div id="pwChangeFormArea" class="hidden">
-          <div id="changePwMsg" class="pw-msg"></div>
-          <div class="pw-input-group">
-            <input type="password" id="currentPwInput" placeholder="現在のパスワード" class="pw-input">
-          </div>
-          <div class="pw-input-group">
-            <input type="password" id="newPwInput" placeholder="新しいパスワード（4文字以上）" class="pw-input">
-          </div>
-          <div class="pw-input-group-last">
-            <input type="password" id="confirmNewPwInput" placeholder="新しいパスワード（確認用）" class="pw-input">
-          </div>
-          <button type="button" class="btn btn-primary-action w-full pw-submit-btn" onclick="handlePasswordChange()">パスワードを更新</button>
+<!-- =========================================
+     パスワード変更モーダル（設定メニューから遷移）
+     ========================================= -->
+<div id="userPasswordSettingsModal" class="modal-overlay" onclick="closeUserPasswordSettingsModal(event)">
+  <div class="modal-content profile-modal-content settings-modal-content">
+    <div class="modal-header settings-modal-header">
+      <div class="settings-modal-header-left">
+        <button type="button" class="modal-back-btn" onclick="backToUserSettingsModal('userPasswordSettingsModal', event)" aria-label="設定へ戻る" title="設定へ戻る">
+          <span class="material-symbols-outlined">arrow_back</span>
+        </button>
+        <div class="modal-title font-bold">パスワード変更</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closeUserPasswordSettingsModal(event)">&times;</button>
+    </div>
+    <div class="modal-body profile-modal-body settings-modal-body">
+      <div class="pw-section pw-section-standalone">
+        <div id="changePwMsg" class="pw-msg"></div>
+        <div class="pw-input-group">
+          <input type="password" id="currentPwInput" placeholder="現在のパスワード" class="pw-input">
         </div>
+        <div class="pw-input-group">
+          <input type="password" id="newPwInput" placeholder="新しいパスワード（4文字以上）" class="pw-input">
+        </div>
+        <div class="pw-input-group-last">
+          <input type="password" id="confirmNewPwInput" placeholder="新しいパスワード（確認用）" class="pw-input">
+        </div>
+        <button type="button" class="btn btn-primary-action w-full pw-submit-btn" onclick="handlePasswordChange()">パスワードを更新</button>
       </div>
     </div>
   </div>
@@ -21821,16 +21885,6 @@ window.formatLocationFullString = formatLocationFullString;
   }
 
   /**
-   * パスワード変更フォームの表示切り替え
-   */
-  function togglePwChangeForm() {
-    const btn = document.getElementById('showPwChangeBtn');
-    const formArea = document.getElementById('pwChangeFormArea');
-    if (btn) btn.classList.add('hidden');
-    if (formArea) formArea.classList.remove('hidden');
-  }
-
-  /**
    * パスワード変更処理
    */
   function handlePasswordChange() {
@@ -22367,6 +22421,11 @@ window.formatLocationFullString = formatLocationFullString;
   window.openUserSettingsModal = openUserSettingsModal;
   window.backToUserProfileModal = backToUserProfileModal;
   window.closeUserSettingsModal = closeUserSettingsModal;
+  window.openUserNotificationSettingsModal = openUserNotificationSettingsModal;
+  window.closeUserNotificationSettingsModal = closeUserNotificationSettingsModal;
+  window.openUserPasswordSettingsModal = openUserPasswordSettingsModal;
+  window.closeUserPasswordSettingsModal = closeUserPasswordSettingsModal;
+  window.backToUserSettingsModal = backToUserSettingsModal;
   window.handleNotifTypeChange = handleNotifTypeChange;
   window.handlePushPermissionRequest = handlePushPermissionRequest;
   window.handleLineConnectClick = handleLineConnectClick;
@@ -22752,69 +22811,59 @@ window.formatLocationFullString = formatLocationFullString;
 
     if (emailEl) emailEl.textContent = u.email || '-';
 
-    const settingsModal = document.getElementById('userSettingsModal');
-    if (settingsModal) settingsModal.classList.remove('active');
+    openAccountModal('userProfileModal', '.profile-modal-body');
+  }
 
-    const modal = document.getElementById('userProfileModal');
+  const ACCOUNT_MODAL_IDS = [
+    'userProfileModal',
+    'userSettingsModal',
+    'userNotificationSettingsModal',
+    'userPasswordSettingsModal'
+  ];
+
+  function closeAllAccountModals() {
+    ACCOUNT_MODAL_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('active');
+    });
+  }
+
+  function openAccountModal(targetId, bodySelector) {
+    closeAllAccountModals();
+    const modal = document.getElementById(targetId);
     if (modal) {
       modal.classList.add('active');
-      const bodyEl = modal.querySelector('.profile-modal-body');
+      const bodyEl = bodySelector ? modal.querySelector(bodySelector) : null;
       if (bodyEl) bodyEl.scrollTop = 0;
     }
     if (typeof lockBodyScroll === 'function') lockBodyScroll();
     else document.body.classList.add('no-scroll');
   }
 
-  /**
-   * プロフィールモーダルを閉じる
-   */
-  function closeUserProfileModal(e) {
-    if (e && e.target && e.target.closest('.profile-modal-content') && !e.target.closest('.modal-close') && !e.target.closest('.btn-cancel-action')) {
+  function closeAccountModalOnEvent(e, modalId, contentSelector) {
+    if (e && e.target && e.target.closest(contentSelector) && !e.target.closest('.modal-close') && !e.target.closest('.btn-cancel-action')) {
       return;
     }
-    const modal = document.getElementById('userProfileModal');
+    const modal = document.getElementById(modalId);
     if (modal) modal.classList.remove('active');
     if (typeof unlockBodyScroll === 'function') unlockBodyScroll();
     else document.body.classList.remove('no-scroll');
   }
 
   /**
-   * 設定モーダルを開く（プロフィールモーダルから遷移）
+   * プロフィールモーダルを閉じる
+   */
+  function closeUserProfileModal(e) {
+    closeAccountModalOnEvent(e, 'userProfileModal', '.profile-modal-content');
+  }
+
+  /**
+   * 設定メニューモーダルを開く（プロフィールモーダルから遷移）
    */
   function openUserSettingsModal(e) {
     if (e) e.stopPropagation();
-    const u = window.currentUser;
-    if (!u) return;
-
-    const profileModal = document.getElementById('userProfileModal');
-    if (profileModal) profileModal.classList.remove('active');
-
-    setPwMsg('', '');
-
-    // パスワード変更フォームの初期状態をリセット
-    const showBtn = document.getElementById('showPwChangeBtn');
-    const formArea = document.getElementById('pwChangeFormArea');
-    if (showBtn) showBtn.classList.remove('hidden');
-    if (formArea) formArea.classList.add('hidden');
-
-    const currentPwInput = document.getElementById('currentPwInput');
-    const newPwInput = document.getElementById('newPwInput');
-    const confirmPwInput = document.getElementById('confirmNewPwInput');
-    if (currentPwInput) currentPwInput.value = '';
-    if (newPwInput) newPwInput.value = '';
-    if (confirmPwInput) confirmPwInput.value = '';
-
-    // 通知設定の初期状態をセット
-    initProfileNotificationSettings();
-
-    const modal = document.getElementById('userSettingsModal');
-    if (modal) {
-      modal.classList.add('active');
-      const bodyEl = modal.querySelector('.settings-modal-body');
-      if (bodyEl) bodyEl.scrollTop = 0;
-    }
-    if (typeof lockBodyScroll === 'function') lockBodyScroll();
-    else document.body.classList.add('no-scroll');
+    if (!window.currentUser) return;
+    openAccountModal('userSettingsModal', '.settings-modal-body');
   }
 
   /**
@@ -22822,22 +22871,65 @@ window.formatLocationFullString = formatLocationFullString;
    */
   function backToUserProfileModal(e) {
     if (e) e.stopPropagation();
-    const settingsModal = document.getElementById('userSettingsModal');
-    if (settingsModal) settingsModal.classList.remove('active');
     openUserProfileModal();
   }
 
   /**
-   * 設定モーダルを閉じる
+   * 設定メニューモーダルを閉じる
    */
   function closeUserSettingsModal(e) {
-    if (e && e.target && e.target.closest('.settings-modal-content') && !e.target.closest('.modal-close') && !e.target.closest('.btn-cancel-action')) {
-      return;
+    closeAccountModalOnEvent(e, 'userSettingsModal', '.settings-modal-content');
+  }
+
+  /**
+   * 通知設定モーダルを開く（設定メニューから遷移）
+   */
+  function openUserNotificationSettingsModal(e) {
+    if (e) e.stopPropagation();
+    if (!window.currentUser) return;
+    initProfileNotificationSettings();
+    const saveMsg = document.getElementById('notifSaveMsg');
+    if (saveMsg) {
+      saveMsg.textContent = '';
+      saveMsg.className = 'notif-status-msg hidden';
     }
-    const modal = document.getElementById('userSettingsModal');
-    if (modal) modal.classList.remove('active');
-    if (typeof unlockBodyScroll === 'function') unlockBodyScroll();
-    else document.body.classList.remove('no-scroll');
+    openAccountModal('userNotificationSettingsModal', '.settings-modal-body');
+  }
+
+  /**
+   * 通知設定モーダルを閉じる
+   */
+  function closeUserNotificationSettingsModal(e) {
+    closeAccountModalOnEvent(e, 'userNotificationSettingsModal', '.settings-modal-content');
+  }
+
+  /**
+   * パスワード変更モーダルを開く（設定メニューから遷移）
+   */
+  function openUserPasswordSettingsModal(e) {
+    if (e) e.stopPropagation();
+    if (!window.currentUser) return;
+    setPwMsg('', '');
+    ['currentPwInput', 'newPwInput', 'confirmNewPwInput'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    openAccountModal('userPasswordSettingsModal', '.settings-modal-body');
+  }
+
+  /**
+   * パスワード変更モーダルを閉じる
+   */
+  function closeUserPasswordSettingsModal(e) {
+    closeAccountModalOnEvent(e, 'userPasswordSettingsModal', '.settings-modal-content');
+  }
+
+  /**
+   * 通知設定 / パスワード変更モーダルから設定メニューへ戻る
+   */
+  function backToUserSettingsModal(_fromModalId, e) {
+    if (e) e.stopPropagation();
+    openUserSettingsModal();
   }
 
   /**
@@ -22845,10 +22937,7 @@ window.formatLocationFullString = formatLocationFullString;
    */
   function openLogoutModal(e) {
     if (e) e.stopPropagation();
-    const profileModal = document.getElementById('userProfileModal');
-    if (profileModal) profileModal.classList.remove('active');
-    const settingsModal = document.getElementById('userSettingsModal');
-    if (settingsModal) settingsModal.classList.remove('active');
+    closeAllAccountModals();
     const modal = document.getElementById('logoutConfirmModal');
     if (modal) modal.classList.add('active');
     if (typeof lockBodyScroll === 'function') lockBodyScroll();
