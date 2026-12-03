@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261203-150524";</script>
+  <script>window.APP_BUILD_VERSION = "20261203-164811";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -11412,6 +11412,11 @@ a.btn-member-modal-save:hover {
   margin-top: auto;
 }
 
+.bulletin-modal-footer.hidden,
+.bulletin-modal-footer[hidden] {
+  display: none !important;
+}
+
 .bulletin-modal-footer.flex-end {
   justify-content: flex-end !important;
 }
@@ -11564,6 +11569,13 @@ a.btn-member-modal-save:hover {
 
 .bdm-action-btn.btn-edit-action .material-symbols-outlined {
   color: var(--text-main) !important;
+}
+
+.bulletin-modal-footer .bdm-action-btn.hidden,
+.bulletin-modal-footer .bdm-action-btn[hidden],
+.bdm-action-btn.hidden,
+.bdm-action-btn[hidden] {
+  display: none !important;
 }
 
 /* 編集モーダルフォーム */
@@ -33080,7 +33092,10 @@ function openBulletinCreateModal(linkedEvent = null) {
   if (statusEl) statusEl.classList.add('hidden');
 
   const delBtn = document.getElementById('btnBulletinEditDelete');
-  if (delBtn) delBtn.classList.add('hidden');
+  if (delBtn) {
+    delBtn.classList.add('hidden');
+    delBtn.hidden = true;
+  }
   const saveBtn = document.getElementById('btnSaveBulletinPost');
   if (saveBtn) saveBtn.textContent = '投稿';
 
@@ -33117,7 +33132,10 @@ function openBulletinEditModal(post) {
   if (statusEl) statusEl.classList.add('hidden');
 
   const delBtn = document.getElementById('btnBulletinEditDelete');
-  if (delBtn) delBtn.classList.remove('hidden');
+  if (delBtn) {
+    delBtn.classList.remove('hidden');
+    delBtn.hidden = false;
+  }
   const saveBtn = document.getElementById('btnSaveBulletinPost');
   if (saveBtn) saveBtn.textContent = '更新';
 
@@ -33568,10 +33586,11 @@ function openBulletinDetailModal(post, openReaders = false) {
   const editBtn = document.getElementById('btnBdmEdit');
   const pinBtn = document.getElementById('btnBdmTogglePin');
   const footerEl = modal.querySelector('.bulletin-modal-footer');
-  if (delBtn) delBtn.classList.toggle('hidden', !canManage);
-  if (editBtn) editBtn.classList.toggle('hidden', !canManage);
-  if (pinBtn) pinBtn.classList.toggle('hidden', !canManage);
-  if (footerEl) footerEl.classList.toggle('hidden', !canManage);
+  [delBtn, editBtn, pinBtn, footerEl].forEach(el => {
+    if (!el) return;
+    el.classList.toggle('hidden', !canManage);
+    el.hidden = !canManage;
+  });
 
   // 閲覧サマリーバッジ（実配列数と完全に統一）
   const currentReadCount = post.readers ? post.readers.length : (post.readCount || 0);
