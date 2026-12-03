@@ -1112,3 +1112,57 @@ window.updateScrollbarWidth = updateScrollbarWidth;
     }
   }, { passive: true, capture: true });
 })();
+
+/**
+ * 住所の先頭に付く「日本、」などの国名プレフィックスを除去する
+ * @param {string} addr - 住所文字列
+ * @returns {string}
+ */
+function stripJapanAddressPrefix(addr) {
+  return String(addr || '').replace(/^\s*日本[、,\s]*/, '').trim();
+}
+
+/**
+ * 予定・試合の場所文字列から「施設名」と「住所」を分離する
+ * 例: "目黒区立碑文谷体育館, 日本、〒152-0003 東京都..." -> { name: "目黒区立碑文谷体育館", address: "〒152-0003 東京都...", full: ... }
+ * @param {string} rawLocation - 場所文字列
+ * @returns {{ name: string, address: string, full: string }}
+ */
+function parseLocationDisplayParts(rawLocation) {
+  const full = String(rawLocation || '').trim();
+  if (!full) return { name: '', address: '', full: '' };
+
+  const commaMatch = full.match(/^([^,，]+?)\s*[,，]\s*(.+)$/);
+  if (commaMatch) {
+    const name = commaMatch[1].trim();
+    const addr = stripJapanAddressPrefix(commaMatch[2]);
+    return { name, address: (addr && addr !== name) ? addr : '', full };
+  }
+
+  const postalMatch = full.match(/^(.+?)\s*(?:、|\s)\s*(〒\d{3}-?\d{4}.*|住所[:：]?.+)$/);
+  if (postalMatch) {
+    const name = postalMatch[1].trim();
+    const addr = stripJapanAddressPrefix(postalMatch[2].replace(/^住所[:：]?\s*/, ''));
+    return { name, address: (addr && addr !== name) ? addr : '', full };
+  }
+
+  return { name: full, address: '', full };
+}
+
+/**
+ * 施設名と住所を編集入力欄用の「施設名, 住所」形式に結合する
+ * @param {string} name - 施設名
+ * @param {string} [address] - 住所
+ * @returns {string}
+ */
+function formatLocationFullString(name, address) {
+  const cleanName = String(name || '').trim();
+  const cleanAddr = stripJapanAddressPrefix(address);
+  if (cleanName && cleanAddr && cleanAddr !== cleanName) {
+    return `${cleanName}, ${cleanAddr}`;
+  }
+  return cleanName || cleanAddr || '';
+}
+
+window.parseLocationDisplayParts = parseLocationDisplayParts;
+window.formatLocationFullString = formatLocationFullString;

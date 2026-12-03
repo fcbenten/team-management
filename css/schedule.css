@@ -1032,9 +1032,38 @@
 /* 蝣ｴ謇縺ｨMAP繝懊ち繝ｳ */
 .event-location-wrapper {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 12px;
+}
+
+.event-location-text-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.event-location-name {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--text-heading);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.event-location-name.is-empty {
+  font-weight: var(--fw-normal);
+  color: var(--text-subtle);
+}
+
+.event-location-address {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  line-height: 1.45;
+  word-break: break-word;
 }
 
 .map-link-btn {
@@ -1044,8 +1073,8 @@
   height: 24px;
   box-sizing: border-box;
   padding: 0 10px;
-  background: rgba(37, 99, 235, 0.08);
-  border: 1px solid rgba(37, 99, 235, 0.3);
+  background: rgba(0, 119, 199, 0.08);
+  border: 1px solid rgba(0, 119, 199, 0.3);
   color: var(--primary);
   border-radius: 4px;
   font-size: var(--fs-xs);
@@ -1302,7 +1331,120 @@
 .event-edit-modal .form-control:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 0 0 3px rgba(0, 119, 199, 0.12);
+}
+
+/* =========================================
+   📍 場所オートコンプリート候補ドロップダウン
+   ========================================= */
+.location-autocomplete-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.location-suggest-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+  max-height: 248px;
+  overflow-y: auto;
+  z-index: 50;
+  padding: 4px 0;
+}
+
+.location-suggest-section-label {
+  padding: 5px 12px 3px;
+  font-size: 0.7rem;
+  font-weight: var(--fw-bold);
+  color: var(--text-subtle);
+  letter-spacing: 0.03em;
+}
+
+.location-suggest-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+  box-sizing: border-box;
+}
+
+.location-suggest-item:hover,
+.location-suggest-item.is-active {
+  background: #f1f5f9;
+}
+
+.location-suggest-icon {
+  font-size: 18px !important;
+  color: var(--primary);
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.location-suggest-item.is-history .location-suggest-icon {
+  color: var(--text-muted);
+}
+
+.location-suggest-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.location-suggest-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.location-suggest-name {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--text-heading);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.location-suggest-badge {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: var(--fw-medium);
+  color: var(--text-muted);
+  background: #f1f5f9;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 1px 6px;
+  line-height: 1.3;
+}
+
+.location-suggest-addr {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.location-suggest-status {
+  padding: 8px 12px;
+  font-size: var(--fs-xs);
+  color: var(--text-subtle);
 }
 
 .checkbox-label {

@@ -164,8 +164,11 @@ function createMatchCardElement(m) {
   const locRow = clone.querySelector('.match-card-location-row');
   const locSpan = clone.querySelector('.card-location');
   if (locRow && locSpan) {
-    if (m.location) {
-      locSpan.textContent = m.location;
+    const venueName = (typeof parseLocationDisplayParts === 'function')
+      ? parseLocationDisplayParts(m.location).name
+      : String(m.location || '').trim();
+    if (venueName) {
+      locSpan.textContent = venueName;
       locRow.classList.remove('hidden');
     } else {
       locRow.classList.add('hidden');
@@ -209,8 +212,11 @@ function openMatchDetail(matchId) {
   const locRow = document.getElementById('modalLocationRow');
   const locSpan = document.getElementById('modalLocation');
   if (locRow && locSpan) {
-    if (match.location) {
-      locSpan.textContent = match.location;
+    const venueName = (typeof parseLocationDisplayParts === 'function')
+      ? parseLocationDisplayParts(match.location).name
+      : String(match.location || '').trim();
+    if (venueName) {
+      locSpan.textContent = venueName;
       locRow.classList.remove('hidden');
     } else {
       locRow.classList.add('hidden');
@@ -407,7 +413,11 @@ function goToEditMatch() {
   document.getElementById('opponent').textContent = match.opponent || '';
   
   const locationInput = document.getElementById('matchLocation');
-  if (locationInput) locationInput.value = match.location || '';
+  if (locationInput) {
+    locationInput.value = (typeof parseLocationDisplayParts === 'function')
+      ? parseLocationDisplayParts(match.location).name
+      : (match.location || '');
+  }
   
   const attendedList = match.attended || '';
   document.getElementById('attended').textContent = attendedList;

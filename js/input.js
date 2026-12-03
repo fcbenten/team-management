@@ -79,7 +79,9 @@ function onEventSelect() {
   // 場所のセット（フル住所から施設名だけを抽出する）
   let locationVal = '';
   if (ev.location) {
-    locationVal = ev.location.split(/,|，|、| 〒| 住所/)[0].trim();
+    locationVal = (typeof parseLocationDisplayParts === 'function')
+      ? parseLocationDisplayParts(ev.location).name
+      : ev.location.split(/,|，|、| 〒| 住所/)[0].trim();
   }
   const locationInput = document.getElementById('matchLocation');
   if (locationInput) locationInput.value = locationVal;

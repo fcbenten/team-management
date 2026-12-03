@@ -732,13 +732,16 @@ function createScheduleAgendaCardElement(ev, options = {}) {
     timeEl.textContent = (ev.timeRange && ev.timeRange !== '終日') ? ev.timeRange : '終日';
   }
 
-  // 場所
+  // 場所（カード一覧・ホームは施設名のみ表示）
   const locRow = clone.querySelector('.loc-row');
   const locText = clone.querySelector('.schedule-agenda-loc');
   if (locRow && locText) {
-    if (ev.location) {
+    const venueName = (typeof parseLocationDisplayParts === 'function')
+      ? parseLocationDisplayParts(ev.location).name
+      : String(ev.location || '').trim();
+    if (venueName) {
       locRow.classList.remove('hidden');
-      locText.textContent = ev.location;
+      locText.textContent = venueName;
     } else {
       locRow.classList.add('hidden');
     }
@@ -972,21 +975,38 @@ function openEventDetailModal(ev) {
       timeEl.textContent = ev.timeRange || '終日';
     }
 
-    // 場所 (Google Map連携)
+    // 場所 (Google Map連携・施設名＋住所の2段構え)
     const locRow = document.getElementById('edmLocationRow');
     const locText = document.getElementById('edmLocationText');
+    const locAddr = document.getElementById('edmLocationAddress');
     const mapLink = document.getElementById('edmMapLink');
     if (locRow && locText && mapLink) {
-      if (ev.location) {
+      const parts = (typeof parseLocationDisplayParts === 'function')
+        ? parseLocationDisplayParts(ev.location)
+        : { name: String(ev.location || '').trim(), address: '', full: String(ev.location || '').trim() };
+      if (parts.full) {
         locRow.classList.remove('hidden');
-        locText.textContent = ev.location;
+        locText.textContent = parts.name || parts.full;
         locText.classList.remove('is-empty');
-        mapLink.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(ev.location);
+        if (locAddr) {
+          if (parts.address) {
+            locAddr.textContent = parts.address;
+            locAddr.classList.remove('hidden');
+          } else {
+            locAddr.textContent = '';
+            locAddr.classList.add('hidden');
+          }
+        }
+        mapLink.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(parts.full);
         mapLink.classList.remove('hidden');
       } else {
         locRow.classList.remove('hidden');
         locText.textContent = '未設定';
         locText.classList.add('is-empty');
+        if (locAddr) {
+          locAddr.textContent = '';
+          locAddr.classList.add('hidden');
+        }
         mapLink.classList.add('hidden');
       }
     }
@@ -1662,9 +1682,11 @@ function openEventEditModal(ev, isDuplicate, defaultDate) {
   if (endTimeInput) endTimeInput.value = eTime;
   toggleAllDayInputs();
 
-  // 場所・説明
+  // 場所・説明（編集画面は施設名＋住所のフル表記をそのまま扱う）
   if (locInput) locInput.value = (ev && ev.location) ? ev.location : '';
   if (descInput) descInput.value = (ev && ev.description) ? ev.description : '';
+  if (typeof initLocationAutocomplete === 'function') initLocationAutocomplete();
+  if (typeof resetLocationAutocompleteState === 'function') resetLocationAutocompleteState();
   
   window.currentEditGuests = [];
   window.currentEditRemovedGuests = [];
@@ -1735,6 +1757,7 @@ function closeEventEditModal(e) {
     clearFieldError('eeTitle');
     clearFieldError('eeDate');
     clearFieldError('eeGuestInput');
+    if (typeof resetLocationAutocompleteState === 'function') resetLocationAutocompleteState();
   }
 }
 
@@ -2086,3 +2109,381 @@ document.addEventListener('click', function (e) {
     closeEventDetailMenu();
   }
 });
+
+// =========================================
+// 📍 予定「場所」オートコンプリート（過去履歴 + Google Places）
+// =========================================
+(function () {
+  let _bound = false;
+  let _isComposing = false;
+  let _debounceTimer = null;
+  let _requestSeq = 0;
+  let _activeIndex = -1;
+  let _renderedItems = [];
+  let _sessionToken = '';
+  const _remoteCache = new Map();
+
+  function createSessionToken() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    return 'places-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function getParts(raw) {
+    if (typeof parseLocationDisplayParts === 'function') {
+      return parseLocationDisplayParts(raw);
+    }
+    const full = String(raw || '').trim();
+    return { name: full, address: '', full };
+  }
+
+  function formatFull(name, address) {
+    if (typeof formatLocationFullString === 'function') {
+      return formatLocationFullString(name, address);
+    }
+    return address ? `${name}, ${address}` : name;
+  }
+
+  function collectLocationHistoryCandidates() {
+    const rawEntries = [];
+    const pushRaw = (loc, dateStr) => {
+      const parts = getParts(loc);
+      if (!parts.name) return;
+      rawEntries.push({
+        name: parts.name,
+        address: parts.address,
+        fullText: formatFull(parts.name, parts.address),
+        dateSort: String(dateStr || '').replace(/-/g, '/')
+      });
+    };
+
+    const events = Array.isArray(window.eventsData) ? [...window.eventsData] : [];
+    events.sort((a, b) => String((b && b.date) || '').localeCompare(String((a && a.date) || '')));
+    events.forEach(ev => { if (ev && ev.location) pushRaw(ev.location, ev.date); });
+
+    const matches = Array.isArray(window.allMatchResults) ? [...window.allMatchResults] : [];
+    matches.sort((a, b) => String((b && b.date) || '').localeCompare(String((a && a.date) || '')));
+    matches.forEach(m => { if (m && m.location) pushRaw(m.location, m.date); });
+
+    // 同名施設で「住所あり」と「住所なし」がある場合は住所ありを優先して重複排除
+    const byNameHasAddr = new Set(
+      rawEntries.filter(e => e.address).map(e => e.name.toLowerCase())
+    );
+    const seen = new Set();
+    const result = [];
+    for (const entry of rawEntries) {
+      const nameKey = entry.name.toLowerCase();
+      if (!entry.address && byNameHasAddr.has(nameKey)) continue;
+      const dedupeKey = `${nameKey}|${entry.address.toLowerCase()}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      result.push({
+        source: 'history',
+        name: entry.name,
+        address: entry.address,
+        fullText: entry.fullText
+      });
+    }
+    return result;
+  }
+
+  function filterLocationHistory(query, limit) {
+    const all = collectLocationHistoryCandidates();
+    const clean = String(query || '').trim().toLowerCase();
+    if (!clean) return all.slice(0, limit);
+    const tokens = clean.split(/[\s\u3000]+/).filter(Boolean);
+    return all
+      .filter(item => {
+        const hay = `${item.name} ${item.address}`.toLowerCase();
+        return tokens.every(t => hay.includes(t));
+      })
+      .slice(0, limit);
+  }
+
+  function closeDropdown() {
+    const dropdown = document.getElementById('eeLocationDropdown');
+    if (dropdown) {
+      dropdown.classList.add('hidden');
+      dropdown.replaceChildren();
+    }
+    _activeIndex = -1;
+    _renderedItems = [];
+  }
+
+  function resetLocationAutocompleteState() {
+    if (_debounceTimer) {
+      clearTimeout(_debounceTimer);
+      _debounceTimer = null;
+    }
+    _requestSeq += 1;
+    _sessionToken = '';
+    closeDropdown();
+  }
+
+  function selectCandidate(item) {
+    const input = document.getElementById('eeLocation');
+    if (input && item) {
+      input.value = item.fullText || formatFull(item.name, item.address);
+    }
+    _sessionToken = '';
+    closeDropdown();
+  }
+
+  function updateActiveHighlight() {
+    const dropdown = document.getElementById('eeLocationDropdown');
+    if (!dropdown) return;
+    const buttons = dropdown.querySelectorAll('.location-suggest-item');
+    buttons.forEach((btn, idx) => {
+      const active = idx === _activeIndex;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      if (active) {
+        btn.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
+  function buildItemElement(item, index) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'location-suggest-item' + (item.source === 'history' ? ' is-history' : '');
+    btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-selected', 'false');
+
+    const icon = document.createElement('span');
+    icon.className = 'material-symbols-outlined location-suggest-icon';
+    icon.textContent = item.source === 'history' ? 'history' : 'location_on';
+
+    const body = document.createElement('div');
+    body.className = 'location-suggest-body';
+
+    const mainRow = document.createElement('div');
+    mainRow.className = 'location-suggest-main';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'location-suggest-name';
+    nameEl.textContent = item.name;
+    mainRow.appendChild(nameEl);
+
+    if (item.source === 'history') {
+      const badge = document.createElement('span');
+      badge.className = 'location-suggest-badge';
+      badge.textContent = '履歴';
+      mainRow.appendChild(badge);
+    }
+
+    body.appendChild(mainRow);
+
+    if (item.address) {
+      const addrEl = document.createElement('div');
+      addrEl.className = 'location-suggest-addr';
+      addrEl.textContent = item.address;
+      body.appendChild(addrEl);
+    }
+
+    btn.appendChild(icon);
+    btn.appendChild(body);
+
+    btn.addEventListener('mousedown', function (e) {
+      e.preventDefault();
+      selectCandidate(item);
+    });
+    btn.addEventListener('mouseenter', function () {
+      _activeIndex = index;
+      updateActiveHighlight();
+    });
+
+    return btn;
+  }
+
+  function renderDropdown(historyItems, remoteItems, statusMessage) {
+    const dropdown = document.getElementById('eeLocationDropdown');
+    if (!dropdown) return;
+
+    const historyKeys = new Set(
+      historyItems.map(h => `${h.name.toLowerCase()}|${(h.address || '').toLowerCase()}`)
+    );
+    const dedupedRemote = (remoteItems || []).filter(r => {
+      const k = `${String(r.name || '').toLowerCase()}|${String(r.address || '').toLowerCase()}`;
+      if (historyKeys.has(k)) return false;
+      // 同一施設名かつ双方同住所、または履歴側が既に住所持ちで一致する場合も除外
+      return !historyItems.some(h => h.name.toLowerCase() === String(r.name || '').toLowerCase() && h.address && h.address === r.address);
+    });
+
+    dropdown.replaceChildren();
+    _renderedItems = [];
+    _activeIndex = -1;
+
+    if (historyItems.length > 0) {
+      const label = document.createElement('div');
+      label.className = 'location-suggest-section-label';
+      label.textContent = '過去の場所';
+      dropdown.appendChild(label);
+      historyItems.forEach(item => {
+        const idx = _renderedItems.length;
+        _renderedItems.push(item);
+        dropdown.appendChild(buildItemElement(item, idx));
+      });
+    }
+
+    if (dedupedRemote.length > 0) {
+      const label = document.createElement('div');
+      label.className = 'location-suggest-section-label';
+      label.textContent = 'Google マップ候補';
+      dropdown.appendChild(label);
+      dedupedRemote.forEach(item => {
+        const normalized = {
+          source: 'places',
+          name: item.name,
+          address: item.address || '',
+          fullText: item.fullText || formatFull(item.name, item.address)
+        };
+        const idx = _renderedItems.length;
+        _renderedItems.push(normalized);
+        dropdown.appendChild(buildItemElement(normalized, idx));
+      });
+    }
+
+    if (statusMessage) {
+      const statusEl = document.createElement('div');
+      statusEl.className = 'location-suggest-status';
+      statusEl.textContent = statusMessage;
+      dropdown.appendChild(statusEl);
+    }
+
+    if (_renderedItems.length === 0 && !statusMessage) {
+      dropdown.classList.add('hidden');
+    } else {
+      dropdown.classList.remove('hidden');
+    }
+  }
+
+  function triggerSuggestionUpdate(allowRemote) {
+    const input = document.getElementById('eeLocation');
+    if (!input) return;
+
+    const query = input.value.trim();
+    const historyHits = filterLocationHistory(query, query.length >= 2 ? 4 : 6);
+
+    if (_debounceTimer) {
+      clearTimeout(_debounceTimer);
+      _debounceTimer = null;
+    }
+
+    if (!allowRemote || query.length < 2) {
+      _requestSeq += 1;
+      renderDropdown(historyHits, [], '');
+      return;
+    }
+
+    // キャッシュヒット時は即表示
+    if (_remoteCache.has(query)) {
+      const cached = _remoteCache.get(query) || [];
+      renderDropdown(historyHits, cached, '');
+      return;
+    }
+
+    renderDropdown(historyHits, [], historyHits.length === 0 ? '候補を検索中...' : '');
+
+    const seq = ++_requestSeq;
+    _debounceTimer = setTimeout(async function () {
+      if (!window.SupabaseService || typeof window.SupabaseService.searchPlaces !== 'function') {
+        if (seq === _requestSeq) renderDropdown(historyHits, [], '');
+        return;
+      }
+      if (!_sessionToken) _sessionToken = createSessionToken();
+
+      const res = await window.SupabaseService.searchPlaces(query, _sessionToken);
+      if (seq !== _requestSeq) return;
+      if (document.activeElement !== input) return;
+
+      const latestHistory = filterLocationHistory(input.value.trim(), 4);
+      const suggestions = (res && Array.isArray(res.suggestions)) ? res.suggestions : [];
+      if (res && res.success) {
+        if (_remoteCache.size >= 40) {
+          const oldestKey = _remoteCache.keys().next().value;
+          if (oldestKey !== undefined) _remoteCache.delete(oldestKey);
+        }
+        _remoteCache.set(query, suggestions);
+      }
+
+      renderDropdown(latestHistory, suggestions, '');
+    }, 280);
+  }
+
+  function initLocationAutocomplete() {
+    if (_bound) return;
+    const input = document.getElementById('eeLocation');
+    if (!input) return;
+    _bound = true;
+
+    input.addEventListener('focus', function () {
+      if (!_isComposing) {
+        triggerSuggestionUpdate(input.value.trim().length >= 2);
+      }
+    });
+
+    input.addEventListener('compositionstart', function () {
+      _isComposing = true;
+    });
+
+    input.addEventListener('compositionend', function () {
+      _isComposing = false;
+      triggerSuggestionUpdate(true);
+    });
+
+    input.addEventListener('input', function () {
+      if (_isComposing) return;
+      triggerSuggestionUpdate(true);
+    });
+
+    input.addEventListener('keydown', function (e) {
+      const dropdown = document.getElementById('eeLocationDropdown');
+      const isOpen = dropdown && !dropdown.classList.contains('hidden') && _renderedItems.length > 0;
+
+      if (e.key === 'ArrowDown') {
+        if (!isOpen) {
+          triggerSuggestionUpdate(true);
+          return;
+        }
+        e.preventDefault();
+        _activeIndex = (_activeIndex + 1) % _renderedItems.length;
+        updateActiveHighlight();
+      } else if (e.key === 'ArrowUp') {
+        if (!isOpen) return;
+        e.preventDefault();
+        _activeIndex = _activeIndex <= 0 ? (_renderedItems.length - 1) : (_activeIndex - 1);
+        updateActiveHighlight();
+      } else if (e.key === 'Enter' && isOpen && _activeIndex >= 0 && _renderedItems[_activeIndex]) {
+        e.preventDefault();
+        selectCandidate(_renderedItems[_activeIndex]);
+      } else if (e.key === 'Escape') {
+        if (isOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeDropdown();
+        }
+      }
+    });
+
+    input.addEventListener('blur', function () {
+      setTimeout(function () {
+        const dropdown = document.getElementById('eeLocationDropdown');
+        if (document.activeElement !== input && (!dropdown || !dropdown.contains(document.activeElement))) {
+          closeDropdown();
+        }
+      }, 150);
+    });
+
+    document.addEventListener('click', function (e) {
+      const wrap = input.closest('.location-autocomplete-wrap');
+      if (wrap && !wrap.contains(e.target)) {
+        closeDropdown();
+      }
+    });
+  }
+
+  window.initLocationAutocomplete = initLocationAutocomplete;
+  window.resetLocationAutocompleteState = resetLocationAutocompleteState;
+})();

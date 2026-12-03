@@ -2751,6 +2751,46 @@
         name: hit.name || '',
         hasPassword: Boolean(hit.password_hash)
       };
+    },
+
+    /**
+     * Google Places API (New) を Supabase Edge Function 経由で検索し、
+     * 施設名・住所の候補リストを返す
+     * @param {string} query - 入力中の検索文字列
+     * @param {string} [sessionToken] - Places セッショントークン
+     * @returns {Promise<{success: boolean, configured: boolean, suggestions: Array}>}
+     */
+    async searchPlaces(query, sessionToken) {
+      const clean = String(query || '').trim();
+      if (clean.length < 2) {
+        return { success: true, configured: true, suggestions: [] };
+      }
+      try {
+        const res = await fetch(`${SUPABASE_URL}/functions/v1/search-places`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+          },
+          body: JSON.stringify({
+            input: clean.slice(0, 120),
+            sessionToken: sessionToken || undefined
+          })
+        });
+        if (!res.ok) {
+          return { success: false, configured: true, suggestions: [] };
+        }
+        const data = await res.json();
+        return {
+          success: Boolean(data && data.success),
+          configured: data ? data.configured !== false : true,
+          suggestions: Array.isArray(data && data.suggestions) ? data.suggestions : []
+        };
+      } catch (err) {
+        console.warn('[SupabaseService.searchPlaces] warning:', err);
+        return { success: false, configured: true, suggestions: [] };
+      }
     }
   };
 
