@@ -70,17 +70,25 @@
           <span class="material-symbols-outlined profile-settings-nav-icon">settings</span>
           <span class="profile-settings-nav-text">
             <span class="profile-settings-nav-title">設定</span>
-            <span class="profile-settings-nav-desc">通知・パスワード・ログアウト</span>
+            <span class="profile-settings-nav-desc">通知・パスワード変更</span>
           </span>
         </span>
         <span class="material-symbols-outlined profile-settings-nav-arrow">chevron_right</span>
       </button>
+
+      <!-- ログアウト（プロフィール画面内・スクロール連動） -->
+      <div class="profile-logout-area">
+        <button type="button" class="btn-logout" onclick="openLogoutModal(event)">
+          <span class="material-symbols-outlined">logout</span>
+          <span>ログアウト</span>
+        </button>
+      </div>
     </div>
   </div>
 </div>
 
 <!-- =========================================
-     設定モーダル（通知設定、パスワード変更、ログアウト）
+     設定モーダル（通知設定、パスワード変更）
      ========================================= -->
 <div id="userSettingsModal" class="modal-overlay" onclick="closeUserSettingsModal(event)">
   <div class="modal-content profile-modal-content settings-modal-content">
@@ -234,11 +242,6 @@
           <button type="button" class="btn btn-primary-action w-full pw-submit-btn" onclick="handlePasswordChange()">パスワードを更新</button>
         </div>
       </div>
-    </div>
-    <div class="modal-footer profile-modal-footer">
-      <button type="button" class="btn btn-logout w-full" onclick="openLogoutModal(event)">
-        <span class="material-symbols-outlined mr-2">logout</span>ログアウト
-      </button>
     </div>
   </div>
 </div>
