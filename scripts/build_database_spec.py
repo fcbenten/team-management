@@ -907,6 +907,27 @@ TABLES_DATA = [
         "migration": [
             ("新規構築 (定時リマインドバッチ)", "-", "-", "reminder_dispatch_logsテーブル", "notification_rulesで変更可能な通知時刻に追従するpg_cron＋Edge Functionの冪等性保証用として新規作成。")
         ]
+    },
+    {
+        "phys_name": "places_api_usage",
+        "logic_name": "Google Places API利用回数管理",
+        "summary": "予定場所検索 (search-places Edge Function) が Google Places API (New) の無料枠（月10,000回）を絶対に超過しないための日次・月次アトミック上限管理テーブル",
+        "pk": "period_key",
+        "fk": "なし",
+        "volume": "極小（日次・月次集計キー分のみ）",
+        "old_source": "新規（無料枠超過防止ストッパー）",
+        "columns": [
+            ("期間キー", "period_key", "VARCHAR(32)", "期間キー", "PK", "NOT NULL", "なし", "-", "'day:YYYY-MM-DD'（JST日次）または 'month:YYYY-MM'（米国太平洋時間請求月）。"),
+            ("累計リクエスト数", "request_count", "INTEGER", "累計回数", "-", "NOT NULL", "0", "-", "日次上限 250回 / 月間上限 8,000回 までの消費回数を排他ロック付きRPC（consume_places_api_quota）で加算。"),
+            ("最終更新日時", "updated_at", "TIMESTAMPTZ", "更新日時", "-", "NOT NULL", "NOW()", "-", "直近のカウント加算日時。")
+        ],
+        "indexes": [],
+        "rls": [
+            ("RLS有効・anon/authenticated全拒否", "service_role のみ", "ALL / EXECUTE", "RLS有効・REVOKE ALL", "クライアントブラウザからの改ざん・参照を完全に遮断し、Edge Function (Service Role) 専用で制御。")
+        ],
+        "migration": [
+            ("新規構築 (Places API 無料枠保護)", "-", "-", "places_api_usage / consume_places_api_quota", "事前ウォームアップおよびインメモリキャッシュと併用し、上限到達時はGoogle APIを呼ばず過去履歴のみでフォールバックするため新規作成。")
+        ]
     }
 ]
 

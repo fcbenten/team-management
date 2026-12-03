@@ -1039,16 +1039,6 @@
   }
 
   /**
-   * パスワード変更フォームの表示切り替え
-   */
-  function togglePwChangeForm() {
-    const btn = document.getElementById('showPwChangeBtn');
-    const formArea = document.getElementById('pwChangeFormArea');
-    if (btn) btn.classList.add('hidden');
-    if (formArea) formArea.classList.remove('hidden');
-  }
-
-  /**
    * パスワード変更処理
    */
   function handlePasswordChange() {
@@ -1585,6 +1575,11 @@
   window.openUserSettingsModal = openUserSettingsModal;
   window.backToUserProfileModal = backToUserProfileModal;
   window.closeUserSettingsModal = closeUserSettingsModal;
+  window.openUserNotificationSettingsModal = openUserNotificationSettingsModal;
+  window.closeUserNotificationSettingsModal = closeUserNotificationSettingsModal;
+  window.openUserPasswordSettingsModal = openUserPasswordSettingsModal;
+  window.closeUserPasswordSettingsModal = closeUserPasswordSettingsModal;
+  window.backToUserSettingsModal = backToUserSettingsModal;
   window.handleNotifTypeChange = handleNotifTypeChange;
   window.handlePushPermissionRequest = handlePushPermissionRequest;
   window.handleLineConnectClick = handleLineConnectClick;
@@ -1970,69 +1965,59 @@
 
     if (emailEl) emailEl.textContent = u.email || '-';
 
-    const settingsModal = document.getElementById('userSettingsModal');
-    if (settingsModal) settingsModal.classList.remove('active');
+    openAccountModal('userProfileModal', '.profile-modal-body');
+  }
 
-    const modal = document.getElementById('userProfileModal');
+  const ACCOUNT_MODAL_IDS = [
+    'userProfileModal',
+    'userSettingsModal',
+    'userNotificationSettingsModal',
+    'userPasswordSettingsModal'
+  ];
+
+  function closeAllAccountModals() {
+    ACCOUNT_MODAL_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('active');
+    });
+  }
+
+  function openAccountModal(targetId, bodySelector) {
+    closeAllAccountModals();
+    const modal = document.getElementById(targetId);
     if (modal) {
       modal.classList.add('active');
-      const bodyEl = modal.querySelector('.profile-modal-body');
+      const bodyEl = bodySelector ? modal.querySelector(bodySelector) : null;
       if (bodyEl) bodyEl.scrollTop = 0;
     }
     if (typeof lockBodyScroll === 'function') lockBodyScroll();
     else document.body.classList.add('no-scroll');
   }
 
-  /**
-   * プロフィールモーダルを閉じる
-   */
-  function closeUserProfileModal(e) {
-    if (e && e.target && e.target.closest('.profile-modal-content') && !e.target.closest('.modal-close') && !e.target.closest('.btn-cancel-action')) {
+  function closeAccountModalOnEvent(e, modalId, contentSelector) {
+    if (e && e.target && e.target.closest(contentSelector) && !e.target.closest('.modal-close') && !e.target.closest('.btn-cancel-action')) {
       return;
     }
-    const modal = document.getElementById('userProfileModal');
+    const modal = document.getElementById(modalId);
     if (modal) modal.classList.remove('active');
     if (typeof unlockBodyScroll === 'function') unlockBodyScroll();
     else document.body.classList.remove('no-scroll');
   }
 
   /**
-   * 設定モーダルを開く（プロフィールモーダルから遷移）
+   * プロフィールモーダルを閉じる
+   */
+  function closeUserProfileModal(e) {
+    closeAccountModalOnEvent(e, 'userProfileModal', '.profile-modal-content');
+  }
+
+  /**
+   * 設定メニューモーダルを開く（プロフィールモーダルから遷移）
    */
   function openUserSettingsModal(e) {
     if (e) e.stopPropagation();
-    const u = window.currentUser;
-    if (!u) return;
-
-    const profileModal = document.getElementById('userProfileModal');
-    if (profileModal) profileModal.classList.remove('active');
-
-    setPwMsg('', '');
-
-    // パスワード変更フォームの初期状態をリセット
-    const showBtn = document.getElementById('showPwChangeBtn');
-    const formArea = document.getElementById('pwChangeFormArea');
-    if (showBtn) showBtn.classList.remove('hidden');
-    if (formArea) formArea.classList.add('hidden');
-
-    const currentPwInput = document.getElementById('currentPwInput');
-    const newPwInput = document.getElementById('newPwInput');
-    const confirmPwInput = document.getElementById('confirmNewPwInput');
-    if (currentPwInput) currentPwInput.value = '';
-    if (newPwInput) newPwInput.value = '';
-    if (confirmPwInput) confirmPwInput.value = '';
-
-    // 通知設定の初期状態をセット
-    initProfileNotificationSettings();
-
-    const modal = document.getElementById('userSettingsModal');
-    if (modal) {
-      modal.classList.add('active');
-      const bodyEl = modal.querySelector('.settings-modal-body');
-      if (bodyEl) bodyEl.scrollTop = 0;
-    }
-    if (typeof lockBodyScroll === 'function') lockBodyScroll();
-    else document.body.classList.add('no-scroll');
+    if (!window.currentUser) return;
+    openAccountModal('userSettingsModal', '.settings-modal-body');
   }
 
   /**
@@ -2040,22 +2025,65 @@
    */
   function backToUserProfileModal(e) {
     if (e) e.stopPropagation();
-    const settingsModal = document.getElementById('userSettingsModal');
-    if (settingsModal) settingsModal.classList.remove('active');
     openUserProfileModal();
   }
 
   /**
-   * 設定モーダルを閉じる
+   * 設定メニューモーダルを閉じる
    */
   function closeUserSettingsModal(e) {
-    if (e && e.target && e.target.closest('.settings-modal-content') && !e.target.closest('.modal-close') && !e.target.closest('.btn-cancel-action')) {
-      return;
+    closeAccountModalOnEvent(e, 'userSettingsModal', '.settings-modal-content');
+  }
+
+  /**
+   * 通知設定モーダルを開く（設定メニューから遷移）
+   */
+  function openUserNotificationSettingsModal(e) {
+    if (e) e.stopPropagation();
+    if (!window.currentUser) return;
+    initProfileNotificationSettings();
+    const saveMsg = document.getElementById('notifSaveMsg');
+    if (saveMsg) {
+      saveMsg.textContent = '';
+      saveMsg.className = 'notif-status-msg hidden';
     }
-    const modal = document.getElementById('userSettingsModal');
-    if (modal) modal.classList.remove('active');
-    if (typeof unlockBodyScroll === 'function') unlockBodyScroll();
-    else document.body.classList.remove('no-scroll');
+    openAccountModal('userNotificationSettingsModal', '.settings-modal-body');
+  }
+
+  /**
+   * 通知設定モーダルを閉じる
+   */
+  function closeUserNotificationSettingsModal(e) {
+    closeAccountModalOnEvent(e, 'userNotificationSettingsModal', '.settings-modal-content');
+  }
+
+  /**
+   * パスワード変更モーダルを開く（設定メニューから遷移）
+   */
+  function openUserPasswordSettingsModal(e) {
+    if (e) e.stopPropagation();
+    if (!window.currentUser) return;
+    setPwMsg('', '');
+    ['currentPwInput', 'newPwInput', 'confirmNewPwInput'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    openAccountModal('userPasswordSettingsModal', '.settings-modal-body');
+  }
+
+  /**
+   * パスワード変更モーダルを閉じる
+   */
+  function closeUserPasswordSettingsModal(e) {
+    closeAccountModalOnEvent(e, 'userPasswordSettingsModal', '.settings-modal-content');
+  }
+
+  /**
+   * 通知設定 / パスワード変更モーダルから設定メニューへ戻る
+   */
+  function backToUserSettingsModal(_fromModalId, e) {
+    if (e) e.stopPropagation();
+    openUserSettingsModal();
   }
 
   /**
@@ -2063,10 +2091,7 @@
    */
   function openLogoutModal(e) {
     if (e) e.stopPropagation();
-    const profileModal = document.getElementById('userProfileModal');
-    if (profileModal) profileModal.classList.remove('active');
-    const settingsModal = document.getElementById('userSettingsModal');
-    if (settingsModal) settingsModal.classList.remove('active');
+    closeAllAccountModals();
     const modal = document.getElementById('logoutConfirmModal');
     if (modal) modal.classList.add('active');
     if (typeof lockBodyScroll === 'function') lockBodyScroll();

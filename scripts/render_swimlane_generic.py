@@ -1606,30 +1606,34 @@ SWIMLANE_SPECS = {
                         "targets": [{"type": "direct_db", "to": "d-members", "label": "Direct画像URLクリア"}]
                     },
                     {
-                        "t": {"badge": "設定遷移", "title": "「設定（歯車）」ボタン押下", "desc": "#btnOpenUserSettings ➔ 通知・PW設定モーダルへ切替"},
-                        "j": {"file": "js/main.js → supabase.js", "func": "openUserSettingsModal() → SupabaseService.getNotificationSettings()", "desc": "Direct: 通知手段設定を直接読込し設定画面を展開"},
+                        "t": {"badge": "設定遷移", "title": "「設定」メニュー押下", "desc": "#btnOpenUserSettings ➔ 設定メニュー（通知設定 / パスワード変更）へ切替"},
+                        "j": {"file": "js/main.js", "func": "openUserSettingsModal()", "desc": "通知設定とパスワード変更を選択する設定メニューモーダルを開く"},
                         "targets": [
-                            {"type": "direct_db", "to": "d-members", "label": "Direct通知設定取得 (0.1s)", "bidir": True},
-                            {"type": "card_switch", "to_card": 1, "label": "設定モーダルへ切替"}
+                            {"type": "card_switch", "to_card": 1, "label": "設定メニューへ切替"}
+                        ]
+                    },
+                    {
+                        "t": {"badge": "ログアウト", "title": "プロフィール内「ログアウト」押下 ➔ 確認OK", "desc": "#logoutConfirmModal 確定 ➔ ログイン画面へ復帰"},
+                        "j": {"file": "js/main.js", "func": "openLogoutModal() → executeLogout()", "desc": "localStorage (fcb_auth_user) 消去 ＆ 画面初期化"},
+                        "targets": [
+                            {"type": "direct_cache", "to": "d-ls", "label": "fcb_auth_user 消去"},
+                            {"type": "other", "to": "o-scr01", "label": "セッション破棄 ➔ SCR01へ"}
                         ]
                     }
                 ]
             },
             {
-                "title": "通知設定・PW変更・ログアウト (#userSettingsModal)",
+                "title": "設定メニュー ➔ 通知設定 / パスワード変更 (#userSettingsModal 等)",
                 "rows": [
                     {
-                        "t": {"badge": "通知/PW保存", "title": "通知設定変更 / 「PW変更」押下", "desc": "saveNotificationSettings / changePassword"},
-                        "j": {"file": "js/main.js → supabase.js", "func": "SupabaseService.saveNotificationSettings() / changePassword()", "desc": "Direct: members.notify_settings / password_hash 直接更新"},
-                        "targets": [{"type": "direct_db", "to": "d-members", "label": "Direct設定・PW更新 (0.1s)"}]
+                        "t": {"badge": "通知設定", "title": "「通知設定」選択 ➔ 「通知設定を保存」", "desc": "#userNotificationSettingsModal で LINE/Push・受信項目を更新"},
+                        "j": {"file": "js/main.js → supabase.js", "func": "openUserNotificationSettingsModal() → saveNotificationSettings()", "desc": "Direct: 通知設定読込 ＆ members.notify_settings 直接更新 (0.1s)"},
+                        "targets": [{"type": "direct_db", "to": "d-members", "label": "Direct通知設定取得・更新", "bidir": True}]
                     },
                     {
-                        "t": {"badge": "ログアウト", "title": "「ログアウト」ボタン押下 ➔ 確認OK", "desc": "#logoutConfirmModal 確定 ➔ ログイン画面へ復帰"},
-                        "j": {"file": "js/main.js", "func": "logout()", "desc": "localStorage (fcb_auth_user) 消去 ＆ 画面初期化"},
-                        "targets": [
-                            {"type": "direct_cache", "to": "d-ls", "label": "fcb_auth_user 消去"},
-                            {"type": "other", "to": "o-scr01", "label": "セッション破棄 ➔ SCR01へ"}
-                        ]
+                        "t": {"badge": "PW変更", "title": "「パスワード変更」選択 ➔ 「パスワードを更新」", "desc": "#userPasswordSettingsModal で現在・新規PWを直接更新"},
+                        "j": {"file": "js/main.js → supabase.js", "func": "openUserPasswordSettingsModal() → changePassword()", "desc": "Direct: members.password_hash 直接更新 (0.1s)"},
+                        "targets": [{"type": "direct_db", "to": "d-members", "label": "Directパスワード更新"}]
                     }
                 ]
             }

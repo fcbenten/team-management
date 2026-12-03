@@ -2,11 +2,24 @@
    🏠 メイン画面 (index.html) 専用スタイル
    ========================================= */
 
-/* --- パスワード変更セクション (プロフィールモーダル内) --- */
+/* --- パスワード変更セクション (専用モーダル内) --- */
 .pw-section {
   margin-top: 20px;
   padding-top: 16px;
   border-top: 1px solid var(--border-color);
+}
+.pw-section.pw-section-standalone {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.settings-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.settings-menu-list .profile-settings-nav-btn {
+  margin-top: 0;
 }
 .pw-section-title {
   font-size: var(--fs-md);

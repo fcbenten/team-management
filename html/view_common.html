@@ -88,7 +88,7 @@
 </div>
 
 <!-- =========================================
-     設定モーダル（通知設定、パスワード変更）
+     設定メニューモーダル（通知設定 / パスワード変更の選択）
      ========================================= -->
 <div id="userSettingsModal" class="modal-overlay" onclick="closeUserSettingsModal(event)">
   <div class="modal-content profile-modal-content settings-modal-content">
@@ -102,9 +102,49 @@
       <button type="button" class="modal-close" onclick="closeUserSettingsModal(event)">&times;</button>
     </div>
     <div class="modal-body profile-modal-body settings-modal-body">
-      <!-- 通知設定セクション -->
+      <div class="settings-menu-list">
+        <button type="button" id="btnOpenNotificationSettings" class="profile-settings-nav-btn" onclick="openUserNotificationSettingsModal(event)">
+          <span class="profile-settings-nav-left">
+            <span class="material-symbols-outlined profile-settings-nav-icon">notifications</span>
+            <span class="profile-settings-nav-text">
+              <span class="profile-settings-nav-title">通知設定</span>
+              <span class="profile-settings-nav-desc">LINE・プッシュ通知・受け取る項目</span>
+            </span>
+          </span>
+          <span class="material-symbols-outlined profile-settings-nav-arrow">chevron_right</span>
+        </button>
+
+        <button type="button" id="btnOpenPasswordSettings" class="profile-settings-nav-btn" onclick="openUserPasswordSettingsModal(event)">
+          <span class="profile-settings-nav-left">
+            <span class="material-symbols-outlined profile-settings-nav-icon">lock</span>
+            <span class="profile-settings-nav-text">
+              <span class="profile-settings-nav-title">パスワード変更</span>
+              <span class="profile-settings-nav-desc">ログインパスワードの更新</span>
+            </span>
+          </span>
+          <span class="material-symbols-outlined profile-settings-nav-arrow">chevron_right</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================
+     通知設定モーダル（設定メニューから遷移）
+     ========================================= -->
+<div id="userNotificationSettingsModal" class="modal-overlay" onclick="closeUserNotificationSettingsModal(event)">
+  <div class="modal-content profile-modal-content settings-modal-content">
+    <div class="modal-header settings-modal-header">
+      <div class="settings-modal-header-left">
+        <button type="button" class="modal-back-btn" onclick="backToUserSettingsModal('userNotificationSettingsModal', event)" aria-label="設定へ戻る" title="設定へ戻る">
+          <span class="material-symbols-outlined">arrow_back</span>
+        </button>
+        <div class="modal-title font-bold">通知設定</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closeUserNotificationSettingsModal(event)">&times;</button>
+    </div>
+    <div class="modal-body profile-modal-body settings-modal-body">
       <div class="profile-notif-section">
-        <div class="pw-section-title">通知設定</div>
         <div class="notif-section-desc">連絡やリマインドの受け取り方法を選択できます。</div>
 
         <!-- 通知手段の選択肢 -->
@@ -221,26 +261,37 @@
         </button>
         <div id="notifSaveMsg" class="notif-status-msg hidden"></div>
       </div>
+    </div>
+  </div>
+</div>
 
-      <!-- パスワード変更セクション -->
-      <div class="pw-section">
-        <div class="pw-section-title">パスワード変更</div>
-        
-        <button type="button" id="showPwChangeBtn" class="btn-edit w-full mb-12" onclick="togglePwChangeForm()">ログインパスワード変更</button>
-        
-        <div id="pwChangeFormArea" class="hidden">
-          <div id="changePwMsg" class="pw-msg"></div>
-          <div class="pw-input-group">
-            <input type="password" id="currentPwInput" placeholder="現在のパスワード" class="pw-input">
-          </div>
-          <div class="pw-input-group">
-            <input type="password" id="newPwInput" placeholder="新しいパスワード（4文字以上）" class="pw-input">
-          </div>
-          <div class="pw-input-group-last">
-            <input type="password" id="confirmNewPwInput" placeholder="新しいパスワード（確認用）" class="pw-input">
-          </div>
-          <button type="button" class="btn btn-primary-action w-full pw-submit-btn" onclick="handlePasswordChange()">パスワードを更新</button>
+<!-- =========================================
+     パスワード変更モーダル（設定メニューから遷移）
+     ========================================= -->
+<div id="userPasswordSettingsModal" class="modal-overlay" onclick="closeUserPasswordSettingsModal(event)">
+  <div class="modal-content profile-modal-content settings-modal-content">
+    <div class="modal-header settings-modal-header">
+      <div class="settings-modal-header-left">
+        <button type="button" class="modal-back-btn" onclick="backToUserSettingsModal('userPasswordSettingsModal', event)" aria-label="設定へ戻る" title="設定へ戻る">
+          <span class="material-symbols-outlined">arrow_back</span>
+        </button>
+        <div class="modal-title font-bold">パスワード変更</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closeUserPasswordSettingsModal(event)">&times;</button>
+    </div>
+    <div class="modal-body profile-modal-body settings-modal-body">
+      <div class="pw-section pw-section-standalone">
+        <div id="changePwMsg" class="pw-msg"></div>
+        <div class="pw-input-group">
+          <input type="password" id="currentPwInput" placeholder="現在のパスワード" class="pw-input">
         </div>
+        <div class="pw-input-group">
+          <input type="password" id="newPwInput" placeholder="新しいパスワード（4文字以上）" class="pw-input">
+        </div>
+        <div class="pw-input-group-last">
+          <input type="password" id="confirmNewPwInput" placeholder="新しいパスワード（確認用）" class="pw-input">
+        </div>
+        <button type="button" class="btn btn-primary-action w-full pw-submit-btn" onclick="handlePasswordChange()">パスワードを更新</button>
       </div>
     </div>
   </div>

@@ -672,18 +672,32 @@ FLOW_DEFINITIONS = {
                 "next_screen": "保存完了フィードバックを表示"
             },
             {
-                "trigger": "「ログアウト」ボタン押下 ➔ 確認OK",
+                "trigger": "プロフィール画面「ログアウト」押下 ➔ 確認OK",
                 "flow_type": "navigate",
                 "badge_text": "セッション消去・ログイン画面へ遷移 (画面遷移)",
                 "arrow1_label": "ログアウト操作",
                 "arrow2_label": "セッション破棄",
                 "engine": "client",
                 "file_name": "js/main.js",
-                "func_name": "handleLogout()",
+                "func_name": "openLogoutModal() → executeLogout()",
                 "storage_type": "navigate",
                 "storage_name": "SCR01 ログイン・Google連携画面",
                 "storage_detail": "localStorage (fcb_auth_user) を完全消去し、認証前ログイン画面へリダイレクト",
                 "next_screen": None
+            },
+            {
+                "trigger": "「設定」➔「パスワード変更」➔「パスワードを更新」",
+                "flow_type": "write",
+                "badge_text": "ログインパスワード更新 (UPDATE)",
+                "arrow1_label": "PW更新送信",
+                "arrow2_label": "password_hash UPDATE",
+                "engine": "supabase",
+                "file_name": "js/main.js",
+                "func_name": "handlePasswordChange()",
+                "storage_type": "db",
+                "storage_name": "Supabase: members テーブル",
+                "storage_detail": "現在パスワード照合後、新しいパスワードのハッシュ値を直接更新",
+                "next_screen": "更新完了メッセージ表示"
             }
         ]
     },
