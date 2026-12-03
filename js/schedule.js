@@ -1687,6 +1687,9 @@ function openEventEditModal(ev, isDuplicate, defaultDate) {
   if (descInput) descInput.value = (ev && ev.description) ? ev.description : '';
   if (typeof initLocationAutocomplete === 'function') initLocationAutocomplete();
   if (typeof resetLocationAutocompleteState === 'function') resetLocationAutocompleteState();
+  if (window.SupabaseService && typeof window.SupabaseService.warmupPlacesSearch === 'function') {
+    window.SupabaseService.warmupPlacesSearch();
+  }
   
   window.currentEditGuests = [];
   window.currentEditRemovedGuests = [];
@@ -2117,6 +2120,7 @@ document.addEventListener('click', function (e) {
   let _bound = false;
   let _isComposing = false;
   let _debounceTimer = null;
+  let _abortController = null;
   let _requestSeq = 0;
   let _activeIndex = -1;
   let _renderedItems = [];
@@ -2211,11 +2215,19 @@ document.addEventListener('click', function (e) {
     _renderedItems = [];
   }
 
+  function abortInflightSearch() {
+    if (_abortController) {
+      try { _abortController.abort(); } catch (_e) {}
+      _abortController = null;
+    }
+  }
+
   function resetLocationAutocompleteState() {
     if (_debounceTimer) {
       clearTimeout(_debounceTimer);
       _debounceTimer = null;
     }
+    abortInflightSearch();
     _requestSeq += 1;
     _sessionToken = '';
     closeDropdown();
@@ -2370,6 +2382,7 @@ document.addEventListener('click', function (e) {
       clearTimeout(_debounceTimer);
       _debounceTimer = null;
     }
+    abortInflightSearch();
 
     if (!allowRemote || query.length < 2) {
       _requestSeq += 1;
@@ -2393,9 +2406,14 @@ document.addEventListener('click', function (e) {
         return;
       }
       if (!_sessionToken) _sessionToken = createSessionToken();
+      _abortController = (typeof AbortController !== 'undefined') ? new AbortController() : null;
 
-      const res = await window.SupabaseService.searchPlaces(query, _sessionToken);
-      if (seq !== _requestSeq) return;
+      const res = await window.SupabaseService.searchPlaces(
+        query,
+        _sessionToken,
+        _abortController ? _abortController.signal : undefined
+      );
+      if (seq !== _requestSeq || (res && res.aborted)) return;
       if (document.activeElement !== input) return;
 
       const latestHistory = filterLocationHistory(input.value.trim(), 4);
@@ -2411,7 +2429,7 @@ document.addEventListener('click', function (e) {
 
       const limitMsg = isLimited ? '本日の外部検索上限に達したため履歴のみ表示しています' : '';
       renderDropdown(latestHistory, suggestions, limitMsg);
-    }, 400);
+    }, 180);
   }
 
   function initLocationAutocomplete() {

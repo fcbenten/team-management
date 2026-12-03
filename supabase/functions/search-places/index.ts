@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 const DAILY_LIMIT = 250;
 const MONTHLY_LIMIT = 8000;
@@ -15,6 +15,7 @@ const corsHeaders: Record<string, string> = {
 interface AutocompleteRequestBody {
   input?: string;
   sessionToken?: string;
+  warmup?: boolean;
 }
 
 interface PlaceSuggestion {
@@ -48,6 +49,11 @@ interface QuotaRpcRow {
 }
 
 const memoryCache = new Map<string, { expiresAt: number; suggestions: PlaceSuggestion[] }>();
+
+const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").trim();
+const serviceRoleKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
+const supabaseAdmin: SupabaseClient | null =
+  supabaseUrl && serviceRoleKey ? createClient(supabaseUrl, serviceRoleKey) : null;
 
 function jsonResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
@@ -114,6 +120,16 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const body = (await req.json().catch(() => ({}))) as AutocompleteRequestBody;
+    if (body?.warmup) {
+      return jsonResponse({
+        success: true,
+        warmup: true,
+        configured: Boolean((Deno.env.get("GOOGLE_PLACES_API_KEY") || "").trim()),
+        suggestions: [],
+      });
+    }
+
     const apiKey = (Deno.env.get("GOOGLE_PLACES_API_KEY") || "").trim();
     if (!apiKey) {
       return jsonResponse({
@@ -124,7 +140,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const body = (await req.json().catch(() => ({}))) as AutocompleteRequestBody;
     const rawInput = String(body?.input || "").trim();
     if (rawInput.length < 2) {
       return jsonResponse({
@@ -149,9 +164,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Fail-closed: Supabase DB の利用回数チェックが通らない限り Google API を絶対に呼ばない
-    const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").trim();
-    const serviceRoleKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
-    if (!supabaseUrl || !serviceRoleKey) {
+    if (!supabaseAdmin) {
       console.error("[search-places] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
       return jsonResponse({
         success: true,
@@ -162,7 +175,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
     const { dayKey, monthKey } = getPeriodKeys();
     const { data: quotaRows, error: quotaErr } = await supabaseAdmin.rpc("consume_places_api_quota", {
       p_day_key: dayKey,
