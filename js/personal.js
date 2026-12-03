@@ -443,9 +443,7 @@
       }
     }
 
-    // ヘッダーのバッジ（絞り込みカテゴリ）をセット（年度タグは不要のため非表示）
-    const seasonBadge = document.getElementById('pm-badge-season');
-    if (seasonBadge) seasonBadge.remove();
+    // ヘッダーの絞り込みカテゴリバッジをセット
     const categoryBadge = document.getElementById('pm-badge-category');
     if (categoryBadge) {
       categoryBadge.textContent = category !== 'all' ? category : '';

@@ -31,22 +31,33 @@ def main():
     run(f'python "{os.path.join(scripts_dir, "build_database_spec.py")}"', cwd=base_dir)
     run(f'python "{os.path.join(scripts_dir, "generate_all_sheets.py")}"', cwd=base_dir)
 
-    # 3. 構文チェック
-    print("\n--- [3/5] JavaScript Syntax Check ---")
+    # 3. 構文チェック ＆ HTML/JS ID整合性チェック
+    print("\n--- [3/5] JavaScript Syntax & DOM ID Check ---")
     pwa_html_path = os.path.join(pwa_dist_dir, "index.html")
     with open(pwa_html_path, "r", encoding="utf-8") as f:
         html = f.read()
     import re
     scripts = re.findall(r'<script>(.*?)</script>', html, re.DOTALL)
+    bundled_js = "\n;\n".join(scripts)
     temp_js = os.path.join(pwa_dist_dir, "temp_check.js")
     with open(temp_js, "w", encoding="utf-8") as f:
-        f.write("\n;\n".join(scripts))
+        f.write(bundled_js)
     try:
         run(f'node -c "{temp_js}"', cwd=base_dir)
         print("JavaScript syntax validated successfully.")
     finally:
         if os.path.exists(temp_js):
             os.remove(temp_js)
+
+    html_no_assets = re.sub(r'<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>', '', html, flags=re.DOTALL)
+    html_ids = set(re.findall(r'''\bid=["']([^"']+)["']''', html_no_assets))
+    js_created_ids = set(re.findall(r'''\.id\s*=\s*["']([^"']+)["']''', bundled_js))
+    js_created_ids.update(re.findall(r'''id=["']([^"']+)["']''', bundled_js))
+    referenced_ids = set(re.findall(r'''getElementById\(["']([A-Za-z0-9_-]+)["']\)''', bundled_js))
+    missing_ids = sorted(referenced_ids - html_ids - js_created_ids)
+    if missing_ids:
+        raise RuntimeError(f"DOM ID mismatch detected (referenced in JS, missing in HTML): {missing_ids}")
+    print(f"DOM ID integrity validated ({len(referenced_ids)} static IDs verified).")
 
     # 4. ソースコードリポジトリ (root -> main) のコミット & プッシュ
     print("\n--- [4/5] Committing & Pushing Source Code (main) ---")

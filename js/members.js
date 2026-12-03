@@ -123,7 +123,16 @@ function initMembersView(initialRoster) {
   const actorEmail = u.email || '';
   const actorName = u.name || '';
 
-  const container = document.getElementById('membersListContainer');
+  function renderMembersLoadError(container, message) {
+    if (!container) return;
+    container.replaceChildren();
+    const errBox = document.createElement('div');
+    errBox.className = 'card-box error-box text-center p-20';
+    errBox.textContent = message;
+    container.appendChild(errBox);
+  }
+
+  const container = document.getElementById('membersListActive');
   if (container) {
     container.replaceChildren();
     const tplLoading = document.getElementById('tpl-member-loading');
@@ -138,25 +147,13 @@ function initMembersView(initialRoster) {
         window.adminMemberList = res.roster;
         renderMembersList(window.adminMemberList);
       } else {
-        if (container) {
-          container.replaceChildren();
-          const errBox = document.createElement('div');
-          errBox.className = 'card-box error-box text-center p-20';
-          console.error('getAdminMemberList error:', res);
-          errBox.textContent = getSafeErrorMessage(res, 'メンバー情報の取得に失敗しました。しばらく経ってから再度お試しください。');
-          container.appendChild(errBox);
-        }
+        console.error('getAdminMemberList error:', res);
+        renderMembersLoadError(container, getSafeErrorMessage(res, 'メンバー情報の取得に失敗しました。しばらく経ってから再度お試しください。'));
       }
     })
     .catch(err => {
-      if (container) {
-        container.replaceChildren();
-        const errBox = document.createElement('div');
-        errBox.className = 'card-box error-box text-center p-20';
-        console.error('getAdminMemberList failure:', err);
-        errBox.textContent = getSafeErrorMessage(err, '通信エラーが発生しました。通信環境をご確認の上、再度お試しください。');
-        container.appendChild(errBox);
-      }
+      console.error('getAdminMemberList failure:', err);
+      renderMembersLoadError(container, getSafeErrorMessage(err, '通信エラーが発生しました。通信環境をご確認の上、再度お試しください。'));
     });
 }
 

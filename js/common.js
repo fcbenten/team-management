@@ -81,22 +81,6 @@ window.showToastMessage = showToastMessage;
 window.hideToastMessage = hideToastMessage;
 
 /**
- * ローディングスピナーの表示
- */
-function showLoadingSpinner() {
-  const spinner = document.getElementById('loadingSpinner');
-  if (spinner) spinner.style.display = 'flex';
-}
-
-/**
- * ローディングスピナーの非表示
- */
-function hideLoadingSpinner() {
-  const spinner = document.getElementById('loadingSpinner');
-  if (spinner) spinner.style.display = 'none';
-}
-
-/**
  * 人物の名前を正規化（全角・半角スペースを除去し、小文字化して比較用にする）
  * @param {string} name 
  * @returns {string}

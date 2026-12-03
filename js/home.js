@@ -530,7 +530,6 @@ function renderHomeSeasonStats(data) {
   const monthAttRateEl = document.getElementById('homeMonthAttRate');
   const prevMonthAttTextEl = document.getElementById('homePrevMonthAttText');
   const yearAttRateEl = document.getElementById('homeYearAttRate');
-  const attDiffBadgeEl = document.getElementById('homeAttDiffBadge');
 
   if (monthAttRateEl) {
     monthAttRateEl.textContent = (curMonthRate != null) ? `${curMonthRate}%` : ((annualRate != null) ? `${annualRate}%` : '--%');
@@ -540,27 +539,6 @@ function renderHomeSeasonStats(data) {
   }
   if (yearAttRateEl) {
     yearAttRateEl.textContent = (annualRate != null) ? `${annualRate}%` : '--%';
-  }
-  if (attDiffBadgeEl) {
-    if (curMonthRate != null && prevMonthRate != null) {
-      const diff = curMonthRate - prevMonthRate;
-      if (diff > 0) {
-        attDiffBadgeEl.textContent = `↑ +${diff}%`;
-        attDiffBadgeEl.className = 'kpi-card-badge badge-green';
-      } else if (diff < 0) {
-        attDiffBadgeEl.textContent = `↓ ${diff}%`;
-        attDiffBadgeEl.className = 'kpi-card-badge badge-gray';
-      } else {
-        attDiffBadgeEl.textContent = `±0%`;
-        attDiffBadgeEl.className = 'kpi-card-badge badge-gray';
-      }
-    } else if (annualRate != null) {
-      attDiffBadgeEl.textContent = `年間 ${annualRate}%`;
-      attDiffBadgeEl.className = 'kpi-card-badge badge-gray';
-    } else {
-      attDiffBadgeEl.textContent = '--';
-      attDiffBadgeEl.className = 'kpi-card-badge badge-gray';
-    }
   }
 
   // 4. 個人タイトル争い（得点王・アシスト王）※OBは集計対象外
