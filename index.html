@@ -19139,22 +19139,6 @@ window.showToastMessage = showToastMessage;
 window.hideToastMessage = hideToastMessage;
 
 /**
- * ローディングスピナーの表示
- */
-function showLoadingSpinner() {
-  const spinner = document.getElementById('loadingSpinner');
-  if (spinner) spinner.style.display = 'flex';
-}
-
-/**
- * ローディングスピナーの非表示
- */
-function hideLoadingSpinner() {
-  const spinner = document.getElementById('loadingSpinner');
-  if (spinner) spinner.style.display = 'none';
-}
-
-/**
  * 人物の名前を正規化（全角・半角スペースを除去し、小文字化して比較用にする）
  * @param {string} name 
  * @returns {string}
@@ -24678,7 +24662,6 @@ function renderHomeSeasonStats(data) {
   const monthAttRateEl = document.getElementById('homeMonthAttRate');
   const prevMonthAttTextEl = document.getElementById('homePrevMonthAttText');
   const yearAttRateEl = document.getElementById('homeYearAttRate');
-  const attDiffBadgeEl = document.getElementById('homeAttDiffBadge');
 
   if (monthAttRateEl) {
     monthAttRateEl.textContent = (curMonthRate != null) ? `${curMonthRate}%` : ((annualRate != null) ? `${annualRate}%` : '--%');
@@ -24688,27 +24671,6 @@ function renderHomeSeasonStats(data) {
   }
   if (yearAttRateEl) {
     yearAttRateEl.textContent = (annualRate != null) ? `${annualRate}%` : '--%';
-  }
-  if (attDiffBadgeEl) {
-    if (curMonthRate != null && prevMonthRate != null) {
-      const diff = curMonthRate - prevMonthRate;
-      if (diff > 0) {
-        attDiffBadgeEl.textContent = `↑ +${diff}%`;
-        attDiffBadgeEl.className = 'kpi-card-badge badge-green';
-      } else if (diff < 0) {
-        attDiffBadgeEl.textContent = `↓ ${diff}%`;
-        attDiffBadgeEl.className = 'kpi-card-badge badge-gray';
-      } else {
-        attDiffBadgeEl.textContent = `±0%`;
-        attDiffBadgeEl.className = 'kpi-card-badge badge-gray';
-      }
-    } else if (annualRate != null) {
-      attDiffBadgeEl.textContent = `年間 ${annualRate}%`;
-      attDiffBadgeEl.className = 'kpi-card-badge badge-gray';
-    } else {
-      attDiffBadgeEl.textContent = '--';
-      attDiffBadgeEl.className = 'kpi-card-badge badge-gray';
-    }
   }
 
   // 4. 個人タイトル争い（得点王・アシスト王）※OBは集計対象外
@@ -26678,9 +26640,7 @@ function toggleRankList(type) {
       }
     }
 
-    // ヘッダーのバッジ（絞り込みカテゴリ）をセット（年度タグは不要のため非表示）
-    const seasonBadge = document.getElementById('pm-badge-season');
-    if (seasonBadge) seasonBadge.remove();
+    // ヘッダーの絞り込みカテゴリバッジをセット
     const categoryBadge = document.getElementById('pm-badge-category');
     if (categoryBadge) {
       categoryBadge.textContent = category !== 'all' ? category : '';
@@ -29589,7 +29549,16 @@ function initMembersView(initialRoster) {
   const actorEmail = u.email || '';
   const actorName = u.name || '';
 
-  const container = document.getElementById('membersListContainer');
+  function renderMembersLoadError(container, message) {
+    if (!container) return;
+    container.replaceChildren();
+    const errBox = document.createElement('div');
+    errBox.className = 'card-box error-box text-center p-20';
+    errBox.textContent = message;
+    container.appendChild(errBox);
+  }
+
+  const container = document.getElementById('membersListActive');
   if (container) {
     container.replaceChildren();
     const tplLoading = document.getElementById('tpl-member-loading');
@@ -29604,25 +29573,13 @@ function initMembersView(initialRoster) {
         window.adminMemberList = res.roster;
         renderMembersList(window.adminMemberList);
       } else {
-        if (container) {
-          container.replaceChildren();
-          const errBox = document.createElement('div');
-          errBox.className = 'card-box error-box text-center p-20';
-          console.error('getAdminMemberList error:', res);
-          errBox.textContent = getSafeErrorMessage(res, 'メンバー情報の取得に失敗しました。しばらく経ってから再度お試しください。');
-          container.appendChild(errBox);
-        }
+        console.error('getAdminMemberList error:', res);
+        renderMembersLoadError(container, getSafeErrorMessage(res, 'メンバー情報の取得に失敗しました。しばらく経ってから再度お試しください。'));
       }
     })
     .catch(err => {
-      if (container) {
-        container.replaceChildren();
-        const errBox = document.createElement('div');
-        errBox.className = 'card-box error-box text-center p-20';
-        console.error('getAdminMemberList failure:', err);
-        errBox.textContent = getSafeErrorMessage(err, '通信エラーが発生しました。通信環境をご確認の上、再度お試しください。');
-        container.appendChild(errBox);
-      }
+      console.error('getAdminMemberList failure:', err);
+      renderMembersLoadError(container, getSafeErrorMessage(err, '通信エラーが発生しました。通信環境をご確認の上、再度お試しください。'));
     });
 }
 
