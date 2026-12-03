@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fc-benten-pwa-v81';
+const CACHE_NAME = 'fc-benten-pwa-20261203-150524';
 const ASSETS = [
   './manifest.json',
   './icon-192.png',
@@ -26,17 +26,23 @@ self.addEventListener('activate', event => {
   self.clients.claim();
 });
 
-// Fetch: HTML (navigation) は常にネットワーク最新を取得し、静的アセットのみキャッシュ
+// Fetch: version.jsonはSWを介さず常にネットワーク直取得、HTMLはHTTPキャッシュをバイパスし最新取得
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
 
-  // HTMLページは常にネットワーク優先で最新のiframe URLを取得
+  if (event.request.url.includes('version.json')) {
+    return;
+  }
+
+  // HTMLページはブラウザHTTPキャッシュをバイパスして最新を取得（オフライン時はキャッシュへフォールバック）
   if (event.request.mode === 'navigate' || event.request.url.endsWith('index.html') || event.request.url.endsWith('/')) {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request.url, { cache: 'no-store', credentials: 'same-origin' })
         .then(response => {
-          const resClone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, resClone));
+          if (response && response.ok) {
+            const resClone = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, resClone));
+          }
           return response;
         })
         .catch(() => caches.match(event.request))
