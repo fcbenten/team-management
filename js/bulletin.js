@@ -2,7 +2,7 @@
  * ==========================================
  * 📢 活動記録・チーム掲示板 ロジック (js_bulletin.html)
  * ==========================================
- * タイムライン表示、新規投稿、共同編集、ピン留めアナウンス、既読管理
+ * タイムライン表示、新規投稿、編集・削除（当事者/代表のみ）、ピン留めアナウンス、既読管理
  */
 
 window.bulletinState = {
@@ -307,19 +307,22 @@ function renderBulletinTimeline() {
       openBulletinDetailModal(post, true); // true: 既読アコーディオンを直接開く
     };
 
-    // 編集ボタン
-    const editBtn = document.createElement('button');
-    editBtn.type = 'button';
-    editBtn.className = 'btn-event-icon-action';
-    editBtn.title = '編集';
-    editBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:14px;">edit</span>';
-    editBtn.onclick = (e) => {
-      e.stopPropagation();
-      openBulletinEditModal(post);
-    };
-
     actionsRight.appendChild(readBtn);
-    actionsRight.appendChild(editBtn);
+
+    // 編集ボタン（投稿者本人または代表のみ表示）
+    if (canManageBulletinItem(post)) {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn-event-icon-action';
+      editBtn.title = '編集';
+      editBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:14px;">edit</span>';
+      editBtn.onclick = (e) => {
+        e.stopPropagation();
+        openBulletinEditModal(post);
+      };
+      actionsRight.appendChild(editBtn);
+    }
+
     mainRow.appendChild(actionsRight);
 
     card.appendChild(mainRow);
@@ -455,10 +458,14 @@ function openBulletinCreateModal(linkedEvent = null) {
 }
 
 /**
- * 既存投稿の編集モーダルを開く（誰でも編集可能）
+ * 既存投稿の編集モーダルを開く（投稿者本人または代表のみ可能）
  */
 function openBulletinEditModal(post) {
   if (!post) return;
+  if (!canManageBulletinItem(post)) {
+    showAppAlert({ title: '権限エラー', message: '投稿の編集は投稿者本人または代表のみ行えます。', isError: true });
+    return;
+  }
   const modal = document.getElementById('bulletinEditModalOverlay');
   if (!modal) return;
 
@@ -597,8 +604,16 @@ function handleBulletinPostSubmit(e) {
     return;
   }
 
+  if (id) {
+    const existingPost = (window.bulletinState.posts || []).find(p => p.id === id);
+    if (existingPost && !canManageBulletinItem(existingPost)) {
+      showAppAlert({ title: '権限エラー', message: '投稿の編集は投稿者本人または代表のみ行えます。', isError: true });
+      return;
+    }
+  }
+
   const currentUser = window.currentUser || {};
-  const authorId = currentUser.memberId || currentUser.id || '';
+  const authorId = resolveBulletinCurrentMemberId();
   const authorName = currentUser.name || 'メンバー';
 
   const payload = {
@@ -698,6 +713,43 @@ function isSameMember(mId1, mName1, mId2, mName2) {
   if (norm1 && norm2 && norm1 === norm2) return true;
 
   return false;
+}
+
+/**
+ * 現在ログイン中ユーザーの memberId をメモリ情報から解決
+ * @returns {string}
+ */
+function resolveBulletinCurrentMemberId() {
+  const currentUser = window.currentUser || {};
+  const directId = String(currentUser.memberId || currentUser.id || '').trim();
+  if (directId) return directId;
+
+  const cleanName = String(currentUser.name || '').replace(/[\s\u3000]+/g, '');
+  if (!cleanName) return '';
+
+  const sources = [window.membersData, window.adminMemberList, window.scheduleRoster];
+  for (const list of sources) {
+    if (!Array.isArray(list)) continue;
+    const hit = list.find(m => m && m.name && String(m.name).replace(/[\s\u3000]+/g, '') === cleanName);
+    if (hit && (hit.memberId || hit.id || hit.member_id)) {
+      return String(hit.memberId || hit.id || hit.member_id).trim();
+    }
+  }
+  return '';
+}
+
+/**
+ * 投稿またはコメントに対する編集・削除・ピン留め操作権限を判定（当事者または代表のみ許可）
+ * @param {Object} item - authorId / authorName を持つ投稿またはコメント
+ * @returns {boolean}
+ */
+function canManageBulletinItem(item) {
+  if (!item) return false;
+  const currentUser = window.currentUser || {};
+  if (currentUser.role === '代表') return true;
+  const myId = resolveBulletinCurrentMemberId();
+  const myName = currentUser.name || '';
+  return isSameMember(item.authorId, item.authorName, myId, myName);
 }
 
 /**
@@ -874,6 +926,17 @@ function openBulletinDetailModal(post, openReaders = false) {
   if (pinCheckbox) {
     pinCheckbox.checked = !!post.isPinned;
   }
+
+  // 編集・削除・ピン留め操作の表示制御（投稿者本人または代表のみ）
+  const canManage = canManageBulletinItem(post);
+  const delBtn = document.getElementById('btnBdmDelete');
+  const editBtn = document.getElementById('btnBdmEdit');
+  const pinBtn = document.getElementById('btnBdmTogglePin');
+  const footerEl = modal.querySelector('.bulletin-modal-footer');
+  if (delBtn) delBtn.classList.toggle('hidden', !canManage);
+  if (editBtn) editBtn.classList.toggle('hidden', !canManage);
+  if (pinBtn) pinBtn.classList.toggle('hidden', !canManage);
+  if (footerEl) footerEl.classList.toggle('hidden', !canManage);
 
   // 閲覧サマリーバッジ（実配列数と完全に統一）
   const currentReadCount = post.readers ? post.readers.length : (post.readCount || 0);
@@ -1194,10 +1257,6 @@ function renderBulletinComments(comments) {
 
   container.replaceChildren();
 
-  const currentUser = window.currentUser || {};
-  const currentName = currentUser.name || '';
-  const isAdmin = (currentUser.role === '代表' || currentUser.role === '副代表' || currentUser.role === '管理者');
-
   comments.forEach(c => {
     const card = document.createElement('div');
     card.className = 'comment-item-card';
@@ -1239,9 +1298,8 @@ function renderBulletinComments(comments) {
 
     header.appendChild(authorInfo);
 
-    // 削除ボタン（本人または管理者）
-    const isOwner = (currentName && c.authorName && currentName === c.authorName);
-    if (isOwner || isAdmin) {
+    // 削除ボタン（投稿者本人または代表のみ）
+    if (canManageBulletinItem(c)) {
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'btn-comment-delete';
@@ -1287,7 +1345,7 @@ function handleSubmitBulletinComment() {
   }
 
   const currentUser = window.currentUser || {};
-  const myId = currentUser.memberId || currentUser.id || '';
+  const myId = resolveBulletinCurrentMemberId();
   const myName = currentUser.name || 'メンバー';
 
   if (btn) {
@@ -1357,6 +1415,14 @@ function handleDeleteBulletinComment(commentId) {
   if (!commentId) return;
 
   const current = window.bulletinState.currentViewingPost;
+  const targetComment = current && Array.isArray(current.comments)
+    ? current.comments.find(c => c.id === commentId)
+    : null;
+  if (targetComment && !canManageBulletinItem(targetComment)) {
+    showAppAlert({ title: '権限エラー', message: 'コメントの削除は投稿者本人または代表のみ行えます。', isError: true });
+    return;
+  }
+
   const currentUser = window.currentUser || {};
   const actorName = currentUser.name || 'メンバー';
 
@@ -1404,6 +1470,13 @@ function sortBulletinPosts(posts) {
 function handleBdmTogglePinCheckbox(isChecked) {
   const current = window.bulletinState.currentViewingPost;
   if (!current || !current.id) return;
+
+  if (!canManageBulletinItem(current)) {
+    const pinCheckbox = document.getElementById('bdmPinCheckbox');
+    if (pinCheckbox) pinCheckbox.checked = Boolean(current.isPinned);
+    showAppAlert({ title: '権限エラー', message: 'ピン留めの変更は投稿者本人または代表のみ行えます。', isError: true });
+    return;
+  }
 
   const nextPinned = Boolean(isChecked);
   current.isPinned = nextPinned;
@@ -1472,6 +1545,15 @@ function handleBdmTogglePin() {
  */
 async function deleteBulletinPostById(postId, postTitle) {
   if (!postId) return;
+
+  const target = (window.bulletinState.posts || []).find(p => p.id === postId)
+    || (window.bulletinState.currentViewingPost && window.bulletinState.currentViewingPost.id === postId
+      ? window.bulletinState.currentViewingPost
+      : null);
+  if (target && !canManageBulletinItem(target)) {
+    showAppAlert({ title: '権限エラー', message: '投稿の削除は投稿者本人または代表のみ行えます。', isError: true });
+    return;
+  }
 
   const ok = await showAppConfirm({
     title: '投稿の削除',

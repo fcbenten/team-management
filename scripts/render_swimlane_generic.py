@@ -1501,21 +1501,21 @@ SWIMLANE_SPECS = {
                 "title": "投稿詳細 / 作成・編集モーダル",
                 "rows": [
                     {
-                        "t": {"badge": "作成・編集", "title": "「投稿 / 更新」ボタン押下", "desc": "新規起票・共同編集・イベント紐付け・ピン設定"},
-                        "j": {"file": "js/bulletin.js → supabase.js", "func": "handleBulletinPostSubmit() → SupabaseService.saveBulletinPost()", "desc": "Direct: bulletin_posts UPSERT ＋ loadBulletinData() 再取得"},
+                        "t": {"badge": "作成・編集", "title": "「投稿 / 更新」ボタン押下", "desc": "新規起票・既存編集（本人/代表のみ）・イベント紐付け"},
+                        "j": {"file": "js/bulletin.js → supabase.js", "func": "handleBulletinPostSubmit() → SupabaseService.saveBulletinPost()", "desc": "Direct: 権限検証後 bulletin_posts UPSERT ＋ 再取得"},
                         "targets": [
                             {"type": "direct_db", "to": "d-posts", "label": "Direct投稿UPSERT (0.1s)"},
                             {"type": "other", "to": "o-home", "label": "ピン留め記事 ホーム即反映"}
                         ]
                     },
                     {
-                        "t": {"badge": "ピン/削除", "title": "ピン留め切替 / 記事削除確定", "desc": "handleBdmTogglePinCheckbox / deleteBulletinPostById"},
-                        "j": {"file": "js/bulletin.js → supabase.js", "func": "SupabaseService.togglePinBulletinPost() / deleteBulletinPost()", "desc": "Direct: is_pinned 更新 / is_deleted=true 論理削除"},
+                        "t": {"badge": "ピン/削除", "title": "ピン留め切替 / 記事削除確定", "desc": "本人/代表のみ操作可 (handleBdmTogglePinCheckbox / delete)"},
+                        "j": {"file": "js/bulletin.js → supabase.js", "func": "SupabaseService.togglePinBulletinPost() / deleteBulletinPost()", "desc": "Direct: 権限検証後 is_pinned 更新 / is_deleted=true"},
                         "targets": [{"type": "direct_db", "to": "d-posts", "label": "Directフラグ更新/論理削除"}]
                     },
                     {
-                        "t": {"badge": "コメント", "title": "「コメント送信」/ 削除押下", "desc": "詳細モーダル下部コメントスレッド操作"},
-                        "j": {"file": "js/bulletin.js → supabase.js", "func": "SupabaseService.addBulletinComment() / deleteBulletinComment()", "desc": "Direct: bulletin_comments 追記・論理削除"},
+                        "t": {"badge": "コメント", "title": "「コメント送信」/ 削除押下", "desc": "コメント追記（全員）/ 削除（投稿者本人または代表のみ）"},
+                        "j": {"file": "js/bulletin.js → supabase.js", "func": "SupabaseService.addBulletinComment() / deleteBulletinComment()", "desc": "Direct: bulletin_comments 追記 / 権限検証後論理削除"},
                         "targets": [{"type": "direct_db", "to": "d-reads", "label": "DirectコメントINSERT/削除"}]
                     }
                 ]

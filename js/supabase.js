@@ -1327,6 +1327,72 @@
     },
 
     /**
+     * 現在ログイン中ユーザーの member_id (MBR-...) を解決する
+     * @param {Object} sb - Supabaseクライアント
+     * @returns {Promise<string|null>}
+     */
+    async _resolveCurrentMemberId(sb) {
+      const u = window.currentUser || {};
+      const existing = u.memberId || u.id || '';
+      if (existing && String(existing).startsWith('MBR-')) return String(existing);
+
+      const searchEmail = String(u.email || '').trim().toLowerCase();
+      const searchName = String(u.name || '').replace(/[\s\u3000]+/g, '').trim();
+      const pools = [window.membersData, window.adminMemberList, window.scheduleRoster];
+      for (const pool of pools) {
+        if (!Array.isArray(pool)) continue;
+        const hit = pool.find(m =>
+          (searchEmail && m.email && String(m.email).trim().toLowerCase() === searchEmail) ||
+          (searchName && m.name && String(m.name).replace(/[\s\u3000]+/g, '').trim() === searchName)
+        );
+        const hitId = hit && (hit.memberId || hit.id || hit.member_id);
+        if (hitId && String(hitId).startsWith('MBR-')) {
+          if (window.currentUser) window.currentUser.memberId = hitId;
+          return String(hitId);
+        }
+      }
+
+      if (sb && (searchEmail || searchName)) {
+        try {
+          const { data: rows } = await sb.from('members').select('member_id, name, email').eq('is_past', false);
+          if (Array.isArray(rows)) {
+            const hit = rows.find(m =>
+              (searchEmail && m.email && String(m.email).trim().toLowerCase() === searchEmail) ||
+              (searchName && m.name && String(m.name).replace(/[\s\u3000]+/g, '').trim() === searchName)
+            );
+            if (hit && hit.member_id) {
+              if (window.currentUser) window.currentUser.memberId = hit.member_id;
+              return String(hit.member_id);
+            }
+          }
+        } catch (_e) {}
+      }
+      return null;
+    },
+
+    /**
+     * 投稿・コメントに対する編集/削除権限（投稿者本人または代表のみ）を検証する
+     * @param {Object} sb - Supabaseクライアント
+     * @param {'bulletin_posts'|'bulletin_comments'} tableName
+     * @param {'post_id'|'comment_id'} idCol
+     * @param {string} rowId
+     * @returns {Promise<string|null>}
+     */
+    async _assertBulletinManagePermission(sb, tableName, idCol, rowId) {
+      const actorId = await this._resolveCurrentMemberId(sb);
+      const u = window.currentUser || {};
+      if (u.role === '代表') return actorId;
+
+      const { data: rows, error } = await sb.from(tableName).select('author_member_id').eq(idCol, rowId).limit(1);
+      if (error) throw error;
+      const targetAuthorId = rows && rows[0] ? rows[0].author_member_id : null;
+      if (!actorId || !targetAuthorId || String(actorId) !== String(targetAuthorId)) {
+        throw new Error('投稿者本人または代表のみ操作できます。');
+      }
+      return actorId;
+    },
+
+    /**
      * 掲示板投稿の保存
      */
     async saveBulletinPost(payload) {
@@ -1334,7 +1400,9 @@
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
       const postId = payload.id || ('BUL-' + Date.now());
-      const currentMemberId = (window.currentUser && window.currentUser.memberId) ? window.currentUser.memberId : (payload.authorId || null);
+      const currentMemberId = payload.id
+        ? await this._assertBulletinManagePermission(sb, 'bulletin_posts', 'post_id', payload.id)
+        : await this._resolveCurrentMemberId(sb);
 
       const record = {
         post_id: postId,
@@ -1349,7 +1417,7 @@
       };
 
       if (!payload.id) {
-        record.author_member_id = currentMemberId;
+        record.author_member_id = currentMemberId || payload.authorId || null;
       } else {
         record.updated_by_member_id = currentMemberId;
       }
@@ -1377,6 +1445,7 @@
     async togglePinBulletinPost(postId, isPinned) {
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
+      await this._assertBulletinManagePermission(sb, 'bulletin_posts', 'post_id', postId);
       const { error } = await sb.from('bulletin_posts')
         .update({
           is_pinned: !!isPinned,
@@ -1393,6 +1462,7 @@
     async deleteBulletinPost(postId) {
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
+      const actorId = await this._assertBulletinManagePermission(sb, 'bulletin_posts', 'post_id', postId);
       let postTitle = '';
       try {
         const { data: rows } = await sb.from('bulletin_posts').select('title').eq('post_id', postId).limit(1);
@@ -1407,7 +1477,6 @@
         .eq('post_id', postId);
       if (error) throw error;
       if (window.SupabaseNotificationService && typeof window.SupabaseNotificationService.emitAppEvent === 'function') {
-        const actorId = (window.currentUser && (window.currentUser.memberId || window.currentUser.id)) || null;
         window.SupabaseNotificationService.emitAppEvent({
           ruleKey: 'bulletin_delete',
           title: '活動記録が削除されました',
@@ -1469,16 +1538,10 @@
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
       const commentId = 'CMT-' + Date.now();
-      let authorId = memberId;
-      if (!authorId || !String(authorId).startsWith('MBR-')) {
-        const u = window.currentUser || {};
-        authorId = u.memberId || null;
-        if (!authorId && window.scheduleRoster) {
-          const searchN = (memberName || u.name || '').trim();
-          const hit = window.scheduleRoster.find(m => m.name && m.name.trim() === searchN);
-          if (hit) authorId = hit.memberId || hit.id;
-        }
-      }
+      let authorId = (memberId && String(memberId).startsWith('MBR-'))
+        ? memberId
+        : await this._resolveCurrentMemberId(sb);
+      if (!authorId && memberId) authorId = memberId;
 
       const { error } = await sb.from('bulletin_comments').insert({
         comment_id: commentId,
@@ -1517,6 +1580,8 @@
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
+      const actorId = await this._assertBulletinManagePermission(sb, 'bulletin_comments', 'comment_id', commentId);
+
       let resolvedPostId = postId || null;
       if (!resolvedPostId) {
         try {
@@ -1531,7 +1596,6 @@
 
       if (error) throw error;
       if (window.SupabaseNotificationService && typeof window.SupabaseNotificationService.emitAppEvent === 'function') {
-        const actorId = (window.currentUser && (window.currentUser.memberId || window.currentUser.id)) || null;
         window.SupabaseNotificationService.emitAppEvent({
           ruleKey: 'bulletin_comment_delete',
           title: '活動記録のコメントが削除されました',
@@ -2536,6 +2600,7 @@
       }
 
       const user = {
+        memberId: member.member_id,
         name: member.name,
         number: member.number ? Number(member.number) : 999,
         email: member.email || '',
@@ -2694,6 +2759,7 @@
       if (updateErr) throw updateErr;
 
       const user = {
+        memberId: member.member_id,
         name: member.name,
         number: member.number ? Number(member.number) : 999,
         email: member.email,
