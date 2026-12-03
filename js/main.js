@@ -227,6 +227,7 @@
     updateMobileHeaderHeight();
     updateNavScrollIndicators();
     initLoginFormListeners();
+    initAppVersionWatcher();
     const navBar = document.querySelector('.sidebar-nav');
     if (navBar) {
       navBar.addEventListener('scroll', updateNavScrollIndicators, { passive: true });
@@ -2436,6 +2437,9 @@
     }
 
     updateMobileHeaderHeight();
+    if (typeof window.checkAppVersion === 'function') {
+      window.checkAppVersion({ isResume: false });
+    }
   }
   window.switchTab = switchTab;
 
@@ -3323,4 +3327,253 @@
         }
       }
     });
+  }
+
+  // =========================================
+  // 🔄 PWA バージョン自動監視・更新バナー制御
+  // =========================================
+  const appUpdateState = {
+    initialized: false,
+    isChecking: false,
+    isApplying: false,
+    lastCheckAt: 0,
+    lastHiddenAt: 0,
+    lastBlurredAt: 0,
+    latestVersion: '',
+    dismissedVersion: ''
+  };
+
+  /**
+   * 現在の動作環境がスマートフォン / PWA（スタンドアロン）系か判定
+   * PCブラウザは自動リロードを行わず通知バナー表示のみとする
+   * @returns {boolean}
+   */
+  function isMobileUpdateContext() {
+    try {
+      if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+      if (window.navigator && window.navigator.standalone === true) return true;
+      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true;
+      return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /**
+   * モーダル展開中・入力画面作業中・ログイン入力中など自動リロードを抑止すべき状態か判定
+   * @returns {boolean}
+   */
+  function isUserBusyOrEditingForUpdate() {
+    try {
+      const openModal = document.querySelector(
+        '.modal-overlay.active:not(.hidden), .modal-overlay[style*="display: flex"], .modal-overlay[style*="display: block"], .app-dialog-overlay.active:not(.hidden), #avatarLightboxModal:not(.hidden)'
+      );
+      if (openModal) return true;
+
+      const inputTab = document.getElementById('tab-input');
+      if (inputTab && inputTab.classList.contains('active')) return true;
+
+      const activeEl = document.activeElement;
+      if (activeEl) {
+        const tag = activeEl.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeEl.isContentEditable) {
+          return true;
+        }
+      }
+
+      const loginScreen = document.getElementById('loginScreen');
+      if (loginScreen && !loginScreen.classList.contains('hidden')) {
+        const oauthBusyIds = ['oauthPreCheckCard', 'oauthLoadingOverlay', 'oauthPasswordCard'];
+        for (const id of oauthBusyIds) {
+          const card = document.getElementById(id);
+          if (card && window.getComputedStyle(card).display !== 'none') return true;
+        }
+        const emailInput = document.getElementById('loginEmailInput');
+        const pwInput = document.getElementById('loginPasswordInput');
+        if ((emailInput && emailInput.value && emailInput.value.trim()) || (pwInput && pwInput.value)) {
+          return true;
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  /**
+   * 更新通知バナーを表示
+   * @returns {void}
+   */
+  function showAppUpdateBanner() {
+    if (!appUpdateState.latestVersion || appUpdateState.dismissedVersion === appUpdateState.latestVersion) return;
+    const banner = document.getElementById('appUpdateBanner');
+    if (banner) {
+      banner.classList.remove('hidden');
+    }
+  }
+
+  /**
+   * 更新通知バナーを閉じる（同一バージョン再検知時の再表示を抑制）
+   * @returns {void}
+   */
+  function dismissAppUpdateBanner() {
+    if (appUpdateState.latestVersion) {
+      appUpdateState.dismissedVersion = appUpdateState.latestVersion;
+    }
+    const banner = document.getElementById('appUpdateBanner');
+    if (banner) {
+      banner.classList.add('hidden');
+    }
+  }
+  window.dismissAppUpdateBanner = dismissAppUpdateBanner;
+
+  /**
+   * 最新版PWAへの更新リロードを実行（iOS/ServiceWorker キャッシュ対策込み）
+   * @returns {Promise<void>}
+   */
+  async function applyAppUpdateNow() {
+    if (appUpdateState.isApplying) return;
+    appUpdateState.isApplying = true;
+
+    const btn = document.getElementById('btnApplyAppUpdate');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '更新中...';
+    }
+
+    try {
+      const regPromise = (async () => {
+        if (window.__pwaSwRegistration && typeof window.__pwaSwRegistration.update === 'function') {
+          await window.__pwaSwRegistration.update();
+        } else if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistration === 'function') {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg && typeof reg.update === 'function') await reg.update();
+        }
+      })();
+
+      const cacheCleanPromise = (async () => {
+        if (!('caches' in window)) return;
+        const keys = await caches.keys();
+        await Promise.all(keys.map(async (cacheKey) => {
+          const cache = await caches.open(cacheKey);
+          const reqs = await cache.keys();
+          await Promise.all(reqs.map((req) => {
+            if (req.url && (req.url.endsWith('/') || req.url.endsWith('index.html'))) {
+              return cache.delete(req);
+            }
+            return Promise.resolve();
+          }));
+        }));
+      })();
+
+      await Promise.race([
+        Promise.allSettled([regPromise, cacheCleanPromise]),
+        new Promise((resolve) => setTimeout(resolve, 1200))
+      ]);
+    } catch (e) {}
+
+    window.location.reload();
+  }
+  window.applyAppUpdateNow = applyAppUpdateNow;
+
+  /**
+   * version.json をサイレント取得して実行中ビルドと比較
+   * @param {Object} [options]
+   * @param {boolean} [options.isResume=false] - バックグラウンド復帰きっかけか
+   * @param {boolean} [options.persisted=false] - pageshow の bfcache 復帰か
+   * @param {number} [options.awayDurationMs=0] - 非表示/離脱時間(ms)
+   * @returns {Promise<void>}
+   */
+  async function checkAppVersion(options) {
+    const opts = options || {};
+    const currentVersion = window.APP_BUILD_VERSION;
+    if (!currentVersion) return;
+    if (appUpdateState.isChecking || appUpdateState.isApplying) return;
+    if (document.hidden) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    const now = Date.now();
+    const minGap = opts.isResume ? 5000 : 55000;
+    if (now - appUpdateState.lastCheckAt < minGap) return;
+
+    appUpdateState.isChecking = true;
+    appUpdateState.lastCheckAt = now;
+
+    try {
+      const res = await fetch('./version.json?t=' + now, { cache: 'no-store' });
+      if (!res || !res.ok) return;
+      const data = await res.json();
+      const remoteVersion = data && data.version ? String(data.version).trim() : '';
+      if (!remoteVersion || remoteVersion === currentVersion) return;
+
+      appUpdateState.latestVersion = remoteVersion;
+
+      // スマホ: 裏から15秒以上経過して復帰し、入力・モーダル操作中でない場合のみ自動リロード
+      // PC・前面操作中・入力中・短時間往復: 上部通知バナーを表示してユーザー操作で反映
+      const awayMs = Number(opts.awayDurationMs || 0);
+      const shouldAutoReloadOnMobile = (
+        isMobileUpdateContext() &&
+        Boolean(opts.isResume) &&
+        (Boolean(opts.persisted) || awayMs >= 15000) &&
+        !isUserBusyOrEditingForUpdate()
+      );
+
+      if (shouldAutoReloadOnMobile) {
+        applyAppUpdateNow();
+      } else {
+        showAppUpdateBanner();
+      }
+    } catch (e) {
+      // オフライン・一時失敗時はサイレント無視
+    } finally {
+      appUpdateState.isChecking = false;
+    }
+  }
+  window.checkAppVersion = checkAppVersion;
+
+  /**
+   * バージョン自動監視（1分毎前面チェック＋バックグラウンド復帰チェック）を初期化
+   * @returns {void}
+   */
+  function initAppVersionWatcher() {
+    if (appUpdateState.initialized || !window.APP_BUILD_VERSION) return;
+    appUpdateState.initialized = true;
+
+    document.addEventListener('visibilitychange', function() {
+      if (document.hidden) {
+        appUpdateState.lastHiddenAt = Date.now();
+        return;
+      }
+      const hiddenDuration = appUpdateState.lastHiddenAt ? (Date.now() - appUpdateState.lastHiddenAt) : 0;
+      const blurDuration = appUpdateState.lastBlurredAt ? (Date.now() - appUpdateState.lastBlurredAt) : 0;
+      appUpdateState.lastHiddenAt = 0;
+      appUpdateState.lastBlurredAt = 0;
+      checkAppVersion({ isResume: true, awayDurationMs: Math.max(hiddenDuration, blurDuration) });
+    });
+
+    window.addEventListener('blur', function() {
+      if (!appUpdateState.lastBlurredAt) {
+        appUpdateState.lastBlurredAt = Date.now();
+      }
+    });
+
+    window.addEventListener('focus', function() {
+      const blurDuration = appUpdateState.lastBlurredAt ? (Date.now() - appUpdateState.lastBlurredAt) : 0;
+      const hiddenDuration = appUpdateState.lastHiddenAt ? (Date.now() - appUpdateState.lastHiddenAt) : 0;
+      appUpdateState.lastBlurredAt = 0;
+      if (hiddenDuration > 0 || blurDuration >= 5000) {
+        appUpdateState.lastHiddenAt = 0;
+        checkAppVersion({ isResume: true, awayDurationMs: Math.max(hiddenDuration, blurDuration) });
+      }
+    });
+
+    window.addEventListener('pageshow', function(e) {
+      if (e && e.persisted) {
+        checkAppVersion({ isResume: true, persisted: true, awayDurationMs: 15000 });
+      }
+    });
+
+    setInterval(function() {
+      if (!document.hidden) {
+        checkAppVersion({ isResume: false });
+      }
+    }, 60 * 1000);
   }

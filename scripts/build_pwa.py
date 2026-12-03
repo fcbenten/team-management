@@ -1,19 +1,27 @@
+import json
 import os
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 
 base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 html_dir = os.path.join(base_dir, "html")
 html_index_path = os.path.join(html_dir, "index.html")
 pwa_dist_dir = os.path.join(base_dir, "pwa-dist")
 output_path = os.path.join(pwa_dist_dir, "index.html")
+version_json_path = os.path.join(pwa_dist_dir, "version.json")
+sw_js_path = os.path.join(pwa_dist_dir, "sw.js")
 
-print("=== Building FC Benten Static PWA (Pure CSS/JS Modular) ===")
+jst = timezone(timedelta(hours=9))
+built_at_dt = datetime.now(jst)
+build_version = built_at_dt.strftime("%Y%m%d-%H%M%S")
+
+print(f"=== Building FC Benten Static PWA (Pure CSS/JS Modular) [v{build_version}] ===")
 
 with open(html_index_path, "r", encoding="utf-8") as f:
     content = f.read()
 
-pwa_meta_tags = """
+pwa_meta_tags = f"""
   <!-- PWA Manifest & Icons -->
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -26,7 +34,8 @@ pwa_meta_tags = """
 
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#2563eb">
+  <meta name="theme-color" content="#0077c7">
+  <script>window.APP_BUILD_VERSION = "{build_version}";</script>
 """
 
 sw_register_code = """
@@ -34,8 +43,9 @@ sw_register_code = """
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function() {
-        navigator.serviceWorker.register('./sw.js')
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
           .then(function(reg) {
+            window.__pwaSwRegistration = reg;
             console.log('PWA ServiceWorker registered with scope:', reg.scope);
           })
           .catch(function(err) {
@@ -124,4 +134,25 @@ content = re.sub(r'<script\s+src=["\']([^"\']+)["\']\s*></script>', replace_js_s
 with open(output_path, "w", encoding="utf-8") as f:
     f.write(content)
 
-print(f"Build complete: {len(resolved_files)} files bundled -> {output_path} ({len(content)} bytes)")
+# 4. version.json 出力 & sw.js CACHE_NAME 自動更新
+version_payload = {
+    "version": build_version,
+    "builtAt": built_at_dt.isoformat()
+}
+with open(version_json_path, "w", encoding="utf-8") as f:
+    json.dump(version_payload, f, ensure_ascii=False, indent=2)
+
+if os.path.exists(sw_js_path):
+    with open(sw_js_path, "r", encoding="utf-8") as f:
+        sw_text = f.read()
+    updated_sw_text = re.sub(
+        r"const\s+CACHE_NAME\s*=\s*['\"][^'\"]+['\"]\s*;",
+        f"const CACHE_NAME = 'fc-benten-pwa-{build_version}';",
+        sw_text,
+        count=1
+    )
+    if updated_sw_text != sw_text:
+        with open(sw_js_path, "w", encoding="utf-8") as f:
+            f.write(updated_sw_text)
+
+print(f"Build complete: {len(resolved_files)} files bundled -> {output_path} ({len(content)} bytes) [version={build_version}]")

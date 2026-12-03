@@ -1549,3 +1549,98 @@ html.no-scroll {
     padding: 1px 4px;
   }
 }
+
+/* =========================================
+   🔄 アプリ更新通知バナー (PWA Version Watcher)
+   ========================================= */
+.app-update-banner {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9990;
+  width: calc(100% - 24px);
+  max-width: 440px;
+  pointer-events: none;
+  animation: appUpdateSlideDown 0.22s ease-out;
+}
+.app-update-banner-inner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #0f172a;
+  color: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.28), 0 4px 10px -2px rgba(15, 23, 42, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.app-update-icon {
+  font-size: 20px !important;
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+.app-update-text {
+  flex: 1;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  line-height: 1.35;
+  color: #f8fafc;
+}
+.app-update-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.app-update-apply-btn {
+  background: var(--primary, #0077c7);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+.app-update-apply-btn:hover:not(:disabled) {
+  background: var(--primary-hover, #005e9e);
+}
+.app-update-apply-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+.app-update-dismiss-btn {
+  background: transparent;
+  color: #94a3b8;
+  border: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.app-update-dismiss-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+.app-update-dismiss-btn .material-symbols-outlined {
+  font-size: 18px !important;
+}
+@keyframes appUpdateSlideDown {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}

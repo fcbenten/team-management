@@ -14,6 +14,22 @@
 </div>
 
 <!-- =========================================
+     アプリ更新通知バナー（PC・作業中ユーザー向け）
+     ========================================= -->
+<div id="appUpdateBanner" class="app-update-banner hidden" role="status" aria-live="polite">
+  <div class="app-update-banner-inner">
+    <span class="material-symbols-outlined app-update-icon">system_update</span>
+    <span class="app-update-text">新しいバージョンが公開されました</span>
+    <div class="app-update-actions">
+      <button type="button" id="btnApplyAppUpdate" class="app-update-apply-btn" onclick="applyAppUpdateNow()">更新する</button>
+      <button type="button" id="btnDismissAppUpdate" class="app-update-dismiss-btn" onclick="dismissAppUpdateBanner()" aria-label="閉じる">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================
      トースト通知（廃止）
      ========================================= -->
 <div id="app-toast" class="hidden" aria-hidden="true"></div>
