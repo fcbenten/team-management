@@ -409,3 +409,66 @@ LEFT JOIN public.bulletin_reads r ON p.post_id = r.post_id
 LEFT JOIN public.bulletin_comments c ON p.post_id = c.post_id AND c.is_deleted = FALSE
 WHERE p.is_deleted = FALSE
 GROUP BY p.post_id, m.name, m.avatar_url;
+
+-- ==============================================================================
+-- Google Places API 利用回数制限テーブル＆アトミック更新RPC（無料枠超過防止）
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.places_api_usage (
+    period_key VARCHAR(32) PRIMARY KEY,
+    request_count INTEGER NOT NULL DEFAULT 0,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.places_api_usage ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow anon full access" ON public.places_api_usage;
+REVOKE ALL ON TABLE public.places_api_usage FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.places_api_usage TO service_role;
+
+CREATE OR REPLACE FUNCTION public.consume_places_api_quota(
+    p_day_key TEXT,
+    p_month_key TEXT,
+    p_daily_limit INTEGER DEFAULT 250,
+    p_monthly_limit INTEGER DEFAULT 8000
+)
+RETURNS TABLE (
+    allowed BOOLEAN,
+    day_count INTEGER,
+    month_count INTEGER
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_day INTEGER := 0;
+    v_month INTEGER := 0;
+BEGIN
+    INSERT INTO public.places_api_usage (period_key, request_count)
+    VALUES (p_day_key, 0), (p_month_key, 0)
+    ON CONFLICT (period_key) DO NOTHING;
+
+    PERFORM 1
+    FROM public.places_api_usage
+    WHERE period_key IN (p_day_key, p_month_key)
+    ORDER BY period_key
+    FOR UPDATE;
+
+    SELECT request_count INTO v_day FROM public.places_api_usage WHERE period_key = p_day_key;
+    SELECT request_count INTO v_month FROM public.places_api_usage WHERE period_key = p_month_key;
+
+    IF v_day >= p_daily_limit OR v_month >= p_monthly_limit THEN
+        RETURN QUERY SELECT FALSE, v_day, v_month;
+        RETURN;
+    END IF;
+
+    UPDATE public.places_api_usage
+    SET request_count = request_count + 1,
+        updated_at = NOW()
+    WHERE period_key IN (p_day_key, p_month_key);
+
+    RETURN QUERY SELECT TRUE, v_day + 1, v_month + 1;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.consume_places_api_quota(TEXT, TEXT, INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consume_places_api_quota(TEXT, TEXT, INTEGER, INTEGER) TO service_role;

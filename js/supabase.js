@@ -2785,11 +2785,13 @@
         return {
           success: Boolean(data && data.success),
           configured: data ? data.configured !== false : true,
+          rateLimited: Boolean(data && data.rateLimited),
+          reason: (data && data.reason) || '',
           suggestions: Array.isArray(data && data.suggestions) ? data.suggestions : []
         };
       } catch (err) {
         console.warn('[SupabaseService.searchPlaces] warning:', err);
-        return { success: false, configured: true, suggestions: [] };
+        return { success: false, configured: true, rateLimited: false, reason: '', suggestions: [] };
       }
     }
   };

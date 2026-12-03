@@ -2400,16 +2400,18 @@ document.addEventListener('click', function (e) {
 
       const latestHistory = filterLocationHistory(input.value.trim(), 4);
       const suggestions = (res && Array.isArray(res.suggestions)) ? res.suggestions : [];
-      if (res && res.success) {
-        if (_remoteCache.size >= 40) {
+      const isLimited = Boolean(res && res.rateLimited);
+      if (res && res.success && !isLimited) {
+        if (_remoteCache.size >= 80) {
           const oldestKey = _remoteCache.keys().next().value;
           if (oldestKey !== undefined) _remoteCache.delete(oldestKey);
         }
         _remoteCache.set(query, suggestions);
       }
 
-      renderDropdown(latestHistory, suggestions, '');
-    }, 280);
+      const limitMsg = isLimited ? '本日の外部検索上限に達したため履歴のみ表示しています' : '';
+      renderDropdown(latestHistory, suggestions, limitMsg);
+    }, 400);
   }
 
   function initLocationAutocomplete() {

@@ -1,4 +1,10 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const DAILY_LIMIT = 250;
+const MONTHLY_LIMIT = 8000;
+const MEMORY_CACHE_TTL_MS = 10 * 60 * 1000;
+const MEMORY_CACHE_MAX = 200;
 
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -9,6 +15,13 @@ const corsHeaders: Record<string, string> = {
 interface AutocompleteRequestBody {
   input?: string;
   sessionToken?: string;
+}
+
+interface PlaceSuggestion {
+  placeId: string;
+  name: string;
+  address: string;
+  fullText: string;
 }
 
 interface GoogleAutocompleteResponse {
@@ -28,6 +41,14 @@ interface GoogleAutocompleteResponse {
   };
 }
 
+interface QuotaRpcRow {
+  allowed: boolean;
+  day_count: number;
+  month_count: number;
+}
+
+const memoryCache = new Map<string, { expiresAt: number; suggestions: PlaceSuggestion[] }>();
+
 function jsonResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
     status,
@@ -37,6 +58,50 @@ function jsonResponse(payload: unknown, status = 200): Response {
 
 function stripJapanPrefix(addr: string): string {
   return String(addr || "").replace(/^\s*日本[、,\s]*/, "").trim();
+}
+
+function formatDateKeyInTimeZone(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const y = parts.find((p) => p.type === "year")?.value || "1970";
+  const m = parts.find((p) => p.type === "month")?.value || "01";
+  const d = parts.find((p) => p.type === "day")?.value || "01";
+  return `${y}-${m}-${d}`;
+}
+
+function getPeriodKeys(now = new Date()): { dayKey: string; monthKey: string } {
+  const jstDate = formatDateKeyInTimeZone(now, "Asia/Tokyo");
+  // Google Maps Platform の月次請求境界（米国太平洋時間）に合わせて安全に月キーを算出
+  const ptDate = formatDateKeyInTimeZone(now, "America/Los_Angeles");
+  return {
+    dayKey: `day:${jstDate}`,
+    monthKey: `month:${ptDate.slice(0, 7)}`,
+  };
+}
+
+function getCachedSuggestions(queryKey: string): PlaceSuggestion[] | null {
+  const hit = memoryCache.get(queryKey);
+  if (!hit) return null;
+  if (Date.now() > hit.expiresAt) {
+    memoryCache.delete(queryKey);
+    return null;
+  }
+  return hit.suggestions;
+}
+
+function setCachedSuggestions(queryKey: string, suggestions: PlaceSuggestion[]): void {
+  if (memoryCache.size >= MEMORY_CACHE_MAX) {
+    const oldestKey = memoryCache.keys().next().value;
+    if (oldestKey !== undefined) memoryCache.delete(oldestKey);
+  }
+  memoryCache.set(queryKey, {
+    expiresAt: Date.now() + MEMORY_CACHE_TTL_MS,
+    suggestions,
+  });
 }
 
 Deno.serve(async (req: Request) => {
@@ -54,6 +119,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({
         success: true,
         configured: false,
+        rateLimited: false,
         suggestions: [],
       });
     }
@@ -64,12 +130,70 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({
         success: true,
         configured: true,
+        rateLimited: false,
+        suggestions: [],
+      });
+    }
+
+    const cleanInput = rawInput.slice(0, 120);
+    const cacheKey = cleanInput.toLowerCase();
+    const cached = getCachedSuggestions(cacheKey);
+    if (cached !== null) {
+      return jsonResponse({
+        success: true,
+        configured: true,
+        rateLimited: false,
+        cached: true,
+        suggestions: cached,
+      });
+    }
+
+    // Fail-closed: Supabase DB の利用回数チェックが通らない限り Google API を絶対に呼ばない
+    const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").trim();
+    const serviceRoleKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
+    if (!supabaseUrl || !serviceRoleKey) {
+      console.error("[search-places] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
+      return jsonResponse({
+        success: true,
+        configured: true,
+        rateLimited: true,
+        reason: "quota_unavailable",
+        suggestions: [],
+      });
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
+    const { dayKey, monthKey } = getPeriodKeys();
+    const { data: quotaRows, error: quotaErr } = await supabaseAdmin.rpc("consume_places_api_quota", {
+      p_day_key: dayKey,
+      p_month_key: monthKey,
+      p_daily_limit: DAILY_LIMIT,
+      p_monthly_limit: MONTHLY_LIMIT,
+    });
+
+    const quotaRow = Array.isArray(quotaRows) ? (quotaRows[0] as QuotaRpcRow | undefined) : (quotaRows as QuotaRpcRow | undefined);
+    if (quotaErr || !quotaRow || !quotaRow.allowed) {
+      const reason = quotaErr
+        ? "quota_error"
+        : quotaRow && quotaRow.month_count >= MONTHLY_LIMIT
+        ? "monthly_limit"
+        : "daily_limit";
+      if (quotaErr) {
+        console.error("[search-places] Quota RPC failed (fail-closed):", quotaErr);
+      } else {
+        console.warn("[search-places] Quota cap reached:", quotaRow);
+      }
+      return jsonResponse({
+        success: true,
+        configured: true,
+        rateLimited: true,
+        reason,
         suggestions: [],
       });
     }
 
     const payload: Record<string, unknown> = {
-      input: rawInput.slice(0, 120),
+      input: cleanInput,
       languageCode: "ja",
       regionCode: "JP",
       includedRegionCodes: ["jp"],
@@ -103,6 +227,7 @@ Deno.serve(async (req: Request) => {
         {
           success: false,
           configured: true,
+          rateLimited: false,
           error: data?.error?.message || `Google Places API HTTP ${googleRes.status}`,
           suggestions: [],
         },
@@ -110,7 +235,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const suggestions = (data.suggestions || [])
+    const suggestions: PlaceSuggestion[] = (data.suggestions || [])
       .map((item) => {
         const pred = item?.placePrediction;
         if (!pred) return null;
@@ -126,12 +251,15 @@ Deno.serve(async (req: Request) => {
           fullText: address ? `${mainText}, ${address}` : mainText,
         };
       })
-      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .filter((item): item is PlaceSuggestion => Boolean(item))
       .slice(0, 6);
+
+    setCachedSuggestions(cacheKey, suggestions);
 
     return jsonResponse({
       success: true,
       configured: true,
+      rateLimited: false,
       suggestions,
     });
   } catch (err) {
@@ -139,6 +267,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse(
       {
         success: false,
+        rateLimited: false,
         error: err instanceof Error ? err.message : "Unknown error",
         suggestions: [],
       },
