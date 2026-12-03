@@ -1296,7 +1296,7 @@ function renderModalBulletinStatus(ev) {
           </div>
         </div>
         <button type="button" class="map-link-btn" onclick="closeEventDetailModal(); if(typeof openBulletinDetailModal==='function') openBulletinDetailModal('${post.id}')">
-          投稿を見る
+          記録を見る
         </button>
       </div>
     `;
@@ -1304,9 +1304,9 @@ function renderModalBulletinStatus(ev) {
   } else {
     contentEl.innerHTML = `
       <div class="edm-bulletin-row-inner">
-        <span class="edm-bulletin-empty">まだ投稿はありません</span>
+        <span class="edm-bulletin-empty">まだ記録はありません</span>
         <button type="button" class="map-link-btn" onclick="closeEventDetailModal(); if(typeof openBulletinCreateModalForEvent==='function') { openBulletinCreateModalForEvent('${ev.id}'); } else if(typeof switchTab==='function') { switchTab('bulletin'); }">
-          + 投稿する
+          + 記録を書く
         </button>
       </div>
     `;

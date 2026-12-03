@@ -1406,7 +1406,7 @@ SWIMLANE_SPECS = {
                         "targets": [{"type": "gas_db", "to": "d-gcal", "label": "予定削除"}]
                     },
                     {
-                        "t": {"badge": "掲示板連携", "title": "「+ 投稿する」押下", "desc": "予定IDを引き継いで新規投稿モーダルを起票"},
+                        "t": {"badge": "掲示板連携", "title": "「+ 記録を書く」押下", "desc": "予定IDを引き継いで活動記録モーダルを起票"},
                         "j": {"file": "js/bulletin.js", "func": "openBulletinCreateModalForEvent(eventId)", "desc": "対象予定を事前選択した投稿モーダル起動"},
                         "targets": [{"type": "other", "to": "o-scr09", "label": "SCR09 投稿起票へ"}]
                     }

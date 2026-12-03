@@ -424,16 +424,16 @@ FLOW_DEFINITIONS = {
                 "next_screen": None
             },
             {
-                "trigger": "詳細モーダル内「+ 投稿する」ボタン押下",
+                "trigger": "詳細モーダル内「+ 記録を書く」ボタン押下",
                 "flow_type": "navigate",
-                "badge_text": "投稿起票モーダルへ遷移 (画面遷移)",
+                "badge_text": "活動記録起票モーダルへ遷移 (画面遷移)",
                 "arrow1_label": "起票要求",
                 "arrow2_label": "モーダル起動",
                 "engine": "client",
                 "file_name": "js/bulletin.js",
                 "func_name": "openNewBulletinModal(eventId)",
                 "storage_type": "navigate",
-                "storage_name": "SCR09 投稿 (新規投稿)",
+                "storage_name": "SCR09 投稿 (活動記録起票)",
                 "storage_detail": "該当イベントを自動選択・紐付けした状態で新規投稿フォームを起動",
                 "next_screen": None
             }

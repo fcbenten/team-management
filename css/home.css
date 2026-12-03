@@ -167,6 +167,25 @@
   transform: translateY(0) !important;
 }
 
+/* ホーム画面内の活動予定カード: フッター非表示時の余白バランスを最適化 */
+.home-shared-card-wrap .schedule-agenda-card {
+  padding: 12px 16px !important;
+}
+
+.home-shared-card-wrap .schedule-agenda-card .schedule-agenda-header {
+  align-items: center !important;
+  margin-bottom: 8px !important;
+}
+
+.home-shared-card-wrap .schedule-agenda-card .schedule-agenda-title {
+  margin-bottom: 6px !important;
+}
+
+.home-shared-card-wrap .schedule-agenda-card .schedule-agenda-details {
+  gap: 4px !important;
+  margin-bottom: 0 !important;
+}
+
 /* ホーム画面内の直近試合結果カード: PC表示時でも狭いカラム幅に合わせて3段縦積みレイアウトを完全保護（重なり解消） */
 .home-shared-card-wrap .match-card {
   position: static !important;
@@ -289,13 +308,19 @@
 }
 
 .tbd-status-pill {
-  display: inline-block;
-  padding: 2px 8px;
-  font-size: var(--fs-xs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 7px;
+  font-size: 0.68rem;
   font-weight: var(--fw-medium);
+  line-height: 1;
   color: var(--text-muted);
   background: #e2e8f0;
   border-radius: 4px;
+  white-space: nowrap;
 }
 
 .home-tbd-desc {
