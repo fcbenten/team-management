@@ -743,13 +743,30 @@
   }
 
   /**
+   * ログインカード全体のエラーメッセージを表示・非表示にする
+   * @param {string} [msg] - 表示するエラー文言（空文字で非表示）
+   */
+  function setLoginErrorMsg(msg) {
+    const err = document.getElementById('loginErrorMsg');
+    if (!err) return;
+    if (!msg) {
+      err.textContent = '';
+      err.classList.add('hidden');
+      err.style.display = 'none';
+      return;
+    }
+    err.textContent = msg;
+    err.classList.remove('hidden');
+    err.style.display = 'block';
+  }
+
+  /**
    * ログインカードを表示
    */
   function switchToLoginCard() {
     setLoginCardView('loginCard');
 
-    const err = document.getElementById('loginErrorMsg');
-    if (err) err.style.display = 'none';
+    setLoginErrorMsg('');
     const globalErr = document.getElementById('oauthPwGlobalMsg');
     if (globalErr) {
       globalErr.textContent = '';
@@ -766,6 +783,7 @@
     const screen = document.getElementById('loginScreen');
     if (screen) screen.style.display = 'none';
 
+    setLoginErrorMsg('');
     setLoginCardView('loginCard');
     clearAllLoginFieldErrors();
   }
@@ -779,12 +797,11 @@
     const emailInput = document.getElementById('loginEmailInput');
     const pwInput = document.getElementById('loginPasswordInput');
     const rememberCheck = document.getElementById('rememberLoginCheck');
-    const errorMsg = document.getElementById('loginErrorMsg');
     const submitBtn = document.getElementById('loginSubmitBtn');
 
     if (!emailInput || !pwInput) return;
 
-    if (errorMsg) errorMsg.style.display = 'none';
+    setLoginErrorMsg('');
 
     // 1. 各フィールドのバリデーション（フォーカスアウト時と同一ルール）
     const isEmailValid = validateLoginEmailField();
@@ -831,11 +848,8 @@
           hideLoginScreen();
           loadAppInitialData();
         } else {
-          if (errorMsg) {
-            console.error('loginUser error:', res);
-            errorMsg.textContent = getSafeErrorMessage(res, 'ログインに失敗しました。メールアドレスまたはパスワードをご確認ください。');
-            errorMsg.style.display = 'block';
-          }
+          console.error('loginUser error:', res);
+          setLoginErrorMsg(getSafeErrorMessage(res, 'メールアドレスまたはパスワードが正しくありません。'));
         }
       })
       .catch(err => {
@@ -844,10 +858,7 @@
           submitBtn.disabled = false;
           submitBtn.textContent = 'ログイン';
         }
-        if (errorMsg) {
-          errorMsg.textContent = getSafeErrorMessage(err, '通信エラーが発生しました。通信環境をご確認の上、再度お試しください。');
-          errorMsg.style.display = 'block';
-        }
+        setLoginErrorMsg(getSafeErrorMessage(err, '通信エラーが発生しました。通信環境をご確認の上、再度お試しください。'));
       });
   }
 
@@ -2145,8 +2156,7 @@
     // フォームの入力値をリセット
     const pwInput = document.getElementById('loginPasswordInput');
     if (pwInput) pwInput.value = '';
-    const errorMsg = document.getElementById('loginErrorMsg');
-    if (errorMsg) errorMsg.style.display = 'none';
+    setLoginErrorMsg('');
   }
 
   /**
