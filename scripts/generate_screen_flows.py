@@ -128,7 +128,7 @@ FLOW_DEFINITIONS = {
                 "next_screen": None
             },
             {
-                "trigger": "「活動記録を書く」ボタン押下",
+                "trigger": "「+ 投稿する」ボタン押下",
                 "flow_type": "navigate",
                 "badge_text": "掲示板起票モーダル展開 (画面遷移)",
                 "arrow1_label": "起票イベント",
@@ -137,12 +137,12 @@ FLOW_DEFINITIONS = {
                 "file_name": "js/bulletin.js",
                 "func_name": "openNewBulletinModal(eventId)",
                 "storage_type": "navigate",
-                "storage_name": "SCR09 掲示板 (新規投稿モーダル)",
+                "storage_name": "SCR09 投稿 (新規投稿モーダル)",
                 "storage_detail": "直近活動イベント情報を自動セットした状態で掲示板作成フォームを展開",
                 "next_screen": None
             },
             {
-                "trigger": "「試合結果 →」/「スケジュール →」/「ランキング →」/「活動記録 →」リンク押下",
+                "trigger": "「試合結果 →」/「スケジュール →」/「ランキング →」/「投稿 →」リンク押下",
                 "flow_type": "navigate",
                 "badge_text": "機能タブ切替 (画面遷移)",
                 "arrow1_label": "タブ切替要求",
@@ -424,17 +424,17 @@ FLOW_DEFINITIONS = {
                 "next_screen": None
             },
             {
-                "trigger": "詳細モーダル内「+ 活動記録を書く」ボタン押下",
+                "trigger": "詳細モーダル内「+ 投稿する」ボタン押下",
                 "flow_type": "navigate",
-                "badge_text": "掲示板活動記録起票へ遷移 (画面遷移)",
+                "badge_text": "投稿起票モーダルへ遷移 (画面遷移)",
                 "arrow1_label": "起票要求",
                 "arrow2_label": "モーダル起動",
                 "engine": "client",
                 "file_name": "js/bulletin.js",
                 "func_name": "openNewBulletinModal(eventId)",
                 "storage_type": "navigate",
-                "storage_name": "SCR09 チーム掲示板 (活動記録起票)",
-                "storage_detail": "該当イベントを自動選択・紐付けした状態で活動記録投稿フォームを起動",
+                "storage_name": "SCR09 投稿 (新規投稿)",
+                "storage_detail": "該当イベントを自動選択・紐付けした状態で新規投稿フォームを起動",
                 "next_screen": None
             }
         ]

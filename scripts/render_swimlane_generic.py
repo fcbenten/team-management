@@ -1169,7 +1169,7 @@ SWIMLANE_SPECS = {
                         "targets": [{"type": "other", "to": "o-bmod", "label": "掲示板詳細モーダル起動"}]
                     },
                     {
-                        "t": {"badge": "リンク押下", "title": "「ランキング →」「スケジュール →」「試合結果 →」「活動記録 →」押下", "desc": "各カードおよび汎用警告エリア内遷移リンク"},
+                        "t": {"badge": "リンク押下", "title": "「ランキング →」「スケジュール →」「試合結果 →」「投稿 →」押下", "desc": "各カードおよび汎用警告エリア内遷移リンク"},
                         "j": {"file": "js/main.js", "func": "switchTab(tabId)", "desc": "対象機能タブ切替 ＆ サブビュー初期化実行"},
                         "targets": [{"type": "other", "to": "o-tabs", "label": "各機能タブへSPA遷移"}]
                     }
@@ -1406,9 +1406,9 @@ SWIMLANE_SPECS = {
                         "targets": [{"type": "gas_db", "to": "d-gcal", "label": "予定削除"}]
                     },
                     {
-                        "t": {"badge": "掲示板連携", "title": "「+ 活動記録を書く」押下", "desc": "予定IDを引き継いで活動振り返りを起票"},
+                        "t": {"badge": "掲示板連携", "title": "「+ 投稿する」押下", "desc": "予定IDを引き継いで新規投稿モーダルを起票"},
                         "j": {"file": "js/bulletin.js", "func": "openBulletinCreateModalForEvent(eventId)", "desc": "対象予定を事前選択した投稿モーダル起動"},
-                        "targets": [{"type": "other", "to": "o-scr09", "label": "SCR09 活動記録起票へ"}]
+                        "targets": [{"type": "other", "to": "o-scr09", "label": "SCR09 投稿起票へ"}]
                     }
                 ]
             }

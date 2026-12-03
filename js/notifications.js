@@ -7,8 +7,8 @@
 
   const ANNOUNCEMENT_CATEGORY_META = {
     schedule: { label: 'スケジュール', icon: 'calendar_today' },
-    bulletin: { label: '活動記録・掲示板', icon: 'article' },
-    bulletin_comment: { label: '活動記録コメント', icon: 'chat_bubble_outline' },
+    bulletin: { label: '投稿', icon: 'article' },
+    bulletin_comment: { label: '投稿コメント', icon: 'chat_bubble_outline' },
     results: { label: '試合記録', icon: 'sports_soccer' },
     equipment: { label: '備品管理', icon: 'inventory_2' },
     reminder: { label: 'リマインド', icon: 'alarm' },

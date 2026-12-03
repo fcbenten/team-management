@@ -1428,7 +1428,7 @@
         const isNewPost = !payload.id;
         window.SupabaseNotificationService.emitAppEvent({
           ruleKey: isNewPost ? 'bulletin_create' : 'bulletin_update',
-          title: isNewPost ? '新しい活動記録が投稿されました' : '活動記録が更新されました',
+          title: isNewPost ? '新しい投稿が追加されました' : '投稿が更新されました',
           body: `「${payload.title || ''}」`,
           targetTab: 'bulletin',
           targetId: postId,
@@ -1479,8 +1479,8 @@
       if (window.SupabaseNotificationService && typeof window.SupabaseNotificationService.emitAppEvent === 'function') {
         window.SupabaseNotificationService.emitAppEvent({
           ruleKey: 'bulletin_delete',
-          title: '活動記録が削除されました',
-          body: postTitle ? `「${postTitle}」が削除されました` : '活動記録が削除されました',
+          title: '投稿が削除されました',
+          body: postTitle ? `「${postTitle}」が削除されました` : '投稿が削除されました',
           targetTab: 'bulletin',
           targetMemberId: null,
           actorMemberId: actorId
@@ -1562,7 +1562,7 @@
         const actorName = memberName || (window.currentUser && window.currentUser.name) || 'メンバー';
         window.SupabaseNotificationService.emitAppEvent({
           ruleKey: 'bulletin_comment_create',
-          title: '活動記録にコメントが追加されました',
+          title: '投稿にコメントが追加されました',
           body: `${actorName}: 「${String(content || '').slice(0, 60)}」` + (postTitle ? ` (${postTitle})` : ''),
           targetTab: 'bulletin',
           targetId: postId,
@@ -1598,7 +1598,7 @@
       if (window.SupabaseNotificationService && typeof window.SupabaseNotificationService.emitAppEvent === 'function') {
         window.SupabaseNotificationService.emitAppEvent({
           ruleKey: 'bulletin_comment_delete',
-          title: '活動記録のコメントが削除されました',
+          title: '投稿のコメントが削除されました',
           body: `${actorName || (window.currentUser && window.currentUser.name) || 'メンバー'}さんがコメントを削除しました`,
           targetTab: 'bulletin',
           targetId: resolvedPostId,

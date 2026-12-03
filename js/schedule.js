@@ -384,7 +384,10 @@ function switchScheduleSubTab(tabName) {
  */
 function setScheduleFilter(filterType, btnEl) {
   window.scheduleCurrentFilter = filterType;
-  document.querySelectorAll('.filter-pill-btn').forEach(el => el.classList.remove('active'));
+  const bar = btnEl ? btnEl.closest('.schedule-filter-bar') : document.querySelector('#tab-schedule .schedule-filter-bar');
+  if (bar) {
+    bar.querySelectorAll('.filter-pill-btn').forEach(el => el.classList.remove('active'));
+  }
   if (btnEl) btnEl.classList.add('active');
   renderAgendaList();
 }
@@ -1293,7 +1296,7 @@ function renderModalBulletinStatus(ev) {
           </div>
         </div>
         <button type="button" class="map-link-btn" onclick="closeEventDetailModal(); if(typeof openBulletinDetailModal==='function') openBulletinDetailModal('${post.id}')">
-          記録を見る
+          投稿を見る
         </button>
       </div>
     `;
@@ -1301,9 +1304,9 @@ function renderModalBulletinStatus(ev) {
   } else {
     contentEl.innerHTML = `
       <div class="edm-bulletin-row-inner">
-        <span class="edm-bulletin-empty">まだ記録はありません</span>
+        <span class="edm-bulletin-empty">まだ投稿はありません</span>
         <button type="button" class="map-link-btn" onclick="closeEventDetailModal(); if(typeof openBulletinCreateModalForEvent==='function') { openBulletinCreateModalForEvent('${ev.id}'); } else if(typeof switchTab==='function') { switchTab('bulletin'); }">
-          + 記録を書く
+          + 投稿する
         </button>
       </div>
     `;

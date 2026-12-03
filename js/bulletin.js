@@ -31,6 +31,8 @@ function initBulletinTab(forceRefresh = false) {
   const placeholder = tab ? tab.querySelector('.tab-loading-placeholder') : null;
   const mainContent = tab ? tab.querySelector('.tab-main-content') : null;
 
+  syncBulletinFilterPills();
+
   // すでにデータ取得済みであれば、スピナーを出さず即座にキャッシュデータを表示
   if (window.bulletinState.isLoaded && !forceRefresh) {
     if (placeholder) placeholder.classList.add('hidden');
@@ -41,6 +43,50 @@ function initBulletinTab(forceRefresh = false) {
 
   // 初回または強制リフレッシュ時のみ通信
   loadBulletinData(false);
+}
+
+/**
+ * フィルターボタンのアクティブ表示を bulletinState.currentCategory と同期する
+ */
+function syncBulletinFilterPills() {
+  const currentCat = window.bulletinState.currentCategory || 'all';
+  const bar = document.querySelector('#tab-bulletin .bulletin-filter-pills');
+  if (!bar) return;
+
+  const buttons = bar.querySelectorAll('.filter-pill-btn');
+  let matched = false;
+  buttons.forEach(btn => {
+    const oc = btn.getAttribute('onclick') || '';
+    const isTarget = oc.indexOf("'" + currentCat + "'") !== -1 || oc.indexOf('"' + currentCat + '"') !== -1;
+    btn.classList.toggle('active', isTarget);
+    if (isTarget) matched = true;
+  });
+
+  if (!matched && buttons[0]) {
+    window.bulletinState.currentCategory = 'all';
+    buttons[0].classList.add('active');
+  }
+}
+
+/**
+ * ログアウト・アカウント切替時に投稿画面の状態を初期化する
+ */
+function resetBulletinState() {
+  window.bulletinState.posts = [];
+  window.bulletinState.pinnedPosts = [];
+  window.bulletinState.totalUnreadCount = 0;
+  window.bulletinState.activeMemberCount = 0;
+  window.bulletinState.currentCategory = 'all';
+  window.bulletinState.pinnedOnly = false;
+  window.bulletinState.currentViewingPost = null;
+  window.bulletinState.readersData = null;
+  window.bulletinState.readersActiveSubtab = 'yes';
+  window.bulletinState.isLoading = false;
+  window.bulletinState.isLoaded = false;
+
+  syncBulletinFilterPills();
+  const container = document.getElementById('bulletinTimelineList');
+  if (container) container.replaceChildren();
 }
 
 /**
@@ -216,6 +262,8 @@ function toggleBulletinPinnedFilter(checked) {
 function renderBulletinTimeline() {
   const container = document.getElementById('bulletinTimelineList');
   if (!container) return;
+
+  syncBulletinFilterPills();
 
   const currentCat = window.bulletinState.currentCategory || 'all';
 
@@ -434,7 +482,7 @@ function openBulletinCreateModal(linkedEvent = null) {
 
   savedBulletinScrollY = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
 
-  document.getElementById('bulletinEditModalTitle').textContent = '活動記録・お知らせを投稿';
+  document.getElementById('bulletinEditModalTitle').textContent = '新規投稿';
   document.getElementById('bulletinEditPostId').value = '';
   document.getElementById('bulletinCategorySelect').value = linkedEvent ? '活動記録' : '連絡事項';
   document.getElementById('bulletinTitleInput').value = linkedEvent ? (linkedEvent.title ? linkedEvent.title + ' の振り返り' : '') : '';
@@ -1803,6 +1851,7 @@ window.getBulletinPostForEvent = function (eventId) {
 // グローバル公開
 window.initBulletinTab = initBulletinTab;
 window.loadBulletinData = loadBulletinData;
+window.resetBulletinState = resetBulletinState;
 window.openBulletinCreateModal = openBulletinCreateModal;
 window.openBulletinCreateModalForEvent = openBulletinCreateModalForEvent;
 window.openBulletinEditModal = openBulletinEditModal;

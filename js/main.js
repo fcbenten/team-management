@@ -631,6 +631,7 @@
               localStorage.setItem('fcb_auth_user', JSON.stringify(res.user));
             } catch (e) {}
             hideLoginScreen();
+            if (typeof window.resetBulletinState === 'function') window.resetBulletinState();
             loadAppInitialData();
             showAppAlert({ title: '連携完了', message: 'Googleカレンダーとの連携を完了しました！', icon: 'check_circle' });
           } else {
@@ -714,6 +715,7 @@
           if (pw2El) pw2El.value = '';
 
           hideLoginScreen();
+          if (typeof window.resetBulletinState === 'function') window.resetBulletinState();
           loadAppInitialData();
         } else {
           if (globalMsg) {
@@ -855,6 +857,7 @@
           }
 
           hideLoginScreen();
+          if (typeof window.resetBulletinState === 'function') window.resetBulletinState();
           loadAppInitialData();
         } else {
           console.error('loginUser error:', res);
@@ -2139,6 +2142,24 @@
    * ログアウト実行
    */
   function executeLogout() {
+    if (typeof window.resetBulletinState === 'function') {
+      window.resetBulletinState();
+    }
+    window.scheduleCurrentFilter = 'all';
+    const schedBar = document.querySelector('#tab-schedule .schedule-filter-bar');
+    if (schedBar) {
+      schedBar.querySelectorAll('.filter-pill-btn').forEach((btn, idx) => {
+        btn.classList.toggle('active', idx === 0);
+      });
+    }
+    window.homeInitialData = null;
+    window.eventsData = [];
+    window.adminMemberList = [];
+    window.scheduleRoster = [];
+    if (typeof switchTab === 'function') {
+      switchTab('home');
+    }
+
     try {
       localStorage.removeItem('fcb_auth_user');
       sessionStorage.clear();
