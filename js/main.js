@@ -1024,18 +1024,29 @@
   }
 
   /**
-   * パスワード変更メッセージを設定
+   * 設定系モーダル共通のステータス表示（ボタン直下にインライン表示）
+   * @param {string} elementId - 表示領域要素ID
+   * @param {string} msg - メッセージ本文（空文字で非表示）
+   * @param {'success'|'error'|''} [state='error'] - 状態種別
    */
-  function setPwMsg(msg, state) {
-    const msgEl = document.getElementById('changePwMsg');
+  function setSettingsStatusMsg(elementId, msg, state) {
+    const msgEl = document.getElementById(elementId);
     if (!msgEl) return;
     if (!msg) {
       msgEl.textContent = '';
-      msgEl.className = 'pw-msg';
+      msgEl.className = 'notif-status-msg hidden';
       return;
     }
     msgEl.textContent = msg;
-    msgEl.className = 'pw-msg ' + (state === 'success' ? 'pw-msg-success' : 'pw-msg-error');
+    msgEl.className = 'notif-status-msg ' + (state === 'success' ? 'success' : 'error');
+    msgEl.classList.remove('hidden');
+  }
+
+  /**
+   * パスワード変更メッセージを設定
+   */
+  function setPwMsg(msg, state) {
+    setSettingsStatusMsg('changePwMsg', msg, state);
   }
 
   /**
@@ -1048,6 +1059,7 @@
     const currentPwInput = document.getElementById('currentPwInput');
     const newPwInput = document.getElementById('newPwInput');
     const confirmPwInput = document.getElementById('confirmNewPwInput');
+    const btn = document.getElementById('btnUpdatePassword');
 
     if (!currentPwInput || !newPwInput || !confirmPwInput) return;
 
@@ -1070,10 +1082,18 @@
       return;
     }
 
-    setPwMsg('更新中...', 'loading');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '更新中...';
+    }
+    setPwMsg('', '');
 
     window.SupabaseService.changePassword(u.name, currentPw, newPw)
       .then(res => {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'パスワードを更新';
+        }
         if (res && res.success) {
           setPwMsg('パスワードを更新しました。', 'success');
           currentPwInput.value = '';
@@ -1085,6 +1105,10 @@
         }
       })
       .catch(err => {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'パスワードを更新';
+        }
         console.error('changePassword failure:', err);
         setPwMsg(getSafeErrorMessage(err, '通信エラーが発生しました。通信環境をご確認の上、再度お試しください。'), 'error');
       });
@@ -1204,16 +1228,7 @@
   }
 
   function setProfileNotifMsg(msg, isSuccess = true) {
-    const msgEl = document.getElementById('notifSaveMsg');
-    if (!msgEl) return;
-    if (!msg) {
-      msgEl.textContent = '';
-      msgEl.className = 'notif-status-msg hidden';
-      return;
-    }
-    msgEl.textContent = msg;
-    msgEl.className = 'notif-status-msg ' + (isSuccess ? 'success' : 'error');
-    msgEl.classList.remove('hidden');
+    setSettingsStatusMsg('notifSaveMsg', msg, isSuccess ? 'success' : 'error');
   }
 
   function setProfileLineMsg(msg, type = 'info') {
@@ -1525,25 +1540,18 @@
     };
 
     const btn = document.getElementById('btnSaveNotificationSettings');
-    const msgEl = document.getElementById('notifSaveMsg');
     if (btn) {
       btn.disabled = true;
       btn.textContent = '保存中...';
     }
-    if (msgEl) {
-      msgEl.className = 'notif-status-msg hidden';
-    }
+    setProfileNotifMsg('');
 
     const onComplete = (success, msg) => {
       if (btn) {
         btn.disabled = false;
         btn.textContent = '通知設定を保存';
       }
-      if (msgEl) {
-        msgEl.textContent = msg;
-        msgEl.className = 'notif-status-msg ' + (success ? 'success' : 'error');
-        msgEl.classList.remove('hidden');
-      }
+      setProfileNotifMsg(msg, success);
       if (success) {
         u.notificationType = notifType;
         u.notifySettings = notifySettings;
@@ -2042,11 +2050,7 @@
     if (e) e.stopPropagation();
     if (!window.currentUser) return;
     initProfileNotificationSettings();
-    const saveMsg = document.getElementById('notifSaveMsg');
-    if (saveMsg) {
-      saveMsg.textContent = '';
-      saveMsg.className = 'notif-status-msg hidden';
-    }
+    setProfileNotifMsg('');
     openAccountModal('userNotificationSettingsModal', '.settings-modal-body');
   }
 

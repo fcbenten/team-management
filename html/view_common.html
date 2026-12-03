@@ -281,7 +281,6 @@
     </div>
     <div class="modal-body profile-modal-body settings-modal-body">
       <div class="pw-section pw-section-standalone">
-        <div id="changePwMsg" class="pw-msg"></div>
         <div class="pw-input-group">
           <input type="password" id="currentPwInput" placeholder="現在のパスワード" class="pw-input">
         </div>
@@ -291,7 +290,8 @@
         <div class="pw-input-group-last">
           <input type="password" id="confirmNewPwInput" placeholder="新しいパスワード（確認用）" class="pw-input">
         </div>
-        <button type="button" class="btn btn-primary-action w-full pw-submit-btn" onclick="handlePasswordChange()">パスワードを更新</button>
+        <button type="button" id="btnUpdatePassword" class="btn btn-primary-action w-full mb-8 pw-submit-btn" onclick="handlePasswordChange()">パスワードを更新</button>
+        <div id="changePwMsg" class="notif-status-msg hidden"></div>
       </div>
     </div>
   </div>

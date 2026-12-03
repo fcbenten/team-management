@@ -27,28 +27,6 @@
   color: var(--text-heading);
   margin-bottom: 10px;
 }
-.pw-msg {
-  display: none;
-  font-size: var(--fs-xs);
-  padding: 8px 10px;
-  border-radius: 6px;
-  margin-bottom: 10px;
-}
-.pw-msg.active {
-  display: block;
-}
-.pw-msg.error {
-  background: #fef2f2;
-  color: #b91c1c;
-}
-.pw-msg.loading {
-  background: #f8fafc;
-  color: var(--text-main);
-}
-.pw-msg.success {
-  background: #f0fdf4;
-  color: #15803d;
-}
 .pw-input-group {
   margin-bottom: 8px;
 }
