@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261203-184340";</script>
+  <script>window.APP_BUILD_VERSION = "20261203-185834";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -572,12 +572,15 @@ optgroup {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 8px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 7px;
   border-radius: 4px;
-  font-size: var(--fs-xs);
+  font-size: 0.68rem;
   font-weight: var(--fw-medium);
-  line-height: 1.2;
+  line-height: 1;
   letter-spacing: 0.3px;
+  white-space: nowrap;
 }
 .pos-badge-fp { background: #e0f2fe; color: #0369a1; }
 .pos-badge-gk { background: #fef3c7; color: #92400e; }
@@ -3355,6 +3358,25 @@ html.no-scroll {
   transform: translateY(0) !important;
 }
 
+/* ホーム画面内の活動予定カード: フッター非表示時の余白バランスを最適化 */
+.home-shared-card-wrap .schedule-agenda-card {
+  padding: 12px 16px !important;
+}
+
+.home-shared-card-wrap .schedule-agenda-card .schedule-agenda-header {
+  align-items: center !important;
+  margin-bottom: 8px !important;
+}
+
+.home-shared-card-wrap .schedule-agenda-card .schedule-agenda-title {
+  margin-bottom: 6px !important;
+}
+
+.home-shared-card-wrap .schedule-agenda-card .schedule-agenda-details {
+  gap: 4px !important;
+  margin-bottom: 0 !important;
+}
+
 /* ホーム画面内の直近試合結果カード: PC表示時でも狭いカラム幅に合わせて3段縦積みレイアウトを完全保護（重なり解消） */
 .home-shared-card-wrap .match-card {
   position: static !important;
@@ -3477,13 +3499,19 @@ html.no-scroll {
 }
 
 .tbd-status-pill {
-  display: inline-block;
-  padding: 2px 8px;
-  font-size: var(--fs-xs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 7px;
+  font-size: 0.68rem;
   font-weight: var(--fw-medium);
+  line-height: 1;
   color: var(--text-muted);
   background: #e2e8f0;
   border-radius: 4px;
+  white-space: nowrap;
 }
 
 .home-tbd-desc {
@@ -5131,12 +5159,15 @@ html.no-scroll {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 8px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 7px;
   border-radius: 4px;
-  font-size: var(--fs-xs);
+  font-size: 0.68rem;
   font-weight: var(--fw-medium);
   letter-spacing: 0.3px;
-  line-height: 1.2;
+  line-height: 1;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
@@ -8063,11 +8094,11 @@ th.sort-active .sort-icon {
 }
 
 .schedule-agenda-badge {
-  font-size: var(--fs-xs);
+  font-size: 0.68rem;
   font-weight: var(--fw-medium);
-  height: 24px;
+  height: 20px;
   box-sizing: border-box;
-  padding: 0 10px;
+  padding: 0 7px;
   border-radius: 4px;
   white-space: nowrap;
   display: inline-flex;
@@ -8213,6 +8244,10 @@ th.sort-active .sort-icon {
   flex-direction: column;
   gap: 6px;
   margin-bottom: 14px;
+}
+
+.schedule-agenda-details:last-child {
+  margin-bottom: 0;
 }
 
 .schedule-agenda-detail-row {
@@ -14318,9 +14353,9 @@ textarea.comment-textarea:active {
           </div>
         </div>
 
-        <!-- 投稿エリア -->
+        <!-- 活動記録エリア -->
         <div class="event-detail-row" id="edmBulletinRow">
-          <div class="event-detail-label">投稿</div>
+          <div class="event-detail-label">活動記録</div>
           <div class="event-detail-val">
             <div id="edmBulletinContent" class="edm-bulletin-content"></div>
           </div>
@@ -28696,7 +28731,7 @@ function renderModalBulletinStatus(ev) {
           </div>
         </div>
         <button type="button" class="map-link-btn" onclick="closeEventDetailModal(); if(typeof openBulletinDetailModal==='function') openBulletinDetailModal('${post.id}')">
-          投稿を見る
+          記録を見る
         </button>
       </div>
     `;
@@ -28704,9 +28739,9 @@ function renderModalBulletinStatus(ev) {
   } else {
     contentEl.innerHTML = `
       <div class="edm-bulletin-row-inner">
-        <span class="edm-bulletin-empty">まだ投稿はありません</span>
+        <span class="edm-bulletin-empty">まだ記録はありません</span>
         <button type="button" class="map-link-btn" onclick="closeEventDetailModal(); if(typeof openBulletinCreateModalForEvent==='function') { openBulletinCreateModalForEvent('${ev.id}'); } else if(typeof switchTab==='function') { switchTab('bulletin'); }">
-          + 投稿する
+          + 記録を書く
         </button>
       </div>
     `;
