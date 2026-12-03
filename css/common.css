@@ -460,15 +460,15 @@ select:focus, input:focus, textarea:focus {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
+  height: 20px;
   box-sizing: border-box;
   background: #f3f4f6;
   border: 1px solid var(--border-color);
-  padding: 0 10px;
+  padding: 0 7px;
   border-radius: 4px;
   font-weight: var(--fw-medium);
   color: var(--text-muted);
-  font-size: var(--fs-xs);
+  font-size: 0.68rem;
   line-height: 1;
   white-space: nowrap;
   vertical-align: middle;

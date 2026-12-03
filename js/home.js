@@ -343,7 +343,7 @@ function renderHomeEquipmentNotice(data) {
       const resolveBtn = document.createElement('button');
       resolveBtn.type = 'button';
       resolveBtn.className = 'btn-banner-resolve';
-      resolveBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 13px; line-height: 1;">task_alt</span><span>解決</span>';
+      resolveBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 12px; line-height: 1;">task_alt</span><span>解決</span>';
       resolveBtn.title = `${st.name}の持参を「代理」として解決`;
       resolveBtn.onclick = function(e) {
         e.stopPropagation();

@@ -901,12 +901,18 @@ function createDayCell(dayNum, dateStr, isOtherMonth, dayOfWeek, isToday = false
     cell.appendChild(listContainer);
   }
 
-  // 📌 カレンダーのマス（空白部分や日付数字）をクリックしたときは新規予定追加モーダルを開く
+  // 📌 カレンダーの空白部分・日付数字:
+  // 1タップ目は対象日付に選択カーソル（.selected）を合わせるのみ
+  // 既に選択中のセルを再タップ（2タップ目）した場合に新規予定追加モーダルを開く
   cell.onclick = () => {
+    const isAlreadySelected = (window.selectedCalDate === dateStr) && cell.classList.contains('selected');
+    if (isAlreadySelected) {
+      openNewEventModal(dateStr);
+      return;
+    }
     window.selectedCalDate = dateStr;
     document.querySelectorAll('.cal-day-cell').forEach(el => el.classList.remove('selected'));
     cell.classList.add('selected');
-    openNewEventModal(dateStr);
   };
 
   return cell;
@@ -1232,7 +1238,7 @@ function renderModalEquipmentStatus(ev) {
       const resolveBtn = document.createElement('button');
       resolveBtn.type = 'button';
       resolveBtn.className = 'btn-edm-resolve';
-      resolveBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 13px; line-height: 1;">task_alt</span><span>解決</span>';
+      resolveBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size: 12px; line-height: 1;">task_alt</span><span>解決</span>';
       resolveBtn.title = `${st.name}の持参を「代理」として解決`;
       resolveBtn.onclick = function(e) {
         e.stopPropagation();

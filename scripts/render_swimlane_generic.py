@@ -1384,9 +1384,9 @@ SWIMLANE_SPECS = {
                         ]
                     },
                     {
-                        "t": {"badge": "カードタップ", "title": "予定ブロック・カードタップ", "desc": "イベント詳細モーダル起動 ＋ 備品/掲示板状況照合"},
-                        "j": {"file": "js/schedule.js", "func": "openEventDetailModal(ev)", "desc": "参加者一覧（〇/△/×）・持参備品・活動記録ボタン展開"},
-                        "targets": [{"type": "card_switch", "to_card": 1, "label": "予定詳細モーダル展開"}]
+                        "t": {"badge": "カードタップ", "title": "予定ブロック / 日付余白タップ", "desc": "予定タップで詳細表示。日付余白は1タップ目で選択カーソル、再タップで新規予定モーダル起動"},
+                        "j": {"file": "js/schedule.js", "func": "openEventDetailModal(ev) / openNewEventModal(dateStr)", "desc": "予定詳細展開（参加者〇/△/×・備品/掲示板連携）または日付指定新規作成"},
+                        "targets": [{"type": "card_switch", "to_card": 1, "label": "詳細 / 新規モーダル展開"}]
                     }
                 ]
             },
