@@ -519,6 +519,11 @@
   margin-top: auto;
 }
 
+.bulletin-modal-footer.hidden,
+.bulletin-modal-footer[hidden] {
+  display: none !important;
+}
+
 .bulletin-modal-footer.flex-end {
   justify-content: flex-end !important;
 }
@@ -671,6 +676,13 @@
 
 .bdm-action-btn.btn-edit-action .material-symbols-outlined {
   color: var(--text-main) !important;
+}
+
+.bulletin-modal-footer .bdm-action-btn.hidden,
+.bulletin-modal-footer .bdm-action-btn[hidden],
+.bdm-action-btn.hidden,
+.bdm-action-btn[hidden] {
+  display: none !important;
 }
 
 /* 編集モーダルフォーム */

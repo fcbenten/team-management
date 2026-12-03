@@ -445,7 +445,10 @@ function openBulletinCreateModal(linkedEvent = null) {
   if (statusEl) statusEl.classList.add('hidden');
 
   const delBtn = document.getElementById('btnBulletinEditDelete');
-  if (delBtn) delBtn.classList.add('hidden');
+  if (delBtn) {
+    delBtn.classList.add('hidden');
+    delBtn.hidden = true;
+  }
   const saveBtn = document.getElementById('btnSaveBulletinPost');
   if (saveBtn) saveBtn.textContent = '投稿';
 
@@ -482,7 +485,10 @@ function openBulletinEditModal(post) {
   if (statusEl) statusEl.classList.add('hidden');
 
   const delBtn = document.getElementById('btnBulletinEditDelete');
-  if (delBtn) delBtn.classList.remove('hidden');
+  if (delBtn) {
+    delBtn.classList.remove('hidden');
+    delBtn.hidden = false;
+  }
   const saveBtn = document.getElementById('btnSaveBulletinPost');
   if (saveBtn) saveBtn.textContent = '更新';
 
@@ -933,10 +939,11 @@ function openBulletinDetailModal(post, openReaders = false) {
   const editBtn = document.getElementById('btnBdmEdit');
   const pinBtn = document.getElementById('btnBdmTogglePin');
   const footerEl = modal.querySelector('.bulletin-modal-footer');
-  if (delBtn) delBtn.classList.toggle('hidden', !canManage);
-  if (editBtn) editBtn.classList.toggle('hidden', !canManage);
-  if (pinBtn) pinBtn.classList.toggle('hidden', !canManage);
-  if (footerEl) footerEl.classList.toggle('hidden', !canManage);
+  [delBtn, editBtn, pinBtn, footerEl].forEach(el => {
+    if (!el) return;
+    el.classList.toggle('hidden', !canManage);
+    el.hidden = !canManage;
+  });
 
   // 閲覧サマリーバッジ（実配列数と完全に統一）
   const currentReadCount = post.readers ? post.readers.length : (post.readCount || 0);
