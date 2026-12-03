@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261203-183737";</script>
+  <script>window.APP_BUILD_VERSION = "20261203-184340";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -12817,7 +12817,7 @@ textarea.comment-textarea:active {
             </label>
             <label class="notif-checkbox-label">
               <input type="checkbox" id="notifItemGeneral" checked>
-              <span>その他のチーム通知（予定・活動記録・試合・備品変更など）</span>
+              <span>その他のチーム通知（予定・投稿・試合・備品変更など）</span>
             </label>
           </div>
         </div>
@@ -13514,14 +13514,14 @@ textarea.comment-textarea:active {
           </div>
         </div>
 
-        <!-- 最新の活動記録カード（直近2〜3件の投稿） -->
+        <!-- 最新の投稿カード（直近2〜3件の投稿） -->
         <div class="card-box home-section-card" id="homeRecentBulletinSection">
           <div class="home-section-header">
             <div class="home-section-title">
               <span class="material-symbols-outlined text-muted">article</span>
-              最新の活動記録
+              最新の投稿
             </div>
-            <a class="home-section-link" onclick="switchTab('bulletin')">活動記録 &rarr;</a>
+            <a class="home-section-link" onclick="switchTab('bulletin')">投稿 &rarr;</a>
           </div>
 
           <div id="homeRecentBulletinMount" class="home-recent-bulletin-list">
@@ -14318,9 +14318,9 @@ textarea.comment-textarea:active {
           </div>
         </div>
 
-        <!-- 活動記録エリア -->
+        <!-- 投稿エリア -->
         <div class="event-detail-row" id="edmBulletinRow">
-          <div class="event-detail-label">活動記録</div>
+          <div class="event-detail-label">投稿</div>
           <div class="event-detail-val">
             <div id="edmBulletinContent" class="edm-bulletin-content"></div>
           </div>
@@ -15117,7 +15117,7 @@ textarea.comment-textarea:active {
      📢 活動記録・チーム掲示板画面 (view_bulletin.html)
      ========================================= -->
 <div id="tab-bulletin" class="content-area">
-  <div class="tab-loading-placeholder"><div class="loading">活動記録を読み込み中...</div></div>
+  <div class="tab-loading-placeholder"><div class="loading">投稿を読み込み中...</div></div>
   <div class="tab-main-content hidden">
 
     <!-- アクション・フィルターバー（タイトル部なし・他画面と統一） -->
@@ -15153,7 +15153,7 @@ textarea.comment-textarea:active {
     <div class="modal-header">
       <div class="flex-center gap-8">
         <span class="material-symbols-outlined text-primary">edit_note</span>
-        <h3 id="bulletinEditModalTitle" class="modal-title font-bold">活動記録を投稿</h3>
+        <h3 id="bulletinEditModalTitle" class="modal-title font-bold">新規投稿</h3>
       </div>
       <button type="button" class="modal-close" onclick="closeBulletinEditModalForce()">&times;</button>
     </div>
@@ -16854,7 +16854,7 @@ textarea.comment-textarea:active {
         const isNewPost = !payload.id;
         window.SupabaseNotificationService.emitAppEvent({
           ruleKey: isNewPost ? 'bulletin_create' : 'bulletin_update',
-          title: isNewPost ? '新しい活動記録が投稿されました' : '活動記録が更新されました',
+          title: isNewPost ? '新しい投稿が追加されました' : '投稿が更新されました',
           body: `「${payload.title || ''}」`,
           targetTab: 'bulletin',
           targetId: postId,
@@ -16905,8 +16905,8 @@ textarea.comment-textarea:active {
       if (window.SupabaseNotificationService && typeof window.SupabaseNotificationService.emitAppEvent === 'function') {
         window.SupabaseNotificationService.emitAppEvent({
           ruleKey: 'bulletin_delete',
-          title: '活動記録が削除されました',
-          body: postTitle ? `「${postTitle}」が削除されました` : '活動記録が削除されました',
+          title: '投稿が削除されました',
+          body: postTitle ? `「${postTitle}」が削除されました` : '投稿が削除されました',
           targetTab: 'bulletin',
           targetMemberId: null,
           actorMemberId: actorId
@@ -16988,7 +16988,7 @@ textarea.comment-textarea:active {
         const actorName = memberName || (window.currentUser && window.currentUser.name) || 'メンバー';
         window.SupabaseNotificationService.emitAppEvent({
           ruleKey: 'bulletin_comment_create',
-          title: '活動記録にコメントが追加されました',
+          title: '投稿にコメントが追加されました',
           body: `${actorName}: 「${String(content || '').slice(0, 60)}」` + (postTitle ? ` (${postTitle})` : ''),
           targetTab: 'bulletin',
           targetId: postId,
@@ -17024,7 +17024,7 @@ textarea.comment-textarea:active {
       if (window.SupabaseNotificationService && typeof window.SupabaseNotificationService.emitAppEvent === 'function') {
         window.SupabaseNotificationService.emitAppEvent({
           ruleKey: 'bulletin_comment_delete',
-          title: '活動記録のコメントが削除されました',
+          title: '投稿のコメントが削除されました',
           body: `${actorName || (window.currentUser && window.currentUser.name) || 'メンバー'}さんがコメントを削除しました`,
           targetTab: 'bulletin',
           targetId: resolvedPostId,
@@ -20426,8 +20426,8 @@ window.formatLocationFullString = formatLocationFullString;
 
   const ANNOUNCEMENT_CATEGORY_META = {
     schedule: { label: 'スケジュール', icon: 'calendar_today' },
-    bulletin: { label: '活動記録・掲示板', icon: 'article' },
-    bulletin_comment: { label: '活動記録コメント', icon: 'chat_bubble_outline' },
+    bulletin: { label: '投稿', icon: 'article' },
+    bulletin_comment: { label: '投稿コメント', icon: 'chat_bubble_outline' },
     results: { label: '試合記録', icon: 'sports_soccer' },
     equipment: { label: '備品管理', icon: 'inventory_2' },
     reminder: { label: 'リマインド', icon: 'alarm' },
@@ -21646,6 +21646,7 @@ window.formatLocationFullString = formatLocationFullString;
               localStorage.setItem('fcb_auth_user', JSON.stringify(res.user));
             } catch (e) {}
             hideLoginScreen();
+            if (typeof window.resetBulletinState === 'function') window.resetBulletinState();
             loadAppInitialData();
             showAppAlert({ title: '連携完了', message: 'Googleカレンダーとの連携を完了しました！', icon: 'check_circle' });
           } else {
@@ -21729,6 +21730,7 @@ window.formatLocationFullString = formatLocationFullString;
           if (pw2El) pw2El.value = '';
 
           hideLoginScreen();
+          if (typeof window.resetBulletinState === 'function') window.resetBulletinState();
           loadAppInitialData();
         } else {
           if (globalMsg) {
@@ -21870,6 +21872,7 @@ window.formatLocationFullString = formatLocationFullString;
           }
 
           hideLoginScreen();
+          if (typeof window.resetBulletinState === 'function') window.resetBulletinState();
           loadAppInitialData();
         } else {
           console.error('loginUser error:', res);
@@ -23154,6 +23157,24 @@ window.formatLocationFullString = formatLocationFullString;
    * ログアウト実行
    */
   function executeLogout() {
+    if (typeof window.resetBulletinState === 'function') {
+      window.resetBulletinState();
+    }
+    window.scheduleCurrentFilter = 'all';
+    const schedBar = document.querySelector('#tab-schedule .schedule-filter-bar');
+    if (schedBar) {
+      schedBar.querySelectorAll('.filter-pill-btn').forEach((btn, idx) => {
+        btn.classList.toggle('active', idx === 0);
+      });
+    }
+    window.homeInitialData = null;
+    window.eventsData = [];
+    window.adminMemberList = [];
+    window.scheduleRoster = [];
+    if (typeof switchTab === 'function') {
+      switchTab('home');
+    }
+
     try {
       localStorage.removeItem('fcb_auth_user');
       sessionStorage.clear();
@@ -27763,7 +27784,10 @@ function switchScheduleSubTab(tabName) {
  */
 function setScheduleFilter(filterType, btnEl) {
   window.scheduleCurrentFilter = filterType;
-  document.querySelectorAll('.filter-pill-btn').forEach(el => el.classList.remove('active'));
+  const bar = btnEl ? btnEl.closest('.schedule-filter-bar') : document.querySelector('#tab-schedule .schedule-filter-bar');
+  if (bar) {
+    bar.querySelectorAll('.filter-pill-btn').forEach(el => el.classList.remove('active'));
+  }
   if (btnEl) btnEl.classList.add('active');
   renderAgendaList();
 }
@@ -28672,7 +28696,7 @@ function renderModalBulletinStatus(ev) {
           </div>
         </div>
         <button type="button" class="map-link-btn" onclick="closeEventDetailModal(); if(typeof openBulletinDetailModal==='function') openBulletinDetailModal('${post.id}')">
-          記録を見る
+          投稿を見る
         </button>
       </div>
     `;
@@ -28680,9 +28704,9 @@ function renderModalBulletinStatus(ev) {
   } else {
     contentEl.innerHTML = `
       <div class="edm-bulletin-row-inner">
-        <span class="edm-bulletin-empty">まだ記録はありません</span>
+        <span class="edm-bulletin-empty">まだ投稿はありません</span>
         <button type="button" class="map-link-btn" onclick="closeEventDetailModal(); if(typeof openBulletinCreateModalForEvent==='function') { openBulletinCreateModalForEvent('${ev.id}'); } else if(typeof switchTab==='function') { switchTab('bulletin'); }">
-          + 記録を書く
+          + 投稿する
         </button>
       </div>
     `;
@@ -32699,6 +32723,8 @@ function initBulletinTab(forceRefresh = false) {
   const placeholder = tab ? tab.querySelector('.tab-loading-placeholder') : null;
   const mainContent = tab ? tab.querySelector('.tab-main-content') : null;
 
+  syncBulletinFilterPills();
+
   // すでにデータ取得済みであれば、スピナーを出さず即座にキャッシュデータを表示
   if (window.bulletinState.isLoaded && !forceRefresh) {
     if (placeholder) placeholder.classList.add('hidden');
@@ -32709,6 +32735,50 @@ function initBulletinTab(forceRefresh = false) {
 
   // 初回または強制リフレッシュ時のみ通信
   loadBulletinData(false);
+}
+
+/**
+ * フィルターボタンのアクティブ表示を bulletinState.currentCategory と同期する
+ */
+function syncBulletinFilterPills() {
+  const currentCat = window.bulletinState.currentCategory || 'all';
+  const bar = document.querySelector('#tab-bulletin .bulletin-filter-pills');
+  if (!bar) return;
+
+  const buttons = bar.querySelectorAll('.filter-pill-btn');
+  let matched = false;
+  buttons.forEach(btn => {
+    const oc = btn.getAttribute('onclick') || '';
+    const isTarget = oc.indexOf("'" + currentCat + "'") !== -1 || oc.indexOf('"' + currentCat + '"') !== -1;
+    btn.classList.toggle('active', isTarget);
+    if (isTarget) matched = true;
+  });
+
+  if (!matched && buttons[0]) {
+    window.bulletinState.currentCategory = 'all';
+    buttons[0].classList.add('active');
+  }
+}
+
+/**
+ * ログアウト・アカウント切替時に投稿画面の状態を初期化する
+ */
+function resetBulletinState() {
+  window.bulletinState.posts = [];
+  window.bulletinState.pinnedPosts = [];
+  window.bulletinState.totalUnreadCount = 0;
+  window.bulletinState.activeMemberCount = 0;
+  window.bulletinState.currentCategory = 'all';
+  window.bulletinState.pinnedOnly = false;
+  window.bulletinState.currentViewingPost = null;
+  window.bulletinState.readersData = null;
+  window.bulletinState.readersActiveSubtab = 'yes';
+  window.bulletinState.isLoading = false;
+  window.bulletinState.isLoaded = false;
+
+  syncBulletinFilterPills();
+  const container = document.getElementById('bulletinTimelineList');
+  if (container) container.replaceChildren();
 }
 
 /**
@@ -32884,6 +32954,8 @@ function toggleBulletinPinnedFilter(checked) {
 function renderBulletinTimeline() {
   const container = document.getElementById('bulletinTimelineList');
   if (!container) return;
+
+  syncBulletinFilterPills();
 
   const currentCat = window.bulletinState.currentCategory || 'all';
 
@@ -33102,7 +33174,7 @@ function openBulletinCreateModal(linkedEvent = null) {
 
   savedBulletinScrollY = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
 
-  document.getElementById('bulletinEditModalTitle').textContent = '活動記録・お知らせを投稿';
+  document.getElementById('bulletinEditModalTitle').textContent = '新規投稿';
   document.getElementById('bulletinEditPostId').value = '';
   document.getElementById('bulletinCategorySelect').value = linkedEvent ? '活動記録' : '連絡事項';
   document.getElementById('bulletinTitleInput').value = linkedEvent ? (linkedEvent.title ? linkedEvent.title + ' の振り返り' : '') : '';
@@ -34471,6 +34543,7 @@ window.getBulletinPostForEvent = function (eventId) {
 // グローバル公開
 window.initBulletinTab = initBulletinTab;
 window.loadBulletinData = loadBulletinData;
+window.resetBulletinState = resetBulletinState;
 window.openBulletinCreateModal = openBulletinCreateModal;
 window.openBulletinCreateModalForEvent = openBulletinCreateModalForEvent;
 window.openBulletinEditModal = openBulletinEditModal;
