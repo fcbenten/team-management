@@ -484,7 +484,7 @@ function openBulletinCreateModal(linkedEvent = null) {
 
   document.getElementById('bulletinEditModalTitle').textContent = '新規投稿';
   document.getElementById('bulletinEditPostId').value = '';
-  document.getElementById('bulletinCategorySelect').value = linkedEvent ? '活動記録' : '連絡事項';
+  document.getElementById('bulletinCategorySelect').value = linkedEvent ? '活動記録' : '';
   document.getElementById('bulletinTitleInput').value = linkedEvent ? (linkedEvent.title ? linkedEvent.title + ' の振り返り' : '') : '';
   document.getElementById('bulletinIsPinnedCheck').checked = false;
   document.getElementById('bulletinContentInput').value = '';
@@ -649,6 +649,10 @@ function handleBulletinPostSubmit(e) {
   const isPinned = document.getElementById('bulletinIsPinnedCheck').checked;
   const content = document.getElementById('bulletinContentInput').value.trim();
 
+  if (!category) {
+    showAppAlert({ title: '入力エラー', message: 'カテゴリを選択してください。', isError: true });
+    return;
+  }
   if (!title) {
     showAppAlert({ title: '入力エラー', message: 'タイトルを入力してください。', isError: true });
     return;

@@ -65,14 +65,14 @@
 
         <div class="form-group mb-16">
           <label class="form-label" for="equipmentEditCode">品目 <span class="badge-required">必須</span></label>
-          <select id="equipmentEditCode" class="form-input" required>
+          <select id="equipmentEditCode" class="form-input" required onchange="clearEquipmentFormError()">
             <!-- JSで備品マスタ一覧を挿入 -->
           </select>
         </div>
 
         <div class="form-group mb-16">
           <label class="form-label" for="equipmentEditMemberId">保管メンバー <span class="badge-required">必須</span></label>
-          <select id="equipmentEditMemberId" class="form-input" required>
+          <select id="equipmentEditMemberId" class="form-input" required onchange="clearEquipmentFormError()">
             <!-- JSで名簿一覧を挿入 -->
           </select>
         </div>

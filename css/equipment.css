@@ -314,10 +314,10 @@
   min-width: 180px;
 }
 
-/* 備品未担当メンバー一覧（ボール下に配置） */
+/* 備品未担当メンバー一覧（ボール下に1列配置） */
 .equipment-unassigned-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: 6px;
 }
 
@@ -331,16 +331,6 @@
   gap: 6px;
   min-width: 0;
   flex: 1;
-}
-
-.equipment-unassigned-row .holder-info-group {
-  flex-shrink: 1;
-  overflow: hidden;
-}
-
-.equipment-unassigned-row .holder-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .holder-avatar-wrap {
@@ -950,11 +940,6 @@
   .equipment-empty-hint {
     font-size: var(--fs-xs) !important;
     padding: 6px 8px !important;
-  }
-
-  .equipment-unassigned-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 5px !important;
   }
 
   /* モーダル最適化 */

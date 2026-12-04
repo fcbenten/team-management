@@ -814,12 +814,19 @@ function closeEquipmentEditModal(event) {
 }
 
 /**
- * 品目プルダウンを生成（補足説明文を排除しクリーンな品目名のみ表示）
+ * 品目プルダウンを生成（新規時は先頭に選択不可の「---」を初期選択）
  */
 function populateEquipmentMasterSelect(selectedCode) {
   const select = document.getElementById('equipmentEditCode');
   if (!select) return;
   select.replaceChildren();
+
+  const placeholderOpt = document.createElement('option');
+  placeholderOpt.value = '';
+  placeholderOpt.textContent = '---';
+  placeholderOpt.disabled = true;
+  if (!selectedCode) placeholderOpt.selected = true;
+  select.appendChild(placeholderOpt);
 
   const masters = sortEquipmentMasters(window.equipmentState.masterList || []);
   masters.forEach(m => {
@@ -832,35 +839,53 @@ function populateEquipmentMasterSelect(selectedCode) {
 }
 
 /**
- * 保管メンバープルダウンを生成
+ * 保管メンバープルダウンを生成（未指定時は選択不可の「---」を初期選択）
  */
 function populateEquipmentMemberSelect(selectedMemberId) {
   const select = document.getElementById('equipmentEditMemberId');
   if (!select) return;
   select.replaceChildren();
 
-  const defaultOpt = document.createElement('option');
-  defaultOpt.value = '';
-  defaultOpt.textContent = '未割当';
-  if (!selectedMemberId) defaultOpt.selected = true;
-  select.appendChild(defaultOpt);
+  const placeholderOpt = document.createElement('option');
+  placeholderOpt.value = '';
+  placeholderOpt.textContent = '---';
+  placeholderOpt.disabled = true;
+  if (!selectedMemberId) placeholderOpt.selected = true;
+  select.appendChild(placeholderOpt);
 
   const members = (window.scheduleRoster || window.adminMemberList || []);
   // 背番号順にソート
   const sorted = members.slice().sort((a, b) => {
-    const numA = (a.number != null && a.number !== '') ? Number(a.number) : 999;
-    const numB = (b.number != null && b.number !== '') ? Number(b.number) : 999;
-    return numA - numB;
+    const numA = (a.number != null && a.number !== '' && Number(a.number) !== 999) ? Number(a.number) : 9999;
+    const numB = (b.number != null && b.number !== '' && Number(b.number) !== 999) ? Number(b.number) : 9999;
+    if (numA !== numB) return numA - numB;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'ja');
   });
 
   sorted.forEach(m => {
     const mId = m.memberId || ('MBR-' + ('000' + m.number).slice(-3));
     const opt = document.createElement('option');
     opt.value = mId;
-    opt.textContent = (m.number != null && m.number !== '' ? '#' + m.number + ' ' : '') + m.name;
+    opt.textContent = (m.number != null && m.number !== '' && Number(m.number) !== 999 ? '#' + m.number + ' ' : '') + m.name;
     if (mId === selectedMemberId) opt.selected = true;
     select.appendChild(opt);
   });
+}
+
+function clearEquipmentFormError() {
+  const errEl = document.getElementById('equipmentEditError');
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+  }
+}
+
+function showEquipmentFormError(message) {
+  const errEl = document.getElementById('equipmentEditError');
+  if (errEl) {
+    errEl.textContent = message;
+    errEl.classList.remove('hidden');
+  }
 }
 
 /**
@@ -868,7 +893,6 @@ function populateEquipmentMemberSelect(selectedMemberId) {
  */
 function handleSaveEquipmentSubmit(e) {
   if (e) e.preventDefault();
-  const errEl = document.getElementById('equipmentEditError');
 
   const itemId = document.getElementById('equipmentEditItemId').value;
   const itemCode = document.getElementById('equipmentEditCode').value;
@@ -876,10 +900,11 @@ function handleSaveEquipmentSubmit(e) {
   const notes = document.getElementById('equipmentEditNotes').value.trim();
 
   if (!itemCode) {
-    if (errEl) {
-      errEl.textContent = '品目を選択してください。';
-      errEl.classList.remove('hidden');
-    }
+    showEquipmentFormError('品目を選択してください。');
+    return;
+  }
+  if (!memberId) {
+    showEquipmentFormError('保管メンバーを選択してください。');
     return;
   }
 
