@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261204-181221";</script>
+  <script>window.APP_BUILD_VERSION = "20261204-182356";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -10205,45 +10205,6 @@ a.btn-member-modal-save:hover {
   flex-shrink: 0;
 }
 
-.btn-refresh-equipment {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 12px;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  color: var(--text-main);
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: var(--radius);
-  cursor: pointer;
-  transition: all 0.15s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  white-space: nowrap;
-}
-
-.btn-refresh-equipment:hover,
-.btn-refresh-equipment.is-touch-active {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: var(--primary);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-}
-
-.btn-refresh-equipment:active:not(.is-touch-active) {
-  transform: translateY(0);
-}
-
-.btn-refresh-equipment .material-symbols-outlined {
-  font-size: 16px;
-  color: var(--text-muted);
-}
-
-.btn-refresh-equipment:hover .material-symbols-outlined {
-  color: var(--primary);
-}
-
 .btn-add-equipment {
   display: inline-flex;
   align-items: center;
@@ -11191,7 +11152,6 @@ a.btn-member-modal-save:hover {
     gap: 8px !important;
   }
 
-  .btn-refresh-equipment,
   .btn-add-equipment {
     flex: 1 !important;
     justify-content: center !important;
@@ -15344,11 +15304,7 @@ textarea.comment-textarea:active {
           <div class="stat-pill"><span class="stat-pill-label">ボール総数</span><span id="statTotalBalls" class="stat-pill-val">0球</span></div>
           <div class="stat-pill"><span class="stat-pill-label">保管メンバー</span><span id="statTotalHolders" class="stat-pill-val">0名</span></div>
         </div>
-        <div class="equipment-header-actions">
-          <button type="button" class="btn-refresh-equipment" onclick="refreshEquipmentData(true)" title="最新情報に更新">
-            <span class="material-symbols-outlined">refresh</span>
-            <span>更新</span>
-          </button>
+        <div class="equipment-header-actions" id="equipmentHeaderActions">
           <button type="button" id="btnAddEquipment" class="btn-add-equipment hidden" onclick="openEquipmentAddModal()">
             <span class="material-symbols-outlined">add_circle</span>
             <span>備品を追加</span>
@@ -20666,7 +20622,6 @@ window.updateScrollbarWidth = updateScrollbarWidth;
     '.btn-del',
     '.btn-create-post',
     '.btn-load-more',
-    '.btn-refresh-equipment',
     '.btn-add-equipment',
     '.btn-item-edit',
     '.btn-banner-resolve',
@@ -32433,6 +32388,10 @@ function updateEquipmentAdminControls() {
   const btnAdd = document.getElementById('btnAddEquipment');
   if (btnAdd) {
     btnAdd.classList.toggle('hidden', !isAdmin);
+  }
+  const actionsWrap = document.getElementById('equipmentHeaderActions');
+  if (actionsWrap) {
+    actionsWrap.classList.toggle('hidden', !isAdmin);
   }
 }
 
