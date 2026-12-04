@@ -201,10 +201,18 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
-.member-card:hover {
+.member-card.is-clickable {
+  cursor: pointer;
+}
+
+.member-card.is-clickable:hover {
   border-color: #cbd5e1;
   transform: translateY(-1px);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06);
+}
+
+.member-card.is-clickable:active {
+  transform: translateY(0);
 }
 
 .member-card-pc {
@@ -670,21 +678,20 @@
   flex-shrink: 0;
 }
 
-/* 編集ボタン: 細文字 (font-weight: 400) */
+/* 編集アイコンボタン */
 .btn-member-edit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 4px 9px;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-normal) !important;
-  letter-spacing: 0.02em;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 1px solid #cbd5e1;
   background: #ffffff;
-  border-radius: 4px;
-  color: var(--text-main);
+  border-radius: 6px;
+  color: var(--text-sub);
   cursor: pointer;
+  flex-shrink: 0;
   transition: all 0.15s ease;
 }
 
@@ -702,8 +709,8 @@
 }
 
 .btn-member-edit .material-symbols-outlined {
-  font-size: 14px;
-  font-weight: 300;
+  font-size: 16px;
+  font-weight: 400;
 }
 
 /* 復帰ボタン: 休部中・OBから現役に復帰 */

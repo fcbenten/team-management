@@ -589,6 +589,14 @@ function renderCardsToContainer(list, containerId, sectionType) {
 
     // --- 操作ボタン / 権限 ---
     const canEdit = canEditTarget(role);
+    if (canEdit) {
+      card.classList.add('is-clickable');
+      card.onclick = () => openMemberEditModalByName(m.name);
+    } else {
+      card.classList.remove('is-clickable');
+      card.onclick = null;
+    }
+
     card.querySelectorAll('.member-card-actions').forEach(actionsArea => {
       const restoreBtn = actionsArea.querySelector('.btn-member-restore');
       const editBtn = actionsArea.querySelector('.btn-member-edit');
@@ -597,14 +605,20 @@ function renderCardsToContainer(list, containerId, sectionType) {
       if (canEdit) {
         if (editBtn) {
           editBtn.classList.remove('hidden');
-          editBtn.onclick = () => openMemberEditModalByName(m.name);
+          editBtn.onclick = (e) => {
+            e.stopPropagation();
+            openMemberEditModalByName(m.name);
+          };
         }
         if (restoreBtn) {
           if (sectionType === 'active') {
             restoreBtn.classList.add('hidden');
           } else {
             restoreBtn.classList.remove('hidden');
-            restoreBtn.onclick = () => handleRestoreMember(m.name);
+            restoreBtn.onclick = (e) => {
+              e.stopPropagation();
+              handleRestoreMember(m.name);
+            };
           }
         }
         if (lockBadge) lockBadge.classList.add('hidden');

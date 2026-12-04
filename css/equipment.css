@@ -280,9 +280,18 @@
   min-height: 42px;
 }
 
-.equipment-item-row:hover {
+.equipment-item-row.is-clickable {
+  cursor: pointer;
+}
+
+.equipment-item-row.is-clickable:hover {
   border-color: #cbd5e1;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.equipment-item-row.is-clickable:active {
+  transform: translateY(0);
 }
 
 .equipment-item-row.is-deep-link-highlight {
@@ -416,15 +425,16 @@
 .btn-item-edit {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px 8px;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   background: #ffffff;
-  color: var(--text-main);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
+  color: var(--text-sub);
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
   cursor: pointer;
+  flex-shrink: 0;
   transition: all 0.15s ease;
 }
 
@@ -442,7 +452,8 @@
 }
 
 .btn-item-edit .material-symbols-outlined {
-  font-size: 13px;
+  font-size: 16px;
+  font-weight: 400;
 }
 
 /* 3. モーダル・ダイアログ（アプリ共通規約に完全統一） */
@@ -918,15 +929,15 @@
   }
 
   .btn-item-edit {
-    padding: 3px 7px !important;
-    font-size: 0.72rem !important;
-    border-radius: 4px !important;
-    white-space: nowrap !important;
+    width: 26px !important;
+    height: 26px !important;
+    padding: 0 !important;
+    border-radius: 5px !important;
     flex-shrink: 0 !important;
   }
 
   .btn-item-edit .material-symbols-outlined {
-    font-size: 12px !important;
+    font-size: 15px !important;
   }
 
   /* 備考: 2行目に横幅100%で配置（order: 4により編集ボタンより下に配置） */

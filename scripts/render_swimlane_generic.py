@@ -1444,7 +1444,7 @@ SWIMLANE_SPECS = {
                         ]
                     },
                     {
-                        "t": {"badge": "モーダル起動", "title": "「+ 備品追加」/「変更・削除」押下", "desc": "管理者（代表/副代表）のみ編集ボタン表示"},
+                        "t": {"badge": "モーダル起動", "title": "「+ 備品追加」/ カード・鉛筆アイコン押下", "desc": "管理者（代表/副代表）のみカード全体・鉛筆アイコンで編集可能"},
                         "j": {"file": "js/equipment.js", "func": "openEquipmentAddModal() / openEditEquipmentModal()", "desc": "品目・保管担当者入力フォームモーダル展開"},
                         "targets": [{"type": "card_switch", "to_card": 1, "label": "備品編集モーダル展開"}]
                     }
@@ -1546,7 +1546,7 @@ SWIMLANE_SPECS = {
                         ]
                     },
                     {
-                        "t": {"badge": "検索/モーダル", "title": "検索絞込 / 「新規追加」「編集」押下", "desc": "現役・休部・OB各カードからのフォーム展開"},
+                        "t": {"badge": "検索/モーダル", "title": "検索絞込 / 「新規追加」/ カード・鉛筆アイコン押下", "desc": "権限内の現役・休部・OBカード全体または鉛筆アイコンから展開"},
                         "j": {"file": "js/members.js", "func": "filterMembersList() / openMemberEditModalByName()", "desc": "対象部員データバインド ＆ blurリアルタイム検証準備"},
                         "targets": [{"type": "card_switch", "to_card": 1, "label": "編集モーダル展開"}]
                     }

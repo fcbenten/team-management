@@ -619,16 +619,24 @@ function createSectionItemRow(item, isAdmin, options) {
     row.appendChild(noteSpan);
   }
 
-  // 4. 操作（代表・副代表向け 編集ボタン）
+  // 4. 操作（代表・副代表向け 編集ボタン＆カード全体クリック）
   if (isAdmin) {
+    row.classList.add('is-clickable');
+    row.onclick = function() {
+      openEditEquipmentModal(item);
+    };
+
     const actionsEl = document.createElement('div');
     actionsEl.className = 'equipment-item-actions';
 
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.className = 'btn-item-edit';
-    editBtn.innerHTML = '<span class="material-symbols-outlined">edit</span><span>編集</span>';
-    editBtn.onclick = function() {
+    editBtn.title = '編集';
+    editBtn.setAttribute('aria-label', '編集');
+    editBtn.innerHTML = '<span class="material-symbols-outlined">edit</span>';
+    editBtn.onclick = function(e) {
+      e.stopPropagation();
       openEditEquipmentModal(item);
     };
     actionsEl.appendChild(editBtn);
