@@ -326,13 +326,6 @@ function editLog(idx) {
   if (card && typeof card.scrollIntoView === 'function') {
     card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
-  if (logType === '得点' && item.player && item.player !== 'OG' && assistEl) {
-    assistEl.focus();
-  } else if (logType !== '相手得点' && playerEl) {
-    playerEl.focus();
-  } else if (minEl) {
-    minEl.focus();
-  }
 }
 
 /**
