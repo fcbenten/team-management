@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261204-183057";</script>
+  <script>window.APP_BUILD_VERSION = "20261204-183902";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -10467,10 +10467,10 @@ a.btn-member-modal-save:hover {
   min-width: 180px;
 }
 
-/* 備品未担当メンバー一覧（ボール下に配置） */
+/* 備品未担当メンバー一覧（ボール下に1列配置） */
 .equipment-unassigned-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: 6px;
 }
 
@@ -10484,16 +10484,6 @@ a.btn-member-modal-save:hover {
   gap: 6px;
   min-width: 0;
   flex: 1;
-}
-
-.equipment-unassigned-row .holder-info-group {
-  flex-shrink: 1;
-  overflow: hidden;
-}
-
-.equipment-unassigned-row .holder-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .holder-avatar-wrap {
@@ -11103,11 +11093,6 @@ a.btn-member-modal-save:hover {
   .equipment-empty-hint {
     font-size: var(--fs-xs) !important;
     padding: 6px 8px !important;
-  }
-
-  .equipment-unassigned-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 5px !important;
   }
 
   /* モーダル最適化 */
@@ -15390,14 +15375,14 @@ textarea.comment-textarea:active {
 
         <div class="form-group mb-16">
           <label class="form-label" for="equipmentEditCode">品目 <span class="badge-required">必須</span></label>
-          <select id="equipmentEditCode" class="form-input" required>
+          <select id="equipmentEditCode" class="form-input" required onchange="clearEquipmentFormError()">
             <!-- JSで備品マスタ一覧を挿入 -->
           </select>
         </div>
 
         <div class="form-group mb-16">
           <label class="form-label" for="equipmentEditMemberId">保管メンバー <span class="badge-required">必須</span></label>
-          <select id="equipmentEditMemberId" class="form-input" required>
+          <select id="equipmentEditMemberId" class="form-input" required onchange="clearEquipmentFormError()">
             <!-- JSで名簿一覧を挿入 -->
           </select>
         </div>
@@ -15508,6 +15493,7 @@ textarea.comment-textarea:active {
           <div class="form-group mb-16">
             <label class="form-label" for="bulletinCategorySelect">カテゴリ <span class="text-danger">*</span></label>
             <select id="bulletinCategorySelect" class="form-input" required>
+              <option value="" disabled selected>---</option>
               <option value="活動記録">活動記録</option>
               <option value="連絡事項">連絡事項</option>
               <option value="その他">その他</option>
@@ -33013,12 +32999,19 @@ function closeEquipmentEditModal(event) {
 }
 
 /**
- * 品目プルダウンを生成（補足説明文を排除しクリーンな品目名のみ表示）
+ * 品目プルダウンを生成（新規時は先頭に選択不可の「---」を初期選択）
  */
 function populateEquipmentMasterSelect(selectedCode) {
   const select = document.getElementById('equipmentEditCode');
   if (!select) return;
   select.replaceChildren();
+
+  const placeholderOpt = document.createElement('option');
+  placeholderOpt.value = '';
+  placeholderOpt.textContent = '---';
+  placeholderOpt.disabled = true;
+  if (!selectedCode) placeholderOpt.selected = true;
+  select.appendChild(placeholderOpt);
 
   const masters = sortEquipmentMasters(window.equipmentState.masterList || []);
   masters.forEach(m => {
@@ -33031,35 +33024,53 @@ function populateEquipmentMasterSelect(selectedCode) {
 }
 
 /**
- * 保管メンバープルダウンを生成
+ * 保管メンバープルダウンを生成（未指定時は選択不可の「---」を初期選択）
  */
 function populateEquipmentMemberSelect(selectedMemberId) {
   const select = document.getElementById('equipmentEditMemberId');
   if (!select) return;
   select.replaceChildren();
 
-  const defaultOpt = document.createElement('option');
-  defaultOpt.value = '';
-  defaultOpt.textContent = '未割当';
-  if (!selectedMemberId) defaultOpt.selected = true;
-  select.appendChild(defaultOpt);
+  const placeholderOpt = document.createElement('option');
+  placeholderOpt.value = '';
+  placeholderOpt.textContent = '---';
+  placeholderOpt.disabled = true;
+  if (!selectedMemberId) placeholderOpt.selected = true;
+  select.appendChild(placeholderOpt);
 
   const members = (window.scheduleRoster || window.adminMemberList || []);
   // 背番号順にソート
   const sorted = members.slice().sort((a, b) => {
-    const numA = (a.number != null && a.number !== '') ? Number(a.number) : 999;
-    const numB = (b.number != null && b.number !== '') ? Number(b.number) : 999;
-    return numA - numB;
+    const numA = (a.number != null && a.number !== '' && Number(a.number) !== 999) ? Number(a.number) : 9999;
+    const numB = (b.number != null && b.number !== '' && Number(b.number) !== 999) ? Number(b.number) : 9999;
+    if (numA !== numB) return numA - numB;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'ja');
   });
 
   sorted.forEach(m => {
     const mId = m.memberId || ('MBR-' + ('000' + m.number).slice(-3));
     const opt = document.createElement('option');
     opt.value = mId;
-    opt.textContent = (m.number != null && m.number !== '' ? '#' + m.number + ' ' : '') + m.name;
+    opt.textContent = (m.number != null && m.number !== '' && Number(m.number) !== 999 ? '#' + m.number + ' ' : '') + m.name;
     if (mId === selectedMemberId) opt.selected = true;
     select.appendChild(opt);
   });
+}
+
+function clearEquipmentFormError() {
+  const errEl = document.getElementById('equipmentEditError');
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+  }
+}
+
+function showEquipmentFormError(message) {
+  const errEl = document.getElementById('equipmentEditError');
+  if (errEl) {
+    errEl.textContent = message;
+    errEl.classList.remove('hidden');
+  }
 }
 
 /**
@@ -33067,7 +33078,6 @@ function populateEquipmentMemberSelect(selectedMemberId) {
  */
 function handleSaveEquipmentSubmit(e) {
   if (e) e.preventDefault();
-  const errEl = document.getElementById('equipmentEditError');
 
   const itemId = document.getElementById('equipmentEditItemId').value;
   const itemCode = document.getElementById('equipmentEditCode').value;
@@ -33075,10 +33085,11 @@ function handleSaveEquipmentSubmit(e) {
   const notes = document.getElementById('equipmentEditNotes').value.trim();
 
   if (!itemCode) {
-    if (errEl) {
-      errEl.textContent = '品目を選択してください。';
-      errEl.classList.remove('hidden');
-    }
+    showEquipmentFormError('品目を選択してください。');
+    return;
+  }
+  if (!memberId) {
+    showEquipmentFormError('保管メンバーを選択してください。');
     return;
   }
 
@@ -33871,7 +33882,7 @@ function openBulletinCreateModal(linkedEvent = null) {
 
   document.getElementById('bulletinEditModalTitle').textContent = '新規投稿';
   document.getElementById('bulletinEditPostId').value = '';
-  document.getElementById('bulletinCategorySelect').value = linkedEvent ? '活動記録' : '連絡事項';
+  document.getElementById('bulletinCategorySelect').value = linkedEvent ? '活動記録' : '';
   document.getElementById('bulletinTitleInput').value = linkedEvent ? (linkedEvent.title ? linkedEvent.title + ' の振り返り' : '') : '';
   document.getElementById('bulletinIsPinnedCheck').checked = false;
   document.getElementById('bulletinContentInput').value = '';
@@ -34036,6 +34047,10 @@ function handleBulletinPostSubmit(e) {
   const isPinned = document.getElementById('bulletinIsPinnedCheck').checked;
   const content = document.getElementById('bulletinContentInput').value.trim();
 
+  if (!category) {
+    showAppAlert({ title: '入力エラー', message: 'カテゴリを選択してください。', isError: true });
+    return;
+  }
   if (!title) {
     showAppAlert({ title: '入力エラー', message: 'タイトルを入力してください。', isError: true });
     return;
