@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261204-115840";</script>
+  <script>window.APP_BUILD_VERSION = "20261204-120919";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -4483,7 +4483,14 @@ html.no-scroll {
 .input-tl-row {
   margin-bottom: 12px;
   position: relative;
-  padding-right: 45px;
+  padding-right: 84px;
+  border-radius: var(--radius);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input-tl-row.is-editing {
+  background-color: #eff6ff;
+  box-shadow: inset 0 0 0 1px #bfdbfe;
 }
 
 .input-tl-time {
@@ -4514,7 +4521,127 @@ html.no-scroll {
 .input-btn-del-wrap {
   position: absolute;
   right: 0;
-  top: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-log-edit {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-log-edit .material-symbols-outlined {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.btn-log-edit:hover,
+.btn-log-edit.is-touch-active {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: var(--primary);
+}
+
+.input-tl-row.is-editing .btn-log-edit {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.input-btn-del-wrap .btn-del {
+  height: 26px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* 記録入力カード編集モード */
+.log-card-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.log-card-header-row > label {
+  margin-bottom: 0 !important;
+}
+
+.log-edit-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: rgba(0, 119, 199, 0.12);
+  color: var(--primary);
+  border: 1px solid rgba(0, 119, 199, 0.25);
+  font-size: 0.68rem;
+  font-weight: var(--fw-medium);
+  line-height: 1;
+}
+
+#logEditInputCard.is-editing {
+  border-color: #93c5fd !important;
+  box-shadow: 0 0 0 2px rgba(0, 119, 199, 0.08) !important;
+}
+
+.log-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.log-form-actions #btnAddLog {
+  flex: 1;
+}
+
+.log-form-actions #btnCancelLogEdit {
+  width: auto !important;
+  flex-shrink: 0;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.log-form-actions #btnAddLog.is-updating {
+  background-color: var(--primary) !important;
+}
+
+.log-form-actions #btnAddLog.is-updating:hover,
+.log-form-actions #btnAddLog.is-updating.is-touch-active {
+  background-color: var(--primary-hover) !important;
+}
+
+@media (max-width: 540px) {
+  .input-tl-row {
+    padding-right: 78px;
+  }
+  .input-tl-time {
+    width: 64px !important;
+  }
+  .input-tl-left {
+    padding-right: 10px;
+  }
+  .input-tl-right {
+    padding-left: 10px;
+  }
 }
 
 .input-action-left {
@@ -13836,8 +13963,11 @@ textarea.comment-textarea:active {
       </div>
 
       <!-- アクションログ（得点・カード）入力エリア -->
-      <div class="card-box">
-        <label>得点・カード記録</label>
+      <div class="card-box" id="logEditInputCard">
+        <div class="log-card-header-row">
+          <label class="mb-0">得点・カード記録</label>
+          <span id="logEditModeBadge" class="log-edit-mode-badge hidden">編集中</span>
+        </div>
 
         <div class="flex-row">
           <div class="form-group">
@@ -13873,7 +14003,10 @@ textarea.comment-textarea:active {
           </div>
         </div>
 
-        <button class="btn btn-add" onclick="addLog()">追加</button>
+        <div class="log-form-actions">
+          <button type="button" id="btnCancelLogEdit" class="btn btn-outline hidden" onclick="cancelLogEdit()">キャンセル</button>
+          <button type="button" id="btnAddLog" class="btn btn-add" onclick="addLog()">追加</button>
+        </div>
       </div>
 
       <!-- 記録一覧・保存エリア -->
@@ -13914,7 +14047,10 @@ textarea.comment-textarea:active {
     </div>
     <div class="tl-right"></div>
     <div class="input-btn-del-wrap">
-      <button class="btn-del">削除</button>
+      <button type="button" class="btn-log-edit" title="編集" aria-label="この記録を編集">
+        <span class="material-symbols-outlined">edit</span>
+      </button>
+      <button type="button" class="btn-del" title="削除" aria-label="この記録を削除">削除</button>
     </div>
   </div>
 </template>
@@ -25811,6 +25947,7 @@ function openNewMatchInput() {
   
   currentMatchId = null;
   matchLogs = [];
+  if (typeof cancelLogEdit === 'function') cancelLogEdit();
 }
 
 /**
@@ -25863,6 +26000,7 @@ function goToEditMatch() {
   // 4. 編集用の変数をグローバルにセット（ログは直接汚染しないようディープコピー）
   currentMatchId = match.matchId;
   matchLogs = match.logs ? JSON.parse(JSON.stringify(match.logs)) : [];
+  if (typeof cancelLogEdit === 'function') cancelLogEdit();
   
   // 5. UIを「直接編集モード」に変更
   const badge = document.getElementById('statusBadge');
@@ -25887,6 +26025,24 @@ function goToEditMatch() {
 // =========================================
 // 📝 入力・編集・保存機能
 // =========================================
+
+let editingLogIndex = null;
+
+/**
+ * プルダウン内に指定値の選択肢が存在しない場合、選択状態を保つために一時追加する
+ * @param {HTMLSelectElement|null} selectEl
+ * @param {string} val
+ */
+function ensureSelectOption(selectEl, val) {
+  if (!selectEl || !val) return;
+  const exists = Array.from(selectEl.options).some(opt => opt.value === val);
+  if (!exists) {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = val;
+    selectEl.appendChild(opt);
+  }
+}
 
 /**
  * 試合選択プルダウンの初期化
@@ -25982,6 +26138,7 @@ function onEventSelect() {
   // 2. 新規モード用の状態リセット
   currentMatchId = null;
   matchLogs = [];
+  cancelLogEdit();
   
   // ステータスバッジの表示を更新（新規）
   const badge = document.getElementById('statusBadge');
@@ -26105,17 +26262,115 @@ function togglePlayerSelect() {
 }
 
 /**
- * ログを追加し、タイムラインを描画する
+ * 記録フォームの編集モード UI を切り替え
+ * @param {boolean} isEditing
+ */
+function setLogFormEditState(isEditing) {
+  const card = document.getElementById('logEditInputCard');
+  const badge = document.getElementById('logEditModeBadge');
+  const btn = document.getElementById('btnAddLog');
+  const cancelBtn = document.getElementById('btnCancelLogEdit');
+
+  if (card) card.classList.toggle('is-editing', isEditing);
+  if (badge) badge.classList.toggle('hidden', !isEditing);
+  if (cancelBtn) cancelBtn.classList.toggle('hidden', !isEditing);
+  if (btn) {
+    btn.textContent = isEditing ? '更新' : '追加';
+    btn.classList.toggle('is-updating', isEditing);
+  }
+}
+
+/**
+ * 編集中の状態を解除し、入力フォームを新規追加状態に戻す
+ */
+function cancelLogEdit() {
+  editingLogIndex = null;
+  setLogFormEditState(false);
+
+  const typeEl = document.getElementById('logType');
+  const periodEl = document.getElementById('logPeriod');
+  const minEl = document.getElementById('logMin');
+  const playerEl = document.getElementById('logPlayer');
+  const assistEl = document.getElementById('logAssist');
+
+  if (typeEl) typeEl.value = '得点';
+  if (periodEl) periodEl.value = '前半';
+  if (minEl) minEl.value = '';
+  togglePlayerSelect();
+  if (playerEl) playerEl.value = '';
+  if (assistEl) assistEl.value = '-';
+  clearFieldError('logPlayer');
+
+  renderLogs();
+}
+
+/**
+ * 指定インデックスの記録をフォームへ読み込み、編集モードに入る
+ * @param {number} idx - 編集対象の配列インデックス
+ */
+function editLog(idx) {
+  const item = matchLogs[idx];
+  if (!item) return;
+
+  editingLogIndex = idx;
+  setLogFormEditState(true);
+
+  const typeEl = document.getElementById('logType');
+  const periodEl = document.getElementById('logPeriod');
+  const minEl = document.getElementById('logMin');
+  const playerEl = document.getElementById('logPlayer');
+  const assistEl = document.getElementById('logAssist');
+
+  const logType = item.type || '得点';
+  if (typeEl) typeEl.value = logType;
+  togglePlayerSelect();
+
+  if (periodEl && item.period) {
+    ensureSelectOption(periodEl, item.period);
+    periodEl.value = item.period;
+  }
+  if (minEl) {
+    minEl.value = (item.min !== undefined && item.min !== null) ? String(item.min) : '';
+  }
+  if (logType !== '相手得点' && playerEl) {
+    const pVal = item.player || '';
+    if (pVal) ensureSelectOption(playerEl, pVal);
+    playerEl.value = pVal;
+  }
+  if (logType === '得点' && assistEl) {
+    const aVal = (item.player === 'OG' || !item.assist) ? '-' : item.assist;
+    if (aVal && aVal !== '-') ensureSelectOption(assistEl, aVal);
+    assistEl.value = aVal;
+  }
+  clearFieldError('logPlayer');
+
+  renderLogs();
+
+  const card = document.getElementById('logEditInputCard');
+  if (card && typeof card.scrollIntoView === 'function') {
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  if (logType === '得点' && item.player && item.player !== 'OG' && assistEl) {
+    assistEl.focus();
+  } else if (logType !== '相手得点' && playerEl) {
+    playerEl.focus();
+  } else if (minEl) {
+    minEl.focus();
+  }
+}
+
+/**
+ * ログを追加または編集中ログを更新し、タイムラインを描画する
  */
 function addLog() {
   const type = document.getElementById('logType').value;
   const period = document.getElementById('logPeriod').value;
   const minInput = document.getElementById('logMin').value;
-  const player = document.getElementById('logPlayer').value;
-  const assist = document.getElementById('logAssist').value;
+  const rawPlayer = document.getElementById('logPlayer').value;
+  const rawAssist = document.getElementById('logAssist').value;
   
   // 相手得点以外で選手が選ばれていない場合はエラーを出す
-  if (type !== '相手得点' && (player === "" || !player)) {
+  if (type !== '相手得点' && (rawPlayer === "" || !rawPlayer)) {
     setFieldError('logPlayer', '選手を選択してください');
     return;
   }
@@ -26123,6 +26378,16 @@ function addLog() {
   
   // 分が未入力の場合は0として扱う
   const min = (minInput !== '' && !isNaN(minInput)) ? parseInt(minInput, 10) : 0;
+  const player = (type === '相手得点') ? '' : rawPlayer;
+  const assist = (type === '相手得点' || type === 'イエロー' || type === 'レッド' || player === 'OG')
+    ? '-'
+    : (rawAssist || '-');
+
+  if (editingLogIndex !== null && matchLogs[editingLogIndex]) {
+    matchLogs[editingLogIndex] = { type, period, min, player, assist };
+    cancelLogEdit();
+    return;
+  }
   
   // 配列にログを追加して再描画する
   matchLogs.push({ type, period, min, player, assist });
@@ -26157,6 +26422,9 @@ function renderLogs() {
   if (noLogs) noLogs.style.display = 'none';
   if (oppNameEl) oppNameEl.textContent = document.getElementById('opponent').textContent || '相手チーム';
   
+  // ソート後も編集対象行の参照を追跡できるよう保持
+  const editingItemRef = (editingLogIndex !== null && matchLogs[editingLogIndex]) ? matchLogs[editingLogIndex] : null;
+
   // 前半・後半・延長の順番を定義し、ログを時系列（昇順）に並び替える
   const periodOrder = { '前半': 1, '後半': 2, '延長': 3 };
   matchLogs.sort((a, b) => {
@@ -26168,6 +26436,11 @@ function renderLogs() {
     return a.min - b.min;
   });
 
+  if (editingItemRef) {
+    const newEditingIdx = matchLogs.indexOf(editingItemRef);
+    editingLogIndex = newEditingIdx >= 0 ? newEditingIdx : null;
+  }
+
   // HTMLの<template>タグから骨組みを取得する
   const tplRow = document.getElementById('tpl-input-row');
   const tplLeft = document.getElementById('tpl-input-action-left');
@@ -26176,10 +26449,16 @@ function renderLogs() {
   // ソート済みのログ配列をループし、画面に要素を追加していく
   matchLogs.forEach((l, idx) => {
     const rowClone = tplRow.content.cloneNode(true);
+    const rowEl = rowClone.querySelector('.input-tl-row');
+    if (rowEl) {
+      rowEl.classList.toggle('is-editing', idx === editingLogIndex);
+    }
     
     rowClone.querySelector('.tl-time').textContent = l.period + ' ' + l.min + '分';
     
-    // idx を使って削除ボタンに onclick 属性をセットする
+    // idx を使って編集・削除ボタンに onclick 属性をセットする
+    const editBtn = rowClone.querySelector('.btn-log-edit');
+    if (editBtn) editBtn.setAttribute('onclick', 'editLog(' + idx + ')');
     rowClone.querySelector('.btn-del').setAttribute('onclick', 'removeLog(' + idx + ')');
     
     const dot = rowClone.querySelector('.tl-dot');
@@ -26228,9 +26507,16 @@ function renderLogs() {
  * 
  * @param {number} idx - 削除対象の配列インデックス
  */
-function removeLog(idx) { 
-  matchLogs.splice(idx, 1); 
-  renderLogs(); 
+function removeLog(idx) {
+  matchLogs.splice(idx, 1);
+  if (editingLogIndex === idx) {
+    cancelLogEdit();
+    return;
+  }
+  if (editingLogIndex !== null && idx < editingLogIndex) {
+    editingLogIndex--;
+  }
+  renderLogs();
 }
 
 /**
@@ -26375,6 +26661,7 @@ function submitData() {
  * @param {string} savedMatchId 保存された試合のID
  */
 function afterSaveSuccess(savedMatchId) {
+  cancelLogEdit();
   const select = document.getElementById('eventSelect');
   if (select) select.value = "";
   const container = document.getElementById('inputFormContainer');
@@ -26395,11 +26682,15 @@ function afterSaveSuccess(savedMatchId) {
  * 戻るボタンのハンドラー
  */
 function handleInputBack() {
+  cancelLogEdit();
   switchTab('results');
   if (window.isEditingFromModal && window.currentViewingMatchId) {
     openMatchDetail(window.currentViewingMatchId);
   }
 }
+
+window.editLog = editLog;
+window.cancelLogEdit = cancelLogEdit;
 
 </script>
   <script>
