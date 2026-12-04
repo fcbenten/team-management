@@ -262,7 +262,7 @@ function filterMembersList() {
     if (cleanQuery) {
       const name = String(m.name || '').replace(/[\s\u3000]+/g, '').toLowerCase();
       const num = String(m.number !== undefined && m.number !== 999 ? m.number : '');
-      let role = String(m.role || 'メンバー').toLowerCase();
+      let role = String(m.role || '').toLowerCase();
       if (role === '部員') role = 'メンバー';
       const email = String(m.email || '').toLowerCase();
       const birthday = String(m.birthday || '').toLowerCase();
@@ -280,7 +280,7 @@ function filterMembersList() {
 
     // 役割フィルター (代表, 副代表, メンバー)
     if (selectedRole !== 'all') {
-      let r = String(m.role || 'メンバー').trim();
+      let r = String(m.role || '').trim();
       if (r === '部員') r = 'メンバー';
       if (r !== selectedRole) return;
     }
@@ -1006,11 +1006,11 @@ function openMemberAddModal() {
 
   document.getElementById('memberEditName').value = '';
   document.getElementById('memberEditNumber').value = '';
-  document.getElementById('memberEditPosition').value = 'FP';
+  document.getElementById('memberEditPosition').value = '';
   
   const roleSelect = document.getElementById('memberEditRole');
   if (roleSelect) {
-    roleSelect.value = 'メンバー';
+    roleSelect.value = '';
 
     // 副代表の場合は「代表」オプションを選択不可に制限
     const actorRole = getCurrentActorRole();
@@ -1074,7 +1074,7 @@ function openMemberEditModalByName(memberName) {
 
   window.currentEditingMember = member;
 
-  let targetRole = String(member.role || 'メンバー').trim();
+  let targetRole = String(member.role || '').trim();
   if (targetRole === '部員') targetRole = 'メンバー';
 
   // 権限チェック: 自分より上位のロール（代表）は編集不可
@@ -1094,7 +1094,7 @@ function openMemberEditModalByName(memberName) {
   const roleSelect = document.getElementById('memberEditRole');
   if (roleSelect) {
     const validRoles = ['メンバー', '副代表', '代表'];
-    roleSelect.value = validRoles.includes(targetRole) ? targetRole : 'メンバー';
+    roleSelect.value = validRoles.includes(targetRole) ? targetRole : '';
 
     // 副代表の場合は「代表」オプションを選択不可に制限
     const actorRole = getCurrentActorRole();
@@ -1184,7 +1184,7 @@ function handleSaveMemberSubmit(e) {
   const position = document.getElementById('memberEditPosition').value.trim();
   
   const roleSelect = document.getElementById('memberEditRole');
-  let role = roleSelect ? roleSelect.value : 'メンバー';
+  let role = roleSelect ? roleSelect.value : '';
   if (role === '部員') role = 'メンバー';
 
   const birthday = (document.getElementById('memberEditBirthday')?.value || '').trim();
@@ -1353,7 +1353,7 @@ async function handleRestoreMember(memberName) {
   const member = list.find(m => m.name === memberName);
   if (!member) return;
 
-  let targetRole = String(member.role || 'メンバー').trim();
+  let targetRole = String(member.role || '').trim();
   if (targetRole === '部員') targetRole = 'メンバー';
   if (!canEditTarget(targetRole)) {
     showAppAlert({ title: '権限エラー', message: '上位ロール（代表）のメンバーを操作する権限はありません。', isError: true });
@@ -1422,7 +1422,7 @@ function openMemberDeleteConfirmFromModal() {
   const member = window.currentEditingMember;
   if (!member) return;
 
-  let targetRole = String(member.role || 'メンバー').trim();
+  let targetRole = String(member.role || '').trim();
   if (targetRole === '部員') targetRole = 'メンバー';
   if (!canEditTarget(targetRole)) {
     showAppAlert({ title: '権限エラー', message: '上位ロール（代表）のメンバーを削除する権限はありません。', isError: true });

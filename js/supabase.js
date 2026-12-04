@@ -803,8 +803,8 @@
           id: m.member_id,
           name: m.name,
           number: numVal !== null ? numVal : 999,
-          role: m.role || '選手',
-          position: m.position || 'FP',
+          role: m.role || '',
+          position: m.position || '',
           email: m.email || '',
           phone: m.phone || '',
           birthday: m.birthday || '',
@@ -826,7 +826,7 @@
         if (m.email) memberMap[m.email.toLowerCase()] = m.name;
         if (m.name && numVal !== null) {
           playerNumbers[m.name] = numVal;
-          playerPositions[m.name] = m.position || 'FP';
+          if (m.position) playerPositions[m.name] = m.position;
           playerAvatars[m.name] = m.avatar_url || '';
         }
 
@@ -2275,8 +2275,8 @@
           id: m.member_id,
           name: m.name,
           number: numVal !== null ? numVal : 999,
-          role: m.role || 'メンバー',
-          position: m.position || 'FP',
+          role: m.role || '',
+          position: m.position || '',
           email: m.email || '',
           phone: m.phone || '',
           birthday: m.birthday || '',
@@ -2307,8 +2307,8 @@
       const isNew = !!payload.isNew;
       const targetName = String(payload.name || '').trim();
       const origName = String(payload.originalName || '').trim();
-      const role = payload.role || 'メンバー';
-      const position = payload.position || 'FP';
+      const role = payload.role ? String(payload.role).trim() : null;
+      const position = payload.position ? String(payload.position).trim() : null;
       const numberVal = (payload.number !== '' && payload.number !== null && !isNaN(payload.number)) ? Number(payload.number) : null;
       const birthday = payload.birthday || null;
       const phone = payload.phone || null;
@@ -2503,8 +2503,8 @@
         number: m.number ? Number(m.number) : 999,
         name: m.name,
         email: m.email || '',
-        role: m.role || 'メンバー',
-        position: m.position || 'FP',
+        role: m.role || '',
+        position: m.position || '',
         hasCalendarLink: !!m.token
       }));
     },
@@ -2604,8 +2604,8 @@
         name: member.name,
         number: member.number ? Number(member.number) : 999,
         email: member.email || '',
-        role: member.role || 'メンバー',
-        position: member.position || 'FP',
+        role: member.role || '',
+        position: member.position || '',
         avatarUrl: member.avatar_url || '',
         hasCalendarLink: !!member.token
       };
@@ -2763,8 +2763,8 @@
         name: member.name,
         number: member.number ? Number(member.number) : 999,
         email: member.email,
-        role: member.role || 'メンバー',
-        position: member.position || 'FP',
+        role: member.role || '',
+        position: member.position || '',
         avatarUrl: member.avatar_url || '',
         hasCalendarLink: !!member.token
       };

@@ -361,6 +361,8 @@ function syncUpdatedMemberList(roster) {
     }
     if (m.position) {
       window.playerPositionsMap[m.name] = m.position;
+    } else {
+      delete window.playerPositionsMap[m.name];
     }
     if (m.avatarUrl) {
       window.playerAvatarMap[m.name] = m.avatarUrl;
@@ -377,7 +379,7 @@ function syncUpdatedMemberList(roster) {
       Object.assign(window.initialFullData.playerNumbers, window.playerNumberMap);
     }
     if (window.initialFullData.playerPositions) {
-      Object.assign(window.initialFullData.playerPositions, window.playerPositionsMap);
+      window.initialFullData.playerPositions = Object.assign({}, window.playerPositionsMap);
     }
   }
 
