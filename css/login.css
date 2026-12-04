@@ -28,6 +28,7 @@
 .login-remember-check {
   width: 16px;
   height: 16px;
+  accent-color: var(--primary, #0077c7);
   cursor: pointer;
   flex-shrink: 0;
 }

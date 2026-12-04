@@ -61,6 +61,11 @@ optgroup {
   font-family: inherit;
 }
 
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--primary, #0077c7);
+}
+
 /* =========================================
    📱💻 レスポンシブレイアウト (サイドバー / トップ)
    ========================================= */
