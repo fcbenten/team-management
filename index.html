@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261204-180139";</script>
+  <script>window.APP_BUILD_VERSION = "20261204-181221";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -9380,38 +9380,35 @@ th.sort-active .sort-icon {
   flex-shrink: 0;
 }
 
-/* 編集アイコンボタン */
+/* 編集アイコンボタン（枠なし） */
 .btn-member-edit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  border-radius: 6px;
-  color: var(--text-sub);
+  border: none;
+  background: transparent;
+  border-radius: 50%;
+  color: var(--text-muted);
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .btn-member-edit:hover,
 .btn-member-edit.is-touch-active {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: var(--primary);
-  transform: translateY(-1px);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  background: #f1f5f9;
+  color: var(--text-main);
 }
 
 .btn-member-edit:active:not(.is-touch-active) {
-  transform: translateY(0);
+  background: #e2e8f0;
 }
 
 .btn-member-edit .material-symbols-outlined {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 400;
 }
 
@@ -10582,33 +10579,30 @@ a.btn-member-modal-save:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  background: #ffffff;
-  color: var(--text-sub);
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  border-radius: 50%;
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .btn-item-edit:hover,
 .btn-item-edit.is-touch-active {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: var(--primary);
-  transform: translateY(-1px);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  background: #f1f5f9;
+  color: var(--text-main);
 }
 
 .btn-item-edit:active:not(.is-touch-active) {
-  transform: translateY(0);
+  background: #e2e8f0;
 }
 
 .btn-item-edit .material-symbols-outlined {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 400;
 }
 
@@ -11085,15 +11079,15 @@ a.btn-member-modal-save:hover {
   }
 
   .btn-item-edit {
-    width: 26px !important;
-    height: 26px !important;
+    width: 28px !important;
+    height: 28px !important;
     padding: 0 !important;
-    border-radius: 5px !important;
+    border-radius: 50% !important;
     flex-shrink: 0 !important;
   }
 
   .btn-item-edit .material-symbols-outlined {
-    font-size: 15px !important;
+    font-size: 16px !important;
   }
 
   /* 備考: 2行目に横幅100%で配置（order: 4により編集ボタンより下に配置） */
@@ -20581,6 +20575,55 @@ window.updateScrollbarWidth = updateScrollbarWidth;
       }
     }
   }, { passive: false, capture: true });
+})();
+
+/**
+ * モーダル内部でのテキスト選択等によるドラッグアウト誤閉じを防止する
+ * （クリックの開始と終了の両方が背景オーバーレイ直接の場合のみ閉じる）
+ */
+(function initGlobalModalBackdropClickGuard() {
+  if (typeof document === 'undefined' || window.__modalBackdropClickGuardInitialized) return;
+  window.__modalBackdropClickGuardInitialized = true;
+
+  let downTarget = null;
+  let upTarget = null;
+
+  const isOverlayElement = (el) => {
+    return !!(
+      el &&
+      el.classList &&
+      (el.classList.contains('modal-overlay') || el.classList.contains('avatar-lightbox-overlay'))
+    );
+  };
+
+  const recordDown = (e) => {
+    downTarget = e.target || null;
+    upTarget = null;
+  };
+
+  const recordUp = (e) => {
+    upTarget = e.target || null;
+  };
+
+  document.addEventListener('pointerdown', recordDown, true);
+  document.addEventListener('mousedown', recordDown, true);
+  document.addEventListener('touchstart', recordDown, { passive: true, capture: true });
+  document.addEventListener('pointerup', recordUp, true);
+  document.addEventListener('mouseup', recordUp, true);
+
+  document.addEventListener('click', function(e) {
+    const t = e.target;
+    if (e.detail > 0 && isOverlayElement(t)) {
+      const startedOnThisOverlay = downTarget === t;
+      const endedOnThisOverlay = !upTarget || upTarget === t;
+      if (!startedOnThisOverlay || !endedOnThisOverlay) {
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      }
+    }
+    downTarget = null;
+    upTarget = null;
+  }, true);
 })();
 
 (function initGlobalTouchFeedback() {
