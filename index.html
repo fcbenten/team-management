@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261204-172326";</script>
+  <script>window.APP_BUILD_VERSION = "20261204-175728";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -385,6 +385,47 @@ input[type="radio"] {
 
   .nav-item.active .material-symbols-outlined {
     transform: scale(1.08);
+  }
+
+  .nav-item-restricted {
+    min-width: 82px !important;
+    padding: 2px 6px 2px !important;
+  }
+
+  .nav-item-restricted .material-symbols-outlined {
+    font-size: 1.15rem;
+    margin-bottom: 1px;
+  }
+
+  .nav-item-restricted .nav-label {
+    font-size: 0.65rem;
+    line-height: 1.15;
+  }
+
+  .nav-role-badge {
+    display: inline-block;
+    margin-top: 1px;
+    padding: 0 5px;
+    font-size: 0.52rem;
+    font-weight: 700;
+    line-height: 1.25;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+    white-space: nowrap;
+  }
+
+  .nav-role-badge.is-rep {
+    background: #ffedd5;
+    color: #9a3412;
+    border-color: #fed7aa;
+  }
+
+  .nav-item.active .nav-role-badge {
+    background: #eff6ff;
+    color: var(--primary);
+    border-color: #bfdbfe;
   }
 
   .main-content {
@@ -764,6 +805,34 @@ input[type="radio"] {
 
   .nav-item.active .material-symbols-outlined {
     color: #ffffff !important;
+  }
+
+  .nav-role-badge {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .nav-role-badge.is-rep {
+    background: #ffedd5;
+    color: #9a3412;
+    border-color: #fed7aa;
+  }
+
+  .nav-item.active .nav-role-badge {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.35);
   }
 
   /* PCの下部固定ユーザー情報 */
@@ -2511,6 +2580,37 @@ html.no-scroll {
     opacity: 1;
     transform: translate(-50%, 0);
   }
+}
+
+/* 管理者限定画面バッジ（代表・副代表限定 / 代表のみ） */
+.role-restricted-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: var(--fw-bold);
+  line-height: 1.3;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.role-restricted-badge .material-symbols-outlined {
+  font-size: 13px !important;
+  color: inherit !important;
+}
+
+.role-restricted-badge.is-admin {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.role-restricted-badge.is-rep {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid #fed7aa;
 }
 
 </style>
@@ -8641,13 +8741,69 @@ th.sort-active .sort-icon {
   flex: 1;
 }
 
+.members-header-title-row {
+  margin-bottom: 10px;
+}
+
 .members-header-title {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   font-size: var(--fs-lg);
   font-weight: var(--fw-bold);
   color: var(--text-heading);
+}
+
+.members-onboarding-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  color: #1e3a8a;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.members-onboarding-icon {
+  font-size: 18px !important;
+  color: var(--primary);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.members-onboarding-title {
+  font-weight: var(--fw-bold);
+  margin-bottom: 2px;
+}
+
+.members-onboarding-steps {
+  color: #1e40af;
+}
+
+.member-add-gcp-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  margin-bottom: 12px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  color: #92400e;
+  font-size: 0.74rem;
+  line-height: 1.45;
+}
+
+.member-add-gcp-notice .material-symbols-outlined {
+  font-size: 17px !important;
+  color: #d97706;
+  flex-shrink: 0;
+  margin-top: 1px;
 }
 
 .members-title-icon {
@@ -9408,9 +9564,8 @@ th.sort-active .sort-icon {
 
   .members-header-subtitle {
     font-size: var(--fs-xs);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    line-height: 1.45;
   }
 
   .members-header-actions {
@@ -13497,13 +13652,15 @@ textarea.comment-textarea:active {
             <span class="material-symbols-outlined mr-3">inventory_2</span>
             備品
           </a>
-          <a class="nav-item hidden" id="navItemMembers" onclick="switchTab('members')">
+          <a class="nav-item nav-item-restricted hidden" id="navItemMembers" onclick="switchTab('members')" title="代表・副代表のみ閲覧可能">
             <span class="material-symbols-outlined mr-3">manage_accounts</span>
-            メンバー管理
+            <span class="nav-label">メンバー管理</span>
+            <span class="nav-role-badge">代表・副代表</span>
           </a>
-          <a class="nav-item hidden" id="navItemNotifications" onclick="switchTab('notifications')">
+          <a class="nav-item nav-item-restricted hidden" id="navItemNotifications" onclick="switchTab('notifications')" title="代表のみ閲覧可能">
             <span class="material-symbols-outlined mr-3">campaign</span>
-            通知管理
+            <span class="nav-label">通知管理</span>
+            <span class="nav-role-badge is-rep">代表のみ</span>
           </a>
         </nav>
         <button type="button" class="nav-scroll-btn nav-scroll-right hidden" id="navScrollRight"
@@ -14798,6 +14955,31 @@ textarea.comment-textarea:active {
          Google Cloud Consoleリンク、新規メンバー追加ボタン、役職・ポジション別集計
          ========================================= -->
     <div class="card-box mb-16 members-header-card">
+      <div class="members-header-title-row">
+        <div class="members-header-info">
+          <div class="members-header-title">
+            <span class="material-symbols-outlined members-title-icon">manage_accounts</span>
+            <span>メンバー管理</span>
+            <span class="role-restricted-badge is-admin">
+              <span class="material-symbols-outlined">lock</span>
+              <span>代表・副代表のみ閲覧可</span>
+            </span>
+          </div>
+          <p class="members-header-subtitle">メンバーの登録・編集・ステータス管理を行います（一般メンバーは閲覧・アクセスできません）。</p>
+        </div>
+      </div>
+
+      <div class="members-onboarding-notice" role="note">
+        <span class="material-symbols-outlined members-onboarding-icon">info</span>
+        <div class="members-onboarding-text">
+          <div class="members-onboarding-title">新規メンバー登録時のご注意（2つの登録が必要です）</div>
+          <div class="members-onboarding-steps">
+            1. この画面の「新規追加」からアプリ上にメンバー情報を登録<br>
+            2. 「Google Cloud Console」のテストユーザーにも同じ Gmail アドレスを追加（ログイン許可のため必須）
+          </div>
+        </div>
+      </div>
+
       <div class="members-header-top mb-0">
         <!-- 統計サマリーバッジ -->
         <div class="members-stat-pills" id="membersStatSummary">
@@ -14991,10 +15173,15 @@ textarea.comment-textarea:active {
             </div>
           </div>
 
-          <div class="form-group mb-16">
+          <div class="form-group mb-12">
             <label class="form-label" for="memberEditEmail">メールアドレス <span class="text-xs text-muted font-normal">（Gmailアカウント）</span></label>
             <input type="email" id="memberEditEmail" class="form-input" placeholder="例: member@gmail.com">
             <div id="err-memberEditEmail" class="field-error-msg hidden"></div>
+          </div>
+
+          <div id="memberAddGcpNotice" class="member-add-gcp-notice hidden">
+            <span class="material-symbols-outlined">info</span>
+            <span>新規登録後、ログインできるよう <strong>Google Cloud Console のテストユーザー</strong> にも同じ Gmail アドレスを追加してください。</span>
           </div>
 
           <div id="memberEditStatus" class="form-status-msg hidden"></div>
@@ -15634,10 +15821,14 @@ textarea.comment-textarea:active {
         <div>
           <div class="notif-admin-title">
             <span class="material-symbols-outlined">campaign</span>
-            <span>通知管理（代表専用）</span>
+            <span>通知管理</span>
+            <span class="role-restricted-badge is-rep">
+              <span class="material-symbols-outlined">lock</span>
+              <span>代表のみ閲覧可</span>
+            </span>
           </div>
           <p class="notif-admin-subtitle">
-            アプリ内「お知らせ（ベル）」の記録有無と、外部通知（LINE / Web Push）の送信有無を切り替えます。<br>
+            アプリ内「お知らせ（ベル）」の記録有無と、外部通知（LINE / Web Push）の送信有無を切り替えます（この画面は代表のみ閲覧・操作可能）。<br>
             ※「お知らせ」が ON の項目のみ「外部通知」を切り替えられます。
           </p>
         </div>
@@ -31345,6 +31536,9 @@ function openMemberAddModal() {
   const delTrigger = document.getElementById('btnDeleteMemberTrigger');
   if (delTrigger) delTrigger.classList.add('hidden'); // 新規追加時は完全削除不要
 
+  const addGcpNotice = document.getElementById('memberAddGcpNotice');
+  if (addGcpNotice) addGcpNotice.classList.remove('hidden');
+
   const submitBtn = document.getElementById('btnSaveMemberSubmit');
   if (submitBtn) {
     submitBtn.textContent = '追加';
@@ -31432,6 +31626,9 @@ function openMemberEditModalByName(memberName) {
   // メンバー削除ボタン: 既存メンバー編集時は表示（上位ロールの権限チェックあり）
   const delTrigger = document.getElementById('btnDeleteMemberTrigger');
   if (delTrigger) delTrigger.classList.remove('hidden');
+
+  const addGcpNotice = document.getElementById('memberAddGcpNotice');
+  if (addGcpNotice) addGcpNotice.classList.add('hidden');
 
   const birthdayInput = document.getElementById('memberEditBirthday');
   if (birthdayInput) birthdayInput.value = member.birthday || '';
