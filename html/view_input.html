@@ -70,8 +70,11 @@
       </div>
 
       <!-- アクションログ（得点・カード）入力エリア -->
-      <div class="card-box">
-        <label>得点・カード記録</label>
+      <div class="card-box" id="logEditInputCard">
+        <div class="log-card-header-row">
+          <label class="mb-0">得点・カード記録</label>
+          <span id="logEditModeBadge" class="log-edit-mode-badge hidden">編集中</span>
+        </div>
 
         <div class="flex-row">
           <div class="form-group">
@@ -107,7 +110,10 @@
           </div>
         </div>
 
-        <button class="btn btn-add" onclick="addLog()">追加</button>
+        <div class="log-form-actions">
+          <button type="button" id="btnCancelLogEdit" class="btn btn-outline hidden" onclick="cancelLogEdit()">キャンセル</button>
+          <button type="button" id="btnAddLog" class="btn btn-add" onclick="addLog()">追加</button>
+        </div>
       </div>
 
       <!-- 記録一覧・保存エリア -->
@@ -148,7 +154,10 @@
     </div>
     <div class="tl-right"></div>
     <div class="input-btn-del-wrap">
-      <button class="btn-del">削除</button>
+      <button type="button" class="btn-log-edit" title="編集" aria-label="この記録を編集">
+        <span class="material-symbols-outlined">edit</span>
+      </button>
+      <button type="button" class="btn-del" title="削除" aria-label="この記録を削除">削除</button>
     </div>
   </div>
 </template>

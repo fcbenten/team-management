@@ -2,6 +2,24 @@
 // 📝 入力・編集・保存機能
 // =========================================
 
+let editingLogIndex = null;
+
+/**
+ * プルダウン内に指定値の選択肢が存在しない場合、選択状態を保つために一時追加する
+ * @param {HTMLSelectElement|null} selectEl
+ * @param {string} val
+ */
+function ensureSelectOption(selectEl, val) {
+  if (!selectEl || !val) return;
+  const exists = Array.from(selectEl.options).some(opt => opt.value === val);
+  if (!exists) {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = val;
+    selectEl.appendChild(opt);
+  }
+}
+
 /**
  * 試合選択プルダウンの初期化
  * 登録済みの試合を除外し、未登録の予定のみを選択肢として表示する
@@ -96,6 +114,7 @@ function onEventSelect() {
   // 2. 新規モード用の状態リセット
   currentMatchId = null;
   matchLogs = [];
+  cancelLogEdit();
   
   // ステータスバッジの表示を更新（新規）
   const badge = document.getElementById('statusBadge');
@@ -219,17 +238,115 @@ function togglePlayerSelect() {
 }
 
 /**
- * ログを追加し、タイムラインを描画する
+ * 記録フォームの編集モード UI を切り替え
+ * @param {boolean} isEditing
+ */
+function setLogFormEditState(isEditing) {
+  const card = document.getElementById('logEditInputCard');
+  const badge = document.getElementById('logEditModeBadge');
+  const btn = document.getElementById('btnAddLog');
+  const cancelBtn = document.getElementById('btnCancelLogEdit');
+
+  if (card) card.classList.toggle('is-editing', isEditing);
+  if (badge) badge.classList.toggle('hidden', !isEditing);
+  if (cancelBtn) cancelBtn.classList.toggle('hidden', !isEditing);
+  if (btn) {
+    btn.textContent = isEditing ? '更新' : '追加';
+    btn.classList.toggle('is-updating', isEditing);
+  }
+}
+
+/**
+ * 編集中の状態を解除し、入力フォームを新規追加状態に戻す
+ */
+function cancelLogEdit() {
+  editingLogIndex = null;
+  setLogFormEditState(false);
+
+  const typeEl = document.getElementById('logType');
+  const periodEl = document.getElementById('logPeriod');
+  const minEl = document.getElementById('logMin');
+  const playerEl = document.getElementById('logPlayer');
+  const assistEl = document.getElementById('logAssist');
+
+  if (typeEl) typeEl.value = '得点';
+  if (periodEl) periodEl.value = '前半';
+  if (minEl) minEl.value = '';
+  togglePlayerSelect();
+  if (playerEl) playerEl.value = '';
+  if (assistEl) assistEl.value = '-';
+  clearFieldError('logPlayer');
+
+  renderLogs();
+}
+
+/**
+ * 指定インデックスの記録をフォームへ読み込み、編集モードに入る
+ * @param {number} idx - 編集対象の配列インデックス
+ */
+function editLog(idx) {
+  const item = matchLogs[idx];
+  if (!item) return;
+
+  editingLogIndex = idx;
+  setLogFormEditState(true);
+
+  const typeEl = document.getElementById('logType');
+  const periodEl = document.getElementById('logPeriod');
+  const minEl = document.getElementById('logMin');
+  const playerEl = document.getElementById('logPlayer');
+  const assistEl = document.getElementById('logAssist');
+
+  const logType = item.type || '得点';
+  if (typeEl) typeEl.value = logType;
+  togglePlayerSelect();
+
+  if (periodEl && item.period) {
+    ensureSelectOption(periodEl, item.period);
+    periodEl.value = item.period;
+  }
+  if (minEl) {
+    minEl.value = (item.min !== undefined && item.min !== null) ? String(item.min) : '';
+  }
+  if (logType !== '相手得点' && playerEl) {
+    const pVal = item.player || '';
+    if (pVal) ensureSelectOption(playerEl, pVal);
+    playerEl.value = pVal;
+  }
+  if (logType === '得点' && assistEl) {
+    const aVal = (item.player === 'OG' || !item.assist) ? '-' : item.assist;
+    if (aVal && aVal !== '-') ensureSelectOption(assistEl, aVal);
+    assistEl.value = aVal;
+  }
+  clearFieldError('logPlayer');
+
+  renderLogs();
+
+  const card = document.getElementById('logEditInputCard');
+  if (card && typeof card.scrollIntoView === 'function') {
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  if (logType === '得点' && item.player && item.player !== 'OG' && assistEl) {
+    assistEl.focus();
+  } else if (logType !== '相手得点' && playerEl) {
+    playerEl.focus();
+  } else if (minEl) {
+    minEl.focus();
+  }
+}
+
+/**
+ * ログを追加または編集中ログを更新し、タイムラインを描画する
  */
 function addLog() {
   const type = document.getElementById('logType').value;
   const period = document.getElementById('logPeriod').value;
   const minInput = document.getElementById('logMin').value;
-  const player = document.getElementById('logPlayer').value;
-  const assist = document.getElementById('logAssist').value;
+  const rawPlayer = document.getElementById('logPlayer').value;
+  const rawAssist = document.getElementById('logAssist').value;
   
   // 相手得点以外で選手が選ばれていない場合はエラーを出す
-  if (type !== '相手得点' && (player === "" || !player)) {
+  if (type !== '相手得点' && (rawPlayer === "" || !rawPlayer)) {
     setFieldError('logPlayer', '選手を選択してください');
     return;
   }
@@ -237,6 +354,16 @@ function addLog() {
   
   // 分が未入力の場合は0として扱う
   const min = (minInput !== '' && !isNaN(minInput)) ? parseInt(minInput, 10) : 0;
+  const player = (type === '相手得点') ? '' : rawPlayer;
+  const assist = (type === '相手得点' || type === 'イエロー' || type === 'レッド' || player === 'OG')
+    ? '-'
+    : (rawAssist || '-');
+
+  if (editingLogIndex !== null && matchLogs[editingLogIndex]) {
+    matchLogs[editingLogIndex] = { type, period, min, player, assist };
+    cancelLogEdit();
+    return;
+  }
   
   // 配列にログを追加して再描画する
   matchLogs.push({ type, period, min, player, assist });
@@ -271,6 +398,9 @@ function renderLogs() {
   if (noLogs) noLogs.style.display = 'none';
   if (oppNameEl) oppNameEl.textContent = document.getElementById('opponent').textContent || '相手チーム';
   
+  // ソート後も編集対象行の参照を追跡できるよう保持
+  const editingItemRef = (editingLogIndex !== null && matchLogs[editingLogIndex]) ? matchLogs[editingLogIndex] : null;
+
   // 前半・後半・延長の順番を定義し、ログを時系列（昇順）に並び替える
   const periodOrder = { '前半': 1, '後半': 2, '延長': 3 };
   matchLogs.sort((a, b) => {
@@ -282,6 +412,11 @@ function renderLogs() {
     return a.min - b.min;
   });
 
+  if (editingItemRef) {
+    const newEditingIdx = matchLogs.indexOf(editingItemRef);
+    editingLogIndex = newEditingIdx >= 0 ? newEditingIdx : null;
+  }
+
   // HTMLの<template>タグから骨組みを取得する
   const tplRow = document.getElementById('tpl-input-row');
   const tplLeft = document.getElementById('tpl-input-action-left');
@@ -290,10 +425,16 @@ function renderLogs() {
   // ソート済みのログ配列をループし、画面に要素を追加していく
   matchLogs.forEach((l, idx) => {
     const rowClone = tplRow.content.cloneNode(true);
+    const rowEl = rowClone.querySelector('.input-tl-row');
+    if (rowEl) {
+      rowEl.classList.toggle('is-editing', idx === editingLogIndex);
+    }
     
     rowClone.querySelector('.tl-time').textContent = l.period + ' ' + l.min + '分';
     
-    // idx を使って削除ボタンに onclick 属性をセットする
+    // idx を使って編集・削除ボタンに onclick 属性をセットする
+    const editBtn = rowClone.querySelector('.btn-log-edit');
+    if (editBtn) editBtn.setAttribute('onclick', 'editLog(' + idx + ')');
     rowClone.querySelector('.btn-del').setAttribute('onclick', 'removeLog(' + idx + ')');
     
     const dot = rowClone.querySelector('.tl-dot');
@@ -342,9 +483,16 @@ function renderLogs() {
  * 
  * @param {number} idx - 削除対象の配列インデックス
  */
-function removeLog(idx) { 
-  matchLogs.splice(idx, 1); 
-  renderLogs(); 
+function removeLog(idx) {
+  matchLogs.splice(idx, 1);
+  if (editingLogIndex === idx) {
+    cancelLogEdit();
+    return;
+  }
+  if (editingLogIndex !== null && idx < editingLogIndex) {
+    editingLogIndex--;
+  }
+  renderLogs();
 }
 
 /**
@@ -489,6 +637,7 @@ function submitData() {
  * @param {string} savedMatchId 保存された試合のID
  */
 function afterSaveSuccess(savedMatchId) {
+  cancelLogEdit();
   const select = document.getElementById('eventSelect');
   if (select) select.value = "";
   const container = document.getElementById('inputFormContainer');
@@ -509,8 +658,12 @@ function afterSaveSuccess(savedMatchId) {
  * 戻るボタンのハンドラー
  */
 function handleInputBack() {
+  cancelLogEdit();
   switchTab('results');
   if (window.isEditingFromModal && window.currentViewingMatchId) {
     openMatchDetail(window.currentViewingMatchId);
   }
 }
+
+window.editLog = editLog;
+window.cancelLogEdit = cancelLogEdit;

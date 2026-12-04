@@ -377,6 +377,7 @@ function openNewMatchInput() {
   
   currentMatchId = null;
   matchLogs = [];
+  if (typeof cancelLogEdit === 'function') cancelLogEdit();
 }
 
 /**
@@ -429,6 +430,7 @@ function goToEditMatch() {
   // 4. 編集用の変数をグローバルにセット（ログは直接汚染しないようディープコピー）
   currentMatchId = match.matchId;
   matchLogs = match.logs ? JSON.parse(JSON.stringify(match.logs)) : [];
+  if (typeof cancelLogEdit === 'function') cancelLogEdit();
   
   // 5. UIを「直接編集モード」に変更
   const badge = document.getElementById('statusBadge');

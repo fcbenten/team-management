@@ -64,7 +64,14 @@
 .input-tl-row {
   margin-bottom: 12px;
   position: relative;
-  padding-right: 45px;
+  padding-right: 84px;
+  border-radius: var(--radius);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input-tl-row.is-editing {
+  background-color: #eff6ff;
+  box-shadow: inset 0 0 0 1px #bfdbfe;
 }
 
 .input-tl-time {
@@ -95,7 +102,127 @@
 .input-btn-del-wrap {
   position: absolute;
   right: 0;
-  top: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-log-edit {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-log-edit .material-symbols-outlined {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.btn-log-edit:hover,
+.btn-log-edit.is-touch-active {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: var(--primary);
+}
+
+.input-tl-row.is-editing .btn-log-edit {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.input-btn-del-wrap .btn-del {
+  height: 26px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* 記録入力カード編集モード */
+.log-card-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.log-card-header-row > label {
+  margin-bottom: 0 !important;
+}
+
+.log-edit-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: rgba(0, 119, 199, 0.12);
+  color: var(--primary);
+  border: 1px solid rgba(0, 119, 199, 0.25);
+  font-size: 0.68rem;
+  font-weight: var(--fw-medium);
+  line-height: 1;
+}
+
+#logEditInputCard.is-editing {
+  border-color: #93c5fd !important;
+  box-shadow: 0 0 0 2px rgba(0, 119, 199, 0.08) !important;
+}
+
+.log-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.log-form-actions #btnAddLog {
+  flex: 1;
+}
+
+.log-form-actions #btnCancelLogEdit {
+  width: auto !important;
+  flex-shrink: 0;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.log-form-actions #btnAddLog.is-updating {
+  background-color: var(--primary) !important;
+}
+
+.log-form-actions #btnAddLog.is-updating:hover,
+.log-form-actions #btnAddLog.is-updating.is-touch-active {
+  background-color: var(--primary-hover) !important;
+}
+
+@media (max-width: 540px) {
+  .input-tl-row {
+    padding-right: 78px;
+  }
+  .input-tl-time {
+    width: 64px !important;
+  }
+  .input-tl-left {
+    padding-right: 10px;
+  }
+  .input-tl-right {
+    padding-left: 10px;
+  }
 }
 
 .input-action-left {

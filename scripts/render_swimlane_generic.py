@@ -1259,8 +1259,8 @@ SWIMLANE_SPECS = {
                 "title": "タイムライン入力・保存領域 (#inputFormContainer)",
                 "rows": [
                     {
-                        "t": {"badge": "記録追加/削除", "title": "種別切替 / 「追加」「削除」押下", "desc": "得点・相手得点・イエロー・レッド・アシスト入力操作"},
-                        "j": {"file": "js/input.js", "func": "togglePlayerSelect() / addLog() / removeLog()", "desc": "選手未選択チェック後 matchLogs 配列更新・タイムライン再描画"},
+                        "t": {"badge": "追加/編集/削除", "title": "「追加」「編集（鉛筆）」「削除」押下", "desc": "得点・相手得点・警告/退場・アシストの追加、既存行のポイント編集・削除"},
+                        "j": {"file": "js/input.js", "func": "togglePlayerSelect() / addLog() / editLog() / removeLog()", "desc": "matchLogs 配列の追加・ポイント更新・削除とタイムライン再描画"},
                         "targets": [{"type": "direct_cache", "to": "d-logs", "label": "一時タイムライン更新"}]
                     },
                     {
