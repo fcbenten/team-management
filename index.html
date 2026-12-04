@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261203-185834";</script>
+  <script>window.APP_BUILD_VERSION = "20261204-113212";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -95,6 +95,11 @@ select,
 textarea,
 optgroup {
   font-family: inherit;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--primary, #0077c7);
 }
 
 /* =========================================
@@ -3553,6 +3558,7 @@ html.no-scroll {
 .login-remember-check {
   width: 16px;
   height: 16px;
+  accent-color: var(--primary, #0077c7);
   cursor: pointer;
   flex-shrink: 0;
 }
