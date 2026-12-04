@@ -224,6 +224,10 @@ function updateEquipmentAdminControls() {
   if (btnAdd) {
     btnAdd.classList.toggle('hidden', !isAdmin);
   }
+  const actionsWrap = document.getElementById('equipmentHeaderActions');
+  if (actionsWrap) {
+    actionsWrap.classList.toggle('hidden', !isAdmin);
+  }
 }
 
 /**

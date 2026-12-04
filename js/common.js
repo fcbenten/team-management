@@ -1043,7 +1043,6 @@ window.updateScrollbarWidth = updateScrollbarWidth;
     '.btn-del',
     '.btn-create-post',
     '.btn-load-more',
-    '.btn-refresh-equipment',
     '.btn-add-equipment',
     '.btn-item-edit',
     '.btn-banner-resolve',

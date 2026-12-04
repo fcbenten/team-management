@@ -13,11 +13,7 @@
           <div class="stat-pill"><span class="stat-pill-label">ボール総数</span><span id="statTotalBalls" class="stat-pill-val">0球</span></div>
           <div class="stat-pill"><span class="stat-pill-label">保管メンバー</span><span id="statTotalHolders" class="stat-pill-val">0名</span></div>
         </div>
-        <div class="equipment-header-actions">
-          <button type="button" class="btn-refresh-equipment" onclick="refreshEquipmentData(true)" title="最新情報に更新">
-            <span class="material-symbols-outlined">refresh</span>
-            <span>更新</span>
-          </button>
+        <div class="equipment-header-actions" id="equipmentHeaderActions">
           <button type="button" id="btnAddEquipment" class="btn-add-equipment hidden" onclick="openEquipmentAddModal()">
             <span class="material-symbols-outlined">add_circle</span>
             <span>備品を追加</span>
