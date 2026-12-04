@@ -954,6 +954,55 @@ window.updateScrollbarWidth = updateScrollbarWidth;
   }, { passive: false, capture: true });
 })();
 
+/**
+ * モーダル内部でのテキスト選択等によるドラッグアウト誤閉じを防止する
+ * （クリックの開始と終了の両方が背景オーバーレイ直接の場合のみ閉じる）
+ */
+(function initGlobalModalBackdropClickGuard() {
+  if (typeof document === 'undefined' || window.__modalBackdropClickGuardInitialized) return;
+  window.__modalBackdropClickGuardInitialized = true;
+
+  let downTarget = null;
+  let upTarget = null;
+
+  const isOverlayElement = (el) => {
+    return !!(
+      el &&
+      el.classList &&
+      (el.classList.contains('modal-overlay') || el.classList.contains('avatar-lightbox-overlay'))
+    );
+  };
+
+  const recordDown = (e) => {
+    downTarget = e.target || null;
+    upTarget = null;
+  };
+
+  const recordUp = (e) => {
+    upTarget = e.target || null;
+  };
+
+  document.addEventListener('pointerdown', recordDown, true);
+  document.addEventListener('mousedown', recordDown, true);
+  document.addEventListener('touchstart', recordDown, { passive: true, capture: true });
+  document.addEventListener('pointerup', recordUp, true);
+  document.addEventListener('mouseup', recordUp, true);
+
+  document.addEventListener('click', function(e) {
+    const t = e.target;
+    if (e.detail > 0 && isOverlayElement(t)) {
+      const startedOnThisOverlay = downTarget === t;
+      const endedOnThisOverlay = !upTarget || upTarget === t;
+      if (!startedOnThisOverlay || !endedOnThisOverlay) {
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      }
+    }
+    downTarget = null;
+    upTarget = null;
+  }, true);
+})();
+
 (function initGlobalTouchFeedback() {
   if (typeof document === 'undefined' || window.__globalTouchFeedbackInitialized) return;
   window.__globalTouchFeedbackInitialized = true;
