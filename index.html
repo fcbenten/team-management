@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261204-113212";</script>
+  <script>window.APP_BUILD_VERSION = "20261204-113715";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -12258,7 +12258,7 @@ textarea.comment-textarea:active {
 
 .announcement-item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   padding: 12px 16px;
   border-bottom: 1px solid #e2e8f0;
@@ -12290,12 +12290,11 @@ textarea.comment-textarea:active {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  margin-top: 2px;
 }
 
 .announcement-item.is-unread .announcement-item-icon {
   background: #dbeafe;
-  color: #2563eb;
+  color: var(--primary, #0077c7);
 }
 
 .announcement-item-icon .material-symbols-outlined {
@@ -12346,7 +12345,6 @@ textarea.comment-textarea:active {
   height: 8px;
   border-radius: 50%;
   background: var(--primary, #0077c7);
-  margin-top: 7px;
   flex-shrink: 0;
 }
 
