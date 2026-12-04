@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261204-120919";</script>
+  <script>window.APP_BUILD_VERSION = "20261204-130051";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -4484,13 +4484,6 @@ html.no-scroll {
   margin-bottom: 12px;
   position: relative;
   padding-right: 84px;
-  border-radius: var(--radius);
-  transition: background-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.input-tl-row.is-editing {
-  background-color: #eff6ff;
-  box-shadow: inset 0 0 0 1px #bfdbfe;
 }
 
 .input-tl-time {
@@ -26349,13 +26342,6 @@ function editLog(idx) {
   const card = document.getElementById('logEditInputCard');
   if (card && typeof card.scrollIntoView === 'function') {
     card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }
-  if (logType === '得点' && item.player && item.player !== 'OG' && assistEl) {
-    assistEl.focus();
-  } else if (logType !== '相手得点' && playerEl) {
-    playerEl.focus();
-  } else if (minEl) {
-    minEl.focus();
   }
 }
 
