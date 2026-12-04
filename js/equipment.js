@@ -285,7 +285,17 @@ function filterEquipmentList() {
   colLeft.replaceChildren();
   colRight.replaceChildren();
 
-  if (filtered.length === 0) {
+  // 備品未担当メンバー一覧の算出（全備品データから担当ゼロの現役部員を抽出し、検索語句があれば名前/背番号で絞込）
+  const allUnassigned = getUnassignedEquipmentMembers(allItems);
+  const filteredUnassigned = query
+    ? allUnassigned.filter(m => {
+        const nameStr = String(m.name || '').toLowerCase();
+        const numStr = (m.number != null && m.number !== '' && Number(m.number) !== 999) ? ('#' + m.number) : '';
+        return nameStr.includes(query) || numStr.includes(query);
+      })
+    : allUnassigned;
+
+  if (filtered.length === 0 && filteredUnassigned.length === 0) {
     if (emptyState) emptyState.classList.remove('hidden');
     return;
   }
@@ -320,6 +330,12 @@ function filterEquipmentList() {
   if (balls.length > 0) {
     const ballsSection = createBallsSectionElement(balls, isAdmin);
     colRight.appendChild(ballsSection);
+  }
+
+  // 5. 右カラム（ボールの下）: 備品未担当メンバー一覧
+  if (!query || filteredUnassigned.length > 0) {
+    const unassignedSection = createUnassignedMembersSectionElement(filteredUnassigned, isAdmin);
+    colRight.appendChild(unassignedSection);
   }
 }
 
@@ -524,6 +540,101 @@ function createOthersSectionElement(otherItems, isAdmin) {
 }
 
 /**
+ * 備品を1つも担当していない現役メンバー一覧を取得（背番号昇順・氏名順）
+ */
+function getUnassignedEquipmentMembers(allItems) {
+  const assignedIds = new Set();
+  const assignedNames = new Set();
+
+  (allItems || []).forEach(it => {
+    if (it.memberId) assignedIds.add(String(it.memberId).trim());
+    if (it.memberName && it.memberName !== '未割当') {
+      assignedNames.add(String(it.memberName).trim());
+    }
+  });
+
+  const roster = window.scheduleRoster || window.adminMemberList || [];
+  return roster
+    .filter(m => {
+      if (!m || !m.name) return false;
+      if (m.memberType === 'SPECIAL' || ['助っ人', 'OG', 'なし'].includes(m.name)) return false;
+      if (m.isPast || m.memberType === 'PAST' || m.role === 'OB') return false;
+      if (m.isSuspended || m.memberType === 'SUSPENDED') return false;
+      const mId = m.memberId ? String(m.memberId).trim() : (m.id ? String(m.id).trim() : '');
+      const mName = String(m.name).trim();
+      if (mId && assignedIds.has(mId)) return false;
+      if (assignedNames.has(mName)) return false;
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      const numA = (a.number != null && a.number !== '' && Number(a.number) !== 999) ? Number(a.number) : 9999;
+      const numB = (b.number != null && b.number !== '' && Number(b.number) !== 999) ? Number(b.number) : 9999;
+      if (numA !== numB) return numA - numB;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'ja');
+    });
+}
+
+/**
+ * 備品未担当メンバー一覧カードの生成（ボール下に配置）
+ */
+function createUnassignedMembersSectionElement(membersList, isAdmin) {
+  const card = document.createElement('div');
+  card.className = 'equipment-section-card equipment-unassigned-card';
+  card.id = 'equipmentUnassignedCard';
+
+  const header = document.createElement('div');
+  header.className = 'equipment-section-header';
+  header.innerHTML = `
+    <div class="equipment-section-title-group">
+      <span class="material-symbols-outlined text-primary">group</span>
+      <span class="equipment-section-title">備品未担当メンバー</span>
+    </div>
+    <span class="equipment-section-count">${membersList.length}名</span>
+  `;
+  card.appendChild(header);
+
+  if (membersList.length === 0) {
+    const emptyHint = document.createElement('div');
+    emptyHint.className = 'equipment-empty-hint';
+    emptyHint.textContent = '全員に備品が割り当てられています';
+    card.appendChild(emptyHint);
+    return card;
+  }
+
+  const grid = document.createElement('div');
+  grid.className = 'equipment-unassigned-grid';
+
+  membersList.forEach(m => {
+    const row = document.createElement('div');
+    row.className = 'equipment-item-row equipment-unassigned-row';
+
+    const numVal = (m.number != null && m.number !== '' && Number(m.number) !== 999) ? m.number : null;
+    const holderEl = createEquipmentHolderElement({
+      memberName: m.name,
+      memberNumber: numVal,
+      memberAvatarUrl: m.avatarUrl || '',
+      avatarUrl: m.avatarUrl || ''
+    }, true);
+    row.appendChild(holderEl);
+
+    if (isAdmin) {
+      row.classList.add('is-clickable');
+      row.title = 'クリックしてこのメンバーに備品を割り当て';
+      row.onclick = function() {
+        const mId = m.memberId || m.id || '';
+        openEquipmentAddModal(mId);
+      };
+    }
+
+    grid.appendChild(row);
+  });
+
+  card.appendChild(grid);
+  return card;
+}
+
+/**
  * 備品保管メンバーのアバター画像URLを取得（共通 getMemberAvatarUrl を使用）
  */
 function getEquipmentMemberAvatarUrl(item) {
@@ -531,6 +642,65 @@ function getEquipmentMemberAvatarUrl(item) {
     return getMemberAvatarUrl(item);
   }
   return item ? (item.memberAvatarUrl || '') : '';
+}
+
+/**
+ * メンバー表示パーツ（アバター＋背番号＋氏名）の共通生成ヘルパー
+ */
+function createEquipmentHolderElement(holderData, isAssigned) {
+  const holderEl = document.createElement('div');
+  holderEl.className = 'equipment-item-holder';
+
+  const avatarWrap = document.createElement('div');
+  avatarWrap.className = 'holder-avatar-wrap';
+
+  const avatarUrl = isAssigned ? getEquipmentMemberAvatarUrl(holderData) : '';
+
+  if (avatarUrl) {
+    const img = document.createElement('img');
+    img.className = 'holder-avatar-img';
+    img.src = avatarUrl;
+    img.alt = '';
+    img.onerror = function() {
+      this.style.display = 'none';
+      if (!avatarWrap.querySelector('.holder-avatar-icon')) {
+        const fallbackIcon = document.createElement('span');
+        fallbackIcon.className = 'material-symbols-outlined holder-avatar-icon';
+        fallbackIcon.textContent = isAssigned ? 'person' : 'person_off';
+        avatarWrap.appendChild(fallbackIcon);
+      }
+    };
+    avatarWrap.appendChild(img);
+  } else {
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'material-symbols-outlined holder-avatar-icon';
+    iconSpan.textContent = isAssigned ? 'person' : 'person_off';
+    avatarWrap.appendChild(iconSpan);
+  }
+  holderEl.appendChild(avatarWrap);
+
+  const infoGroup = document.createElement('div');
+  infoGroup.className = 'holder-info-group';
+
+  if (isAssigned && holderData.memberNumber != null && holderData.memberNumber !== '') {
+    const numText = document.createElement('span');
+    numText.className = 'holder-number-text';
+    numText.textContent = '#' + holderData.memberNumber;
+    infoGroup.appendChild(numText);
+  }
+
+  const holderName = document.createElement('span');
+  if (isAssigned) {
+    holderName.className = 'holder-name';
+    holderName.textContent = holderData.memberName;
+  } else {
+    holderName.className = 'holder-name holder-name-unassigned';
+    holderName.textContent = '未割当';
+  }
+  infoGroup.appendChild(holderName);
+  holderEl.appendChild(infoGroup);
+
+  return holderEl;
 }
 
 /**
@@ -557,62 +727,8 @@ function createSectionItemRow(item, isAdmin, options) {
   }
 
   // 2. 保管メンバー情報（アバター・背番号・氏名）
-  // 品目名の直後に固定幅で配置し、名前の縦ラインを完全に揃える
-  const holderEl = document.createElement('div');
-  holderEl.className = 'equipment-item-holder';
-
-  const avatarWrap = document.createElement('div');
-  avatarWrap.className = 'holder-avatar-wrap';
-
   const isAssigned = item.memberName && item.memberName !== '未割当';
-  const avatarUrl = isAssigned ? getEquipmentMemberAvatarUrl(item) : '';
-
-  if (avatarUrl) {
-    const img = document.createElement('img');
-    img.className = 'holder-avatar-img';
-    img.src = avatarUrl;
-    img.alt = '';
-    img.onerror = function() {
-      this.style.display = 'none';
-      if (!avatarWrap.querySelector('.holder-avatar-icon')) {
-        const fallbackIcon = document.createElement('span');
-        fallbackIcon.className = 'material-symbols-outlined holder-avatar-icon';
-        fallbackIcon.textContent = isAssigned ? 'person' : 'person_off';
-        avatarWrap.appendChild(fallbackIcon);
-      }
-    };
-    avatarWrap.appendChild(img);
-  } else {
-    // 苗字の頭文字ではなく人物アイコンを表示
-    const iconSpan = document.createElement('span');
-    iconSpan.className = 'material-symbols-outlined holder-avatar-icon';
-    iconSpan.textContent = isAssigned ? 'person' : 'person_off';
-    avatarWrap.appendChild(iconSpan);
-  }
-  holderEl.appendChild(avatarWrap);
-
-  const infoGroup = document.createElement('div');
-  infoGroup.className = 'holder-info-group';
-
-  if (isAssigned && item.memberNumber != null && item.memberNumber !== '') {
-    const numText = document.createElement('span');
-    numText.className = 'holder-number-text';
-    numText.textContent = '#' + item.memberNumber;
-    infoGroup.appendChild(numText);
-  }
-
-  const holderName = document.createElement('span');
-  if (isAssigned) {
-    holderName.className = 'holder-name';
-    holderName.textContent = item.memberName;
-  } else {
-    holderName.className = 'holder-name holder-name-unassigned';
-    holderName.textContent = '未割当';
-  }
-  infoGroup.appendChild(holderName);
-
-  holderEl.appendChild(infoGroup);
-  row.appendChild(holderEl);
+  row.appendChild(createEquipmentHolderElement(item, isAssigned));
 
   // 3. 備考: 名前の右側に配置（文字色を薄くし、備考の有無で名前の位置がズレないように設計）
   if (item.notes && item.notes.trim()) {
@@ -657,7 +773,8 @@ function createSectionItemRow(item, isAdmin, options) {
 /**
  * 備品新規追加モーダルを開く
  */
-function openEquipmentAddModal() {
+function openEquipmentAddModal(preselectedMemberId) {
+  const targetMemberId = (typeof preselectedMemberId === 'string') ? preselectedMemberId : '';
   window.currentEditingEquipmentItem = null;
   document.getElementById('equipmentEditModalTitle').textContent = '備品の新規登録';
   document.getElementById('equipmentEditItemId').value = '';
@@ -666,7 +783,7 @@ function openEquipmentAddModal() {
   document.getElementById('btnDeleteEquipment').classList.add('hidden');
 
   populateEquipmentMasterSelect('');
-  populateEquipmentMemberSelect('');
+  populateEquipmentMemberSelect(targetMemberId);
 
   openModalById('equipmentEditModal');
 }

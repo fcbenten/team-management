@@ -1452,7 +1452,7 @@ SWIMLANE_SPECS = {
                         ]
                     },
                     {
-                        "t": {"badge": "モーダル起動", "title": "「+ 備品追加」/ カード・鉛筆アイコン押下", "desc": "管理者（代表/副代表）のみカード全体・鉛筆アイコンで編集可能"},
+                        "t": {"badge": "モーダル起動", "title": "「+ 備品追加」/ カード・鉛筆・未担当メンバー押下", "desc": "管理者（代表/副代表）のみ編集および未担当メンバーからの新規割当可能"},
                         "j": {"file": "js/equipment.js", "func": "openEquipmentAddModal() / openEditEquipmentModal()", "desc": "品目・保管担当者入力フォームモーダル展開"},
                         "targets": [{"type": "card_switch", "to_card": 1, "label": "備品編集モーダル展開"}]
                     }

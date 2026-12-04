@@ -314,6 +314,35 @@
   min-width: 180px;
 }
 
+/* 備品未担当メンバー一覧（ボール下に配置） */
+.equipment-unassigned-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.equipment-unassigned-row {
+  min-width: 0;
+}
+
+.equipment-unassigned-row .equipment-item-holder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.equipment-unassigned-row .holder-info-group {
+  flex-shrink: 1;
+  overflow: hidden;
+}
+
+.equipment-unassigned-row .holder-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .holder-avatar-wrap {
   width: 26px;
   height: 26px;
@@ -921,6 +950,11 @@
   .equipment-empty-hint {
     font-size: var(--fs-xs) !important;
     padding: 6px 8px !important;
+  }
+
+  .equipment-unassigned-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px !important;
   }
 
   /* モーダル最適化 */
