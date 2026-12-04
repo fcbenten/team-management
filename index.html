@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261204-130051";</script>
+  <script>window.APP_BUILD_VERSION = "20261204-171727";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -8816,10 +8816,18 @@ th.sort-active .sort-icon {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
-.member-card:hover {
+.member-card.is-clickable {
+  cursor: pointer;
+}
+
+.member-card.is-clickable:hover {
   border-color: #cbd5e1;
   transform: translateY(-1px);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06);
+}
+
+.member-card.is-clickable:active {
+  transform: translateY(0);
 }
 
 .member-card-pc {
@@ -9285,21 +9293,20 @@ th.sort-active .sort-icon {
   flex-shrink: 0;
 }
 
-/* 編集ボタン: 細文字 (font-weight: 400) */
+/* 編集アイコンボタン */
 .btn-member-edit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 4px 9px;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-normal) !important;
-  letter-spacing: 0.02em;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 1px solid #cbd5e1;
   background: #ffffff;
-  border-radius: 4px;
-  color: var(--text-main);
+  border-radius: 6px;
+  color: var(--text-sub);
   cursor: pointer;
+  flex-shrink: 0;
   transition: all 0.15s ease;
 }
 
@@ -9317,8 +9324,8 @@ th.sort-active .sort-icon {
 }
 
 .btn-member-edit .material-symbols-outlined {
-  font-size: 14px;
-  font-weight: 300;
+  font-size: 16px;
+  font-weight: 400;
 }
 
 /* 復帰ボタン: 休部中・OBから現役に復帰 */
@@ -10343,9 +10350,18 @@ a.btn-member-modal-save:hover {
   min-height: 42px;
 }
 
-.equipment-item-row:hover {
+.equipment-item-row.is-clickable {
+  cursor: pointer;
+}
+
+.equipment-item-row.is-clickable:hover {
   border-color: #cbd5e1;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.equipment-item-row.is-clickable:active {
+  transform: translateY(0);
 }
 
 .equipment-item-row.is-deep-link-highlight {
@@ -10479,15 +10495,16 @@ a.btn-member-modal-save:hover {
 .btn-item-edit {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px 8px;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   background: #ffffff;
-  color: var(--text-main);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
+  color: var(--text-sub);
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
   cursor: pointer;
+  flex-shrink: 0;
   transition: all 0.15s ease;
 }
 
@@ -10505,7 +10522,8 @@ a.btn-member-modal-save:hover {
 }
 
 .btn-item-edit .material-symbols-outlined {
-  font-size: 13px;
+  font-size: 16px;
+  font-weight: 400;
 }
 
 /* 3. モーダル・ダイアログ（アプリ共通規約に完全統一） */
@@ -10981,15 +10999,15 @@ a.btn-member-modal-save:hover {
   }
 
   .btn-item-edit {
-    padding: 3px 7px !important;
-    font-size: 0.72rem !important;
-    border-radius: 4px !important;
-    white-space: nowrap !important;
+    width: 26px !important;
+    height: 26px !important;
+    padding: 0 !important;
+    border-radius: 5px !important;
     flex-shrink: 0 !important;
   }
 
   .btn-item-edit .material-symbols-outlined {
-    font-size: 12px !important;
+    font-size: 15px !important;
   }
 
   /* 備考: 2行目に横幅100%で配置（order: 4により編集ボタンより下に配置） */
@@ -15124,8 +15142,8 @@ textarea.comment-textarea:active {
         <button type="button" class="btn-member-restore hidden" title="現役へ復帰">
           <span class="material-symbols-outlined">restart_alt</span>復帰
         </button>
-        <button type="button" class="btn-member-edit" title="編集">
-          <span class="material-symbols-outlined">edit</span>編集
+        <button type="button" class="btn-member-edit" title="編集" aria-label="編集">
+          <span class="material-symbols-outlined">edit</span>
         </button>
         <span class="badge-role-locked hidden" title="代表の編集は代表のみ行えます">
           <span class="material-symbols-outlined">lock</span>
@@ -15156,8 +15174,8 @@ textarea.comment-textarea:active {
           <button type="button" class="btn-member-restore hidden" title="現役へ復帰">
             <span class="material-symbols-outlined">restart_alt</span>復帰
           </button>
-          <button type="button" class="btn-member-edit" title="編集">
-            <span class="material-symbols-outlined">edit</span>編集
+          <button type="button" class="btn-member-edit" title="編集" aria-label="編集">
+            <span class="material-symbols-outlined">edit</span>
           </button>
           <span class="badge-role-locked hidden" title="代表の編集は代表のみ行えます">
             <span class="material-symbols-outlined">lock</span>
@@ -15337,13 +15355,16 @@ textarea.comment-textarea:active {
      📢 活動記録・チーム掲示板画面 (view_bulletin.html)
      ========================================= -->
 <div id="tab-bulletin" class="content-area">
-  <div class="tab-loading-placeholder"><div class="loading">投稿を読み込み中...</div></div>
+  <div class="tab-loading-placeholder">
+    <div class="loading">投稿を読み込み中...</div>
+  </div>
   <div class="tab-main-content hidden">
 
     <!-- アクション・フィルターバー（タイトル部なし・他画面と統一） -->
     <div class="bulletin-action-bar mb-16">
       <div class="bulletin-filter-pills">
-        <button type="button" class="filter-pill-btn active" onclick="setBulletinCategoryFilter('all', this)">すべて</button>
+        <button type="button" class="filter-pill-btn active"
+          onclick="setBulletinCategoryFilter('all', this)">すべて</button>
         <button type="button" class="filter-pill-btn" onclick="setBulletinCategoryFilter('活動記録', this)">活動記録</button>
         <button type="button" class="filter-pill-btn" onclick="setBulletinCategoryFilter('連絡事項', this)">連絡事項</button>
         <button type="button" class="filter-pill-btn" onclick="setBulletinCategoryFilter('その他', this)">その他</button>
@@ -15369,7 +15390,7 @@ textarea.comment-textarea:active {
      ========================================= -->
 <div id="bulletinEditModalOverlay" class="modal-overlay" onclick="closeBulletinEditModal(event)">
   <div class="modal-content bulletin-edit-modal" onclick="event.stopPropagation()">
-    
+
     <div class="modal-header">
       <div class="flex-center gap-8">
         <span class="material-symbols-outlined text-primary">edit_note</span>
@@ -15380,51 +15401,53 @@ textarea.comment-textarea:active {
 
     <form id="bulletinPostForm" onsubmit="handleBulletinPostSubmit(event)">
       <input type="hidden" id="bulletinEditPostId" value="">
-      
+
       <div class="modal-body">
         <div class="modal-section">
-        <!-- カテゴリ選択 -->
-        <div class="form-group mb-16">
-          <label class="form-label" for="bulletinCategorySelect">カテゴリ <span class="text-danger">*</span></label>
-          <select id="bulletinCategorySelect" class="form-input" required>
-            <option value="活動記録">活動記録</option>
-            <option value="連絡事項">連絡事項</option>
-            <option value="その他">その他</option>
-          </select>
-        </div>
+          <!-- カテゴリ選択 -->
+          <div class="form-group mb-16">
+            <label class="form-label" for="bulletinCategorySelect">カテゴリ <span class="text-danger">*</span></label>
+            <select id="bulletinCategorySelect" class="form-input" required>
+              <option value="活動記録">活動記録</option>
+              <option value="連絡事項">連絡事項</option>
+              <option value="その他">その他</option>
+            </select>
+          </div>
 
-        <!-- タイトル -->
-        <div class="form-group mb-16">
-          <label class="form-label" for="bulletinTitleInput">タイトル <span class="text-danger">*</span></label>
-          <input type="text" id="bulletinTitleInput" class="form-input" placeholder="例: 10/22 TRM vsカバモン戦の振り返り" required autocomplete="off">
-        </div>
+          <!-- タイトル -->
+          <div class="form-group mb-16">
+            <label class="form-label" for="bulletinTitleInput">タイトル <span class="text-danger">*</span></label>
+            <input type="text" id="bulletinTitleInput" class="form-input" placeholder="例: 10/22 TRM vsカバモン戦の振り返り"
+              required autocomplete="off">
+          </div>
 
-        <!-- 活動スケジュールとの紐付け（任意） -->
-        <div class="form-group mb-16">
-          <label class="form-label" for="bulletinEventSelect">関連する活動イベント（任意）</label>
-          <select id="bulletinEventSelect" class="form-input">
-            <option value="">なし</option>
-            <!-- JavaScriptで直近および過去の予定リストを注入 -->
-          </select>
-          <div class="form-help">活動を選択すると、カレンダーや予定詳細画面と自動リンクされます。</div>
-        </div>
+          <!-- 活動スケジュールとの紐付け（任意） -->
+          <div class="form-group mb-16">
+            <label class="form-label" for="bulletinEventSelect">関連する活動イベント（任意）</label>
+            <select id="bulletinEventSelect" class="form-input">
+              <option value="">なし</option>
+              <!-- JavaScriptで直近および過去の予定リストを注入 -->
+            </select>
+            <div class="form-help">活動を選択すると、カレンダーや予定詳細画面と自動リンクされます。</div>
+          </div>
 
-        <!-- ホーム画面ピン留めチェック -->
-        <div class="form-group mb-16 bulletin-pin-option-row">
-          <label class="bulletin-pin-checkbox-label" for="bulletinIsPinnedCheck">
-            <input type="checkbox" id="bulletinIsPinnedCheck">
-            <span class="material-symbols-outlined text-amber">push_pin</span>
-            <span class="font-bold">ホーム画面上部にピン留めする（重要アナウンス）</span>
-          </label>
-          <div class="form-help pl-24">チェックを入れると、ホーム画面の最上部に目立つカードとして常時固定表示されます。</div>
-        </div>
+          <!-- ホーム画面ピン留めチェック -->
+          <div class="form-group mb-16 bulletin-pin-option-row">
+            <label class="bulletin-pin-checkbox-label" for="bulletinIsPinnedCheck">
+              <input type="checkbox" id="bulletinIsPinnedCheck">
+              <span class="material-symbols-outlined text-amber">push_pin</span>
+              <span class="font-bold">ホーム画面上部にピン留めする（重要アナウンス）</span>
+            </label>
+            <div class="form-help pl-24">チェックを入れると、ホーム画面の最上部に目立つカードとして常時固定表示されます。</div>
+          </div>
 
-        <!-- 本文入力エリア -->
-        <div class="form-group mb-0">
-          <label class="form-label" for="bulletinContentInput">本文 <span class="text-danger">*</span></label>
-          <textarea id="bulletinContentInput" class="form-input bulletin-content-textarea" rows="8" placeholder="活動の振り返り、得失点状況、よかった点・課題、チーム連絡事項などを入力してください。" required></textarea>
+          <!-- 本文入力エリア -->
+          <div class="form-group mb-0">
+            <label class="form-label" for="bulletinContentInput">本文 <span class="text-danger">*</span></label>
+            <textarea id="bulletinContentInput" class="form-input bulletin-content-textarea" rows="8"
+              placeholder="活動の振り返り、得失点状況、よかった点・課題、チーム連絡事項などを入力してください。" required></textarea>
+          </div>
         </div>
-      </div>
 
         <!-- 送信ステータスメッセージ -->
         <div id="bulletinFormStatus" class="form-status-msg hidden mb-12 mx-24"></div>
@@ -15432,7 +15455,8 @@ textarea.comment-textarea:active {
 
       <div class="modal-footer bulletin-modal-footer flex-between">
         <div class="bulletin-edit-actions-left">
-          <button type="button" id="btnBulletinEditDelete" class="bdm-action-btn btn-delete-action hidden" onclick="handleBulletinEditDelete()">
+          <button type="button" id="btnBulletinEditDelete" class="bdm-action-btn btn-delete-action hidden"
+            onclick="handleBulletinEditDelete()">
             <span class="material-symbols-outlined text-sm">delete</span>
             <span>削除</span>
           </button>
@@ -15452,7 +15476,7 @@ textarea.comment-textarea:active {
      ========================================= -->
 <div id="bulletinDetailModalOverlay" class="modal-overlay" onclick="closeBulletinDetailModal(event)">
   <div class="modal-content bulletin-detail-modal" onclick="event.stopPropagation()">
-    
+
     <div class="modal-header">
       <div class="bulletin-detail-header-badges">
         <span id="bdmCategoryBadge" class="category-badge"></span>
@@ -15466,109 +15490,111 @@ textarea.comment-textarea:active {
 
     <div class="modal-body">
       <div class="modal-section bulletin-detail-body">
-      <!-- タイトル -->
-      <h2 id="bdmTitle" class="bulletin-detail-title"></h2>
+        <!-- タイトル -->
+        <h2 id="bdmTitle" class="bulletin-detail-title"></h2>
 
-      <!-- 投稿者メタ情報 -->
-      <div class="bulletin-detail-meta-row">
-        <div class="bulletin-detail-author-box">
-          <div class="bulletin-author-avatar-wrap">
-            <img id="bdmAuthorAvatarImg" class="bulletin-author-avatar-img hidden" alt="">
-            <div id="bdmAuthorAvatarPlaceholder" class="bulletin-author-avatar-placeholder">
-              <span class="material-symbols-outlined">person</span>
+        <!-- 投稿者メタ情報 -->
+        <div class="bulletin-detail-meta-row">
+          <div class="bulletin-detail-author-box">
+            <div class="bulletin-author-avatar-wrap">
+              <img id="bdmAuthorAvatarImg" class="bulletin-author-avatar-img hidden" alt="">
+              <div id="bdmAuthorAvatarPlaceholder" class="bulletin-author-avatar-placeholder">
+                <span class="material-symbols-outlined">person</span>
+              </div>
+            </div>
+            <span id="bdmAuthorName" class="author-name"></span>
+            <span id="bdmCreatedAt" class="created-at text-muted"></span>
+          </div>
+        </div>
+
+        <!-- 紐付けイベント情報カード（存在する場合のみ表示） -->
+        <div id="bdmEventBox" class="bulletin-linked-event-card hidden">
+          <div class="linked-event-icon">
+            <span class="material-symbols-outlined">event</span>
+          </div>
+          <div class="linked-event-info">
+            <div class="linked-event-label">関連する活動</div>
+            <div id="bdmEventTitle" class="linked-event-title font-bold"></div>
+            <div id="bdmEventDate" class="linked-event-date text-muted text-xs"></div>
+          </div>
+          <button type="button" id="btnBdmJumpEvent" class="btn-linked-event-action" title="スケジュール詳細を開く">
+            <span class="material-symbols-outlined">calendar_month</span>
+          </button>
+        </div>
+
+        <!-- 本文全文 -->
+        <div id="bdmContent" class="bulletin-detail-content-text"></div>
+
+        <!-- コメントセクション -->
+        <div class="bulletin-comments-section" id="bdmCommentsSection">
+          <div class="comments-section-header">
+            <div class="comments-section-title font-bold">
+              <span class="material-symbols-outlined text-sm">chat_bubble</span>
+              <span>コメント</span>
+              <span id="bdmCommentCountBadge" class="comment-count-badge">0</span>
             </div>
           </div>
-          <span id="bdmAuthorName" class="author-name"></span>
-          <span id="bdmCreatedAt" class="created-at text-muted"></span>
-        </div>
-      </div>
 
-      <!-- 紐付けイベント情報カード（存在する場合のみ表示） -->
-      <div id="bdmEventBox" class="bulletin-linked-event-card hidden">
-        <div class="linked-event-icon">
-          <span class="material-symbols-outlined">event</span>
-        </div>
-        <div class="linked-event-info">
-          <div class="linked-event-label">関連する活動</div>
-          <div id="bdmEventTitle" class="linked-event-title font-bold"></div>
-          <div id="bdmEventDate" class="linked-event-date text-muted text-xs"></div>
-        </div>
-        <button type="button" id="btnBdmJumpEvent" class="btn-linked-event-action" title="スケジュール詳細を開く">
-          <span class="material-symbols-outlined">calendar_month</span>
-        </button>
-      </div>
-
-      <!-- 本文全文 -->
-      <div id="bdmContent" class="bulletin-detail-content-text"></div>
-
-      <!-- コメントセクション -->
-      <div class="bulletin-comments-section" id="bdmCommentsSection">
-        <div class="comments-section-header">
-          <div class="comments-section-title font-bold">
-            <span class="material-symbols-outlined text-sm">chat_bubble</span>
-            <span>コメント</span>
-            <span id="bdmCommentCountBadge" class="comment-count-badge">0</span>
+          <!-- コメント一覧リスト -->
+          <div id="bdmCommentsList" class="comments-list-container">
+            <div class="comments-loading text-xs text-muted">読み込み中...</div>
           </div>
-        </div>
 
-        <!-- コメント一覧リスト -->
-        <div id="bdmCommentsList" class="comments-list-container">
-          <div class="comments-loading text-xs text-muted">読み込み中...</div>
-        </div>
-
-        <!-- コメント入力エリア -->
-        <div class="comment-input-box">
-          <textarea id="bdmCommentInput" class="comment-textarea" placeholder="コメントを入力... (Shift+Enterで改行)" rows="2" maxlength="500"></textarea>
-          <div class="comment-input-actions">
-            <span class="comment-char-counter"><span id="bdmCommentCharCount">0</span>/500</span>
-            <button type="button" id="btnSubmitComment" class="btn-comment-submit" onclick="handleSubmitBulletinComment()">
-              <span class="material-symbols-outlined text-sm mr-1">send</span>投稿
-            </button>
-          </div>
-          <div id="bdmCommentStatusMsg" class="comment-status-msg hidden"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 既読・未読者確認セクション -->
-    <div class="modal-section bulletin-readers-section">
-      <div class="bulletin-readers-header">
-        <div class="readers-summary-title">
-          <span class="material-symbols-outlined text-muted">visibility</span>
-          <span>閲覧状況</span>
-          <span id="bdmReadSummaryBadge" class="readers-stat-badge">既読: 0名 / 未読: 0名</span>
-        </div>
-        <button type="button" class="btn-readers-toggle" onclick="toggleBulletinReadersAccordion()">
-          <span id="readersToggleText">一覧を表示</span>
-          <span id="readersToggleIcon" class="material-symbols-outlined text-sm">expand_more</span>
-        </button>
-      </div>
-
-      <!-- 既読者・未読者一覧アコーディオン（タブ不要・縦並び） -->
-      <div id="bdmReadersAccordion" class="readers-accordion-content hidden">
-        <!-- 既読セクション -->
-        <div class="readers-group-section mb-12">
-          <div class="readers-group-header">
-            <span class="material-symbols-outlined text-sm text-success">check_circle</span>
-            <span class="font-bold">既読 (<span id="bdmCountYes">0</span>)</span>
-          </div>
-          <div id="bdmReadersListYes" class="readers-chips-list">
-            <!-- 既読メンバー名チップ -->
-          </div>
-        </div>
-
-        <!-- 未読セクション -->
-        <div class="readers-group-section">
-          <div class="readers-group-header">
-            <span class="material-symbols-outlined text-sm text-muted">radio_button_unchecked</span>
-            <span class="font-bold">未読 (<span id="bdmCountNo">0</span>)</span>
-          </div>
-          <div id="bdmReadersListNo" class="readers-chips-list">
-            <!-- 未読メンバー名チップ -->
+          <!-- コメント入力エリア -->
+          <div class="comment-input-box">
+            <textarea id="bdmCommentInput" class="comment-textarea" placeholder="コメントを入力... (Shift+Enterで改行)" rows="2"
+              maxlength="500"></textarea>
+            <div class="comment-input-actions">
+              <span class="comment-char-counter"><span id="bdmCommentCharCount">0</span>/500</span>
+              <button type="button" id="btnSubmitComment" class="btn-comment-submit"
+                onclick="handleSubmitBulletinComment()">
+                <span class="material-symbols-outlined text-sm mr-1">send</span>投稿
+              </button>
+            </div>
+            <div id="bdmCommentStatusMsg" class="comment-status-msg hidden"></div>
           </div>
         </div>
       </div>
-    </div>
+
+      <!-- 既読・未読者確認セクション -->
+      <div class="modal-section bulletin-readers-section">
+        <div class="bulletin-readers-header">
+          <div class="readers-summary-title">
+            <span class="material-symbols-outlined text-muted">visibility</span>
+            <span>閲覧状況</span>
+            <span id="bdmReadSummaryBadge" class="readers-stat-badge">既読: 0名 / 未読: 0名</span>
+          </div>
+          <button type="button" class="btn-readers-toggle" onclick="toggleBulletinReadersAccordion()">
+            <span id="readersToggleText">一覧を表示</span>
+            <span id="readersToggleIcon" class="material-symbols-outlined text-sm">expand_more</span>
+          </button>
+        </div>
+
+        <!-- 既読者・未読者一覧アコーディオン（タブ不要・縦並び） -->
+        <div id="bdmReadersAccordion" class="readers-accordion-content hidden">
+          <!-- 既読セクション -->
+          <div class="readers-group-section mb-12">
+            <div class="readers-group-header">
+              <span class="material-symbols-outlined text-sm text-success">check_circle</span>
+              <span class="font-bold">既読 (<span id="bdmCountYes">0</span>)</span>
+            </div>
+            <div id="bdmReadersListYes" class="readers-chips-list">
+              <!-- 既読メンバー名チップ -->
+            </div>
+          </div>
+
+          <!-- 未読セクション -->
+          <div class="readers-group-section">
+            <div class="readers-group-header">
+              <span class="material-symbols-outlined text-sm text-muted">radio_button_unchecked</span>
+              <span class="font-bold">未読 (<span id="bdmCountNo">0</span>)</span>
+            </div>
+            <div id="bdmReadersListNo" class="readers-chips-list">
+              <!-- 未読メンバー名チップ -->
+            </div>
+          </div>
+        </div>
+      </div>
 
     </div>
 
@@ -15586,7 +15612,8 @@ textarea.comment-textarea:active {
           <span class="material-symbols-outlined" id="bdmPinActionIcon">push_pin</span>
           <span id="bdmPinActionText">ピン留め</span>
         </label>
-        <button type="button" id="btnBdmEdit" class="bdm-action-btn btn-edit-action" onclick="openBulletinEditModalFromCurrent()">
+        <button type="button" id="btnBdmEdit" class="bdm-action-btn btn-edit-action"
+          onclick="openBulletinEditModalFromCurrent()">
           <span class="material-symbols-outlined">edit</span>
           <span>編集</span>
         </button>
@@ -15595,7 +15622,6 @@ textarea.comment-textarea:active {
 
   </div>
 </div>
-
       <!-- =========================================
      代表専用：通知管理画面（role === '代表' のみ表示・アクセス可能）
      ========================================= -->
@@ -30879,6 +30905,14 @@ function renderCardsToContainer(list, containerId, sectionType) {
 
     // --- 操作ボタン / 権限 ---
     const canEdit = canEditTarget(role);
+    if (canEdit) {
+      card.classList.add('is-clickable');
+      card.onclick = () => openMemberEditModalByName(m.name);
+    } else {
+      card.classList.remove('is-clickable');
+      card.onclick = null;
+    }
+
     card.querySelectorAll('.member-card-actions').forEach(actionsArea => {
       const restoreBtn = actionsArea.querySelector('.btn-member-restore');
       const editBtn = actionsArea.querySelector('.btn-member-edit');
@@ -30887,14 +30921,20 @@ function renderCardsToContainer(list, containerId, sectionType) {
       if (canEdit) {
         if (editBtn) {
           editBtn.classList.remove('hidden');
-          editBtn.onclick = () => openMemberEditModalByName(m.name);
+          editBtn.onclick = (e) => {
+            e.stopPropagation();
+            openMemberEditModalByName(m.name);
+          };
         }
         if (restoreBtn) {
           if (sectionType === 'active') {
             restoreBtn.classList.add('hidden');
           } else {
             restoreBtn.classList.remove('hidden');
-            restoreBtn.onclick = () => handleRestoreMember(m.name);
+            restoreBtn.onclick = (e) => {
+              e.stopPropagation();
+              handleRestoreMember(m.name);
+            };
           }
         }
         if (lockBadge) lockBadge.classList.add('hidden');
@@ -32620,16 +32660,24 @@ function createSectionItemRow(item, isAdmin, options) {
     row.appendChild(noteSpan);
   }
 
-  // 4. 操作（代表・副代表向け 編集ボタン）
+  // 4. 操作（代表・副代表向け 編集ボタン＆カード全体クリック）
   if (isAdmin) {
+    row.classList.add('is-clickable');
+    row.onclick = function() {
+      openEditEquipmentModal(item);
+    };
+
     const actionsEl = document.createElement('div');
     actionsEl.className = 'equipment-item-actions';
 
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.className = 'btn-item-edit';
-    editBtn.innerHTML = '<span class="material-symbols-outlined">edit</span><span>編集</span>';
-    editBtn.onclick = function() {
+    editBtn.title = '編集';
+    editBtn.setAttribute('aria-label', '編集');
+    editBtn.innerHTML = '<span class="material-symbols-outlined">edit</span>';
+    editBtn.onclick = function(e) {
+      e.stopPropagation();
       openEditEquipmentModal(item);
     };
     actionsEl.appendChild(editBtn);
