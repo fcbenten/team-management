@@ -177,30 +177,36 @@ def build_html():
     <path d="M 652 340 H 740" stroke="#EA580C" stroke-width="3" fill="none" marker-end="url(#arr-orange)"/>
 
     <!-- 4. GAS (小箱) ➔ Google カレンダー API (小箱) [水平直線！] -->
-    <path d="M 1122 316 H 1140" stroke="#EA580C" stroke-width="2.5" fill="none" marker-end="url(#arr-orange)"/>
+    <path d="M 1116 363 H 1134" stroke="#EA580C" stroke-width="2.5" fill="none" marker-end="url(#arr-orange)"/>
 
     <!-- 5. GAS (小箱) ➔ 認証 (Google OAuth 2.0) [水平直線！] -->
-    <path d="M 1122 416 H 1140" stroke="#EA580C" stroke-width="2.5" fill="none" marker-end="url(#arr-orange)"/>
+    <path d="M 1116 432 H 1134" stroke="#EA580C" stroke-width="2.5" fill="none" marker-end="url(#arr-orange)"/>
 
     <!-- 6. GAS (小箱) ⇄ supabase DB (小箱) [大箱跨ぎの垂直双方向矢印！] -->
-    <path d="M 1050 272 V 155" stroke="#EA580C" stroke-width="2.5" fill="none" marker-start="url(#arr-orange-rev)" marker-end="url(#arr-orange)"/>
+    <path d="M 1010 262 V 155" stroke="#EA580C" stroke-width="2.5" fill="none" marker-start="url(#arr-orange-rev)" marker-end="url(#arr-orange)"/>
 
-    <!-- 7. GAS (小箱) ➔ LINE Messaging API (小箱) [垂直下向き矢印！定期バッチ] -->
-    <path d="M 880 461 V 564" stroke="#EA580C" stroke-width="2.5" fill="none" marker-end="url(#arr-orange)"/>
+    <!-- 6b. supabase Edge Functions ➔ Google Places API (New) [大箱跨ぎの垂直矢印！] -->
+    <path d="M 1370 155 V 262" stroke="#EA580C" stroke-width="2.5" fill="none" marker-end="url(#arr-orange)"/>
+
+    <!-- 7. GAS (小箱) ➔ LINE Messaging API (小箱) [垂直下向き矢印！] -->
+    <path d="M 880 468 V 566" stroke="#EA580C" stroke-width="2.5" fill="none" marker-end="url(#arr-orange)"/>
 
     <!-- 8. 手動通知: supabase (大箱) ➔ LINE Messaging API (小箱) [右外側C字カーブ！] -->
-    <path d="M 1470 85 C 1540 85, 1540 614, 1204 614" stroke="#EA580C" stroke-width="2.5" fill="none" marker-end="url(#arr-orange)"/>
+    <path d="M 1470 85 C 1540 85, 1540 618, 1204 618" stroke="#EA580C" stroke-width="2.5" fill="none" marker-end="url(#arr-orange)"/>
 
     <!-- 9. LINE Messaging API (小箱) ➔ LINE アプリ (小箱) [水平直線！] -->
-    <path d="M 740 614 H 652" stroke="#EA580C" stroke-width="3" fill="none" marker-end="url(#arr-orange)"/>
+    <path d="M 740 618 H 652" stroke="#EA580C" stroke-width="3" fill="none" marker-end="url(#arr-orange)"/>
   </svg>
 
   <!-- 矢印注記バッジ -->
   <!-- GAS ⇄ DB 間の注記 -->
-  <div class="arrow-label" style="top: 200px; left: 1058px;">OAuthトークン保存 / 名簿照合</div>
+  <div class="arrow-label" style="top: 181px; left: 1018px;">OAuthトークン保存 / 名簿照合</div>
+
+  <!-- Edge Functions ➔ Google Places API 間の注記 -->
+  <div class="arrow-label" style="top: 181px; left: 1222px;">場所候補検索 (上限ガード)</div>
 
   <!-- GAS ➔ 通知API間の注記 -->
-  <div class="arrow-label" style="top: 498px; left: 888px;">システムエラー通知 (代表)</div>
+  <div class="arrow-label" style="top: 493px; left: 888px;">システムエラー通知 (代表)</div>
 
   <!-- 統合通知・定時リマインド (Edge Functions) の注記 -->
   <div class="arrow-label-vertical" style="top: 295px; left: 1496px;">定期・イベント通知 (Functions)</div>
@@ -258,11 +264,12 @@ def build_html():
               <div style="font-size: 11.5px; color: #475569; font-weight: 700;">Vanilla JS (SPA / PWA)</div>
             </div>
           </div>
-          <div style="font-size: 11px; color: #64748B; line-height: 1.7; border-top: 1px solid #F1F5F9; padding-top: 10px;">
+          <div style="font-size: 11px; color: #64748B; line-height: 1.65; border-top: 1px solid #F1F5F9; padding-top: 10px;">
             <div>・ブラウザ実行 / ホーム画面起動</div>
             <div>・出欠、スコア入力、掲示板、名簿</div>
-            <div>・Supabase Direct CRUD 通信</div>
-            <div>・GasApi 呼び出し (Google連携専用)</div>
+            <div>・Supabase Direct CRUD ＆ Edge Functions</div>
+            <div>・GasApi 呼び出し (カレンダー / OAuth)</div>
+            <div>・Google マップ検索連携 (外部遷移)</div>
           </div>
         </div>
         <div style="background: #F0F9FF; border: 1px solid #BAE6FD; border-radius: 8px; padding: 6px 10px; text-align: center; font-size: 10px; color: #0369A1; font-weight: 700;">
@@ -299,51 +306,65 @@ def build_html():
       <span style="font-size: 11px; color: #64748B; font-weight: 700;">東京リージョン (ap-northeast-1)</span>
     </div>
 
-    <!-- 小箱3つ: 認証 / DB / ストレージ -->
-    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; height: 90px;">
+    <!-- 小箱4つ: 認証 / DB / ストレージ / Edge Functions -->
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; height: 90px;">
       <!-- 認証 -->
-      <div class="small-box" style="border: 1.5px solid #D1FAE5; background: #F0FDF4;">
-        <div class="icon-box" style="background: #ECFDF5;">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <div class="small-box" style="border: 1.5px solid #D1FAE5; background: #F0FDF4; padding: 8px 10px; gap: 8px;">
+        <div class="icon-box" style="background: #ECFDF5; width: 34px; height: 34px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
             <rect x="5" y="11" width="14" height="10" rx="3" stroke="#10B981" stroke-width="2"/>
             <path d="M8 11 V7 C8 4.79 9.79 3 12 3 C14.21 3 16 4.79 16 7 V11" stroke="#10B981" stroke-width="2"/>
           </svg>
         </div>
         <div>
-          <div style="font-size: 14px; font-weight: 800; color: #065F46;">認証</div>
-          <div style="font-size: 10px; color: #047857; font-weight: 700; margin-top: 1px;">パスワード認証・JWT</div>
-          <div style="font-size: 9px; color: #64748B; margin-top: 1px;">行単位セキュリティ (RLS)</div>
+          <div style="font-size: 13px; font-weight: 800; color: #065F46;">認証</div>
+          <div style="font-size: 9.5px; color: #047857; font-weight: 700; margin-top: 1px;">パスワード認証・JWT</div>
+          <div style="font-size: 8.5px; color: #64748B; margin-top: 1px;">行単位セキュリティ (RLS)</div>
         </div>
       </div>
 
       <!-- DB -->
-      <div class="small-box" style="border: 2px solid #10B981; background: #ECFDF5; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.08);">
-        <div class="icon-box" style="background: #D1FAE5;">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <div class="small-box" style="border: 2px solid #10B981; background: #ECFDF5; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.08); padding: 8px 10px; gap: 8px;">
+        <div class="icon-box" style="background: #D1FAE5; width: 34px; height: 34px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
             <ellipse cx="12" cy="6" rx="8" ry="3" stroke="#047857" stroke-width="2"/>
             <path d="M4 6 V12 C4 13.66 7.58 15 12 15 C16.42 15 20 13.66 20 12 V6" stroke="#047857" stroke-width="2"/>
             <path d="M4 12 V18 C4 19.66 7.58 21 12 21 C16.42 21 20 19.66 20 18 V12" stroke="#047857" stroke-width="2"/>
           </svg>
         </div>
         <div>
-          <div style="font-size: 14px; font-weight: 800; color: #065F46;">DB</div>
-          <div style="font-size: 10px; color: #047857; font-weight: 800; margin-top: 1px;">PostgreSQL 17</div>
-          <div style="font-size: 9px; color: #64748B; margin-top: 1px;">業務データ全般 (CRUD)</div>
+          <div style="font-size: 13px; font-weight: 800; color: #065F46;">DB</div>
+          <div style="font-size: 9.5px; color: #047857; font-weight: 800; margin-top: 1px;">PostgreSQL 17</div>
+          <div style="font-size: 8.5px; color: #64748B; margin-top: 1px;">業務データ / API上限管理</div>
         </div>
       </div>
 
       <!-- ストレージ -->
-      <div class="small-box" style="border: 1.5px solid #D1FAE5; background: #F0FDF4;">
-        <div class="icon-box" style="background: #ECFDF5;">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <div class="small-box" style="border: 1.5px solid #D1FAE5; background: #F0FDF4; padding: 8px 10px; gap: 8px;">
+        <div class="icon-box" style="background: #ECFDF5; width: 34px; height: 34px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
             <path d="M14 2 H6 C4.9 2 4 2.9 4 4 V20 C4 21.1 4.9 22 6 22 H18 C19.1 22 20 21.1 20 20 V8 L14 2 Z" stroke="#10B981" stroke-width="2"/>
             <circle cx="10" cy="14" r="2" fill="#10B981"/>
           </svg>
         </div>
         <div>
-          <div style="font-size: 14px; font-weight: 800; color: #065F46;">ストレージ</div>
-          <div style="font-size: 10px; color: #047857; font-weight: 700; margin-top: 1px;">member-avatars</div>
-          <div style="font-size: 9px; color: #64748B; margin-top: 1px;">写真保存 (CDN配信)</div>
+          <div style="font-size: 13px; font-weight: 800; color: #065F46;">ストレージ</div>
+          <div style="font-size: 9.5px; color: #047857; font-weight: 700; margin-top: 1px;">member-avatars</div>
+          <div style="font-size: 8.5px; color: #64748B; margin-top: 1px;">写真保存 (CDN配信)</div>
+        </div>
+      </div>
+
+      <!-- Edge Functions -->
+      <div class="small-box" style="border: 1.5px solid #34D399; background: #F0FDF4; padding: 8px 10px; gap: 8px;">
+        <div class="icon-box" style="background: #D1FAE5; width: 34px; height: 34px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" stroke="#047857" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <div style="font-size: 12.5px; font-weight: 800; color: #065F46;">Functions</div>
+          <div style="font-size: 9.5px; color: #047857; font-weight: 700; margin-top: 1px;">Edge Functions</div>
+          <div style="font-size: 8.5px; color: #64748B; margin-top: 1px;">場所検索・Push配信</div>
         </div>
       </div>
     </div>
@@ -354,8 +375,8 @@ def build_html():
        4. Google (大箱・右中央)
        ※左右反転: 左側に GAS (APIサーバー)、右側にカレンダーAPI ＆ 認証
        ======================================================== -->
-  <div class="big-box" style="top: 215px; left: 720px; width: 750px; height: 265px; padding: 16px 20px; border: 2px solid #3B82F6;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1.5px solid #E2E8F0; padding-bottom: 6px;">
+  <div class="big-box" style="top: 208px; left: 720px; width: 750px; height: 278px; padding: 14px 20px; border: 2px solid #3B82F6;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1.5px solid #E2E8F0; padding-bottom: 5px;">
       <div style="display: flex; align-items: center; gap: 8px;">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
           <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -368,18 +389,18 @@ def build_html():
       <span class="badge" style="background: #2563EB; color: #FFFFFF; font-size: 9.5px;">バックエンドAPI ＆ 外部連携</span>
     </div>
 
-    <!-- 2列レイアウト: 左列(GAS: 幅380px) + 右列(カレンダー / 認証: 幅310px) -->
-    <div style="display: flex; gap: 20px; height: 185px;">
-      <!-- 左列 (幅 380px): GAS (Webアプリからの受け口 ＆ サーバーAPI) -->
-      <div style="width: 380px; display: flex; align-items: center;">
-        <div class="small-box" style="width: 100%; height: 185px; border: 2px solid #34A853; background: #F0FDF4; box-shadow: 0 4px 12px rgba(52, 168, 83, 0.08); padding: 14px 16px; align-items: flex-start; gap: 14px;">
-          <img src="data:image/png;base64,{gas_b64}" style="width: 52px; height: 52px; object-fit: contain; flex-shrink: 0; margin-top: 4px;" alt="GAS"/>
+    <!-- 2列レイアウト: 左列(GAS: 幅375px) + 右列(Places / カレンダー / 認証) -->
+    <div style="display: flex; gap: 18px; height: 202px;">
+      <!-- 左列 (幅 375px): GAS (Webアプリからの受け口 ＆ サーバーAPI) -->
+      <div style="width: 375px; display: flex; align-items: center;">
+        <div class="small-box" style="width: 100%; height: 202px; border: 2px solid #34A853; background: #F0FDF4; box-shadow: 0 4px 12px rgba(52, 168, 83, 0.08); padding: 14px 16px; align-items: flex-start; gap: 14px;">
+          <img src="data:image/png;base64,{gas_b64}" style="width: 50px; height: 50px; object-fit: contain; flex-shrink: 0; margin-top: 4px;" alt="GAS"/>
           <div style="flex: 1;">
             <div style="display: flex; justify-content: space-between; align-items: baseline;">
               <span style="font-size: 17px; font-weight: 800; color: #15803D;">GAS</span>
               <span style="font-size: 10px; color: #166534; font-weight: 700;">Google Apps Script</span>
             </div>
-            <div style="font-size: 9.5px; color: #475569; margin-top: 6px; line-height: 1.6; border-top: 1px solid #DCFCE7; padding-top: 6px;">
+            <div style="font-size: 9.5px; color: #475569; margin-top: 8px; line-height: 1.68; border-top: 1px solid #DCFCE7; padding-top: 8px;">
               <div>・Google OAuth 認証 / トークン交換</div>
               <div>・カレンダー同期 ＆ 出欠更新 API</div>
               <div>・Supabase と直接連携 (トークン・名簿)</div>
@@ -389,12 +410,27 @@ def build_html():
         </div>
       </div>
 
-      <!-- 右列 (幅 310px): カレンダー API ＆ 認証 (OAuth 2.0) -->
-      <div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+      <!-- 右列: Places API (New) / カレンダー API / 認証 (OAuth 2.0) -->
+      <div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; height: 202px;">
+        <!-- Google Places API (New) -->
+        <div class="small-box" style="border: 1.5px solid #A7F3D0; background: #ECFDF5; height: 63px; padding: 6px 12px; gap: 10px;">
+          <div class="icon-box" style="background: #FFFFFF; border: 1.5px solid #A7F3D0; width: 34px; height: 34px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#EA4335"/>
+              <circle cx="12" cy="9" r="2.6" fill="#FFFFFF"/>
+            </svg>
+          </div>
+          <div>
+            <div style="font-size: 13px; font-weight: 800; color: #065F46;">Google Places API (New)</div>
+            <div style="font-size: 9.5px; color: #047857; font-weight: 700; margin-top: 1px;">places.googleapis.com (Google Maps)</div>
+            <div style="font-size: 8.5px; color: #64748B; margin-top: 1px;">予定場所候補検索 (日250 / 月8,000回上限ガード)</div>
+          </div>
+        </div>
+
         <!-- Google カレンダー API -->
-        <div class="small-box" style="border: 1.5px solid #FCA5A5; background: #FEF2F2; height: 85px;">
-          <div class="icon-box" style="background: #FFFFFF; border: 1.5px solid #E2E8F0;">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+        <div class="small-box" style="border: 1.5px solid #FCA5A5; background: #FEF2F2; height: 63px; padding: 6px 12px; gap: 10px;">
+          <div class="icon-box" style="background: #FFFFFF; border: 1.5px solid #E2E8F0; width: 34px; height: 34px;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
               <rect width="24" height="24" rx="5" fill="#FFFFFF"/>
               <path d="M5 3H19C20.1 3 21 3.9 21 5V8H3V5C3 3.9 3.9 3 5 3Z" fill="#4285F4"/>
               <path d="M21 8V19C21 20.1 20.1 21 19 21H17V8H21Z" fill="#34A853"/>
@@ -405,24 +441,24 @@ def build_html():
             </svg>
           </div>
           <div>
-            <div style="font-size: 13.5px; font-weight: 800; color: #991B1B;">Google カレンダー API</div>
-            <div style="font-size: 10px; color: #DC2626; font-weight: 700; margin-top: 1px;">Google Calendar API v3</div>
-            <div style="font-size: 9px; color: #64748B; margin-top: 1px;">チーム公式予定の原本データ / マスター</div>
+            <div style="font-size: 13px; font-weight: 800; color: #991B1B;">Google カレンダー API</div>
+            <div style="font-size: 9.5px; color: #DC2626; font-weight: 700; margin-top: 1px;">Google Calendar API v3</div>
+            <div style="font-size: 8.5px; color: #64748B; margin-top: 1px;">チーム公式予定の原本データ / マスター</div>
           </div>
         </div>
 
         <!-- 認証 -->
-        <div class="small-box" style="border: 1.5px solid #BFDBFE; background: #EFF6FF; height: 85px;">
-          <div class="icon-box" style="background: #DBEAFE;">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <div class="small-box" style="border: 1.5px solid #BFDBFE; background: #EFF6FF; height: 63px; padding: 6px 12px; gap: 10px;">
+          <div class="icon-box" style="background: #DBEAFE; width: 34px; height: 34px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="10" stroke="#2563EB" stroke-width="2"/>
               <path d="M12 8 V12 L15 15" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/>
             </svg>
           </div>
           <div>
-            <div style="font-size: 14.5px; font-weight: 800; color: #1E40AF;">認証</div>
-            <div style="font-size: 10.5px; color: #2563EB; font-weight: 700; margin-top: 1px;">Google OAuth 2.0</div>
-            <div style="font-size: 9.5px; color: #64748B; margin-top: 1px;">アカウント連携・認可 (全部員必須)</div>
+            <div style="font-size: 13px; font-weight: 800; color: #1E40AF;">認証</div>
+            <div style="font-size: 9.5px; color: #2563EB; font-weight: 700; margin-top: 1px;">Google OAuth 2.0</div>
+            <div style="font-size: 8.5px; color: #64748B; margin-top: 1px;">アカウント連携・認可 (全部員必須)</div>
           </div>
         </div>
       </div>
@@ -433,7 +469,7 @@ def build_html():
   <!-- ========================================================
        5. LINE (大箱・右下)
        ======================================================== -->
-  <div class="big-box" style="top: 510px; left: 720px; width: 750px; height: 165px; padding: 14px 20px; border: 2px solid #06C755; background: #F0FDF4;">
+  <div class="big-box" style="top: 514px; left: 720px; width: 750px; height: 164px; padding: 14px 20px; border: 2px solid #06C755; background: #F0FDF4;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1.5px solid #BBF7D0; padding-bottom: 5px;">
       <div style="display: flex; align-items: center; gap: 8px;">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="#06C755">

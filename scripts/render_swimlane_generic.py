@@ -1394,6 +1394,13 @@ SWIMLANE_SPECS = {
                 "title": "予定詳細 / 作成・編集モーダル",
                 "rows": [
                     {
+                        "t": {"badge": "場所検索", "title": "予定モーダル「開催場所」入力", "desc": "過去履歴 ＋ Google Places API (New) オートコンプリート"},
+                        "j": {"file": "js/schedule.js → supabase.js", "func": "SupabaseService.searchPlaces() (search-places Function)", "desc": "過去入力履歴と Places API (New) 候補をマージ表示"},
+                        "targets": [
+                            {"type": "direct_db", "to": "d-places", "label": "Places API / 枠チェック"}
+                        ]
+                    },
+                    {
                         "t": {"badge": "登録/更新", "title": "予定編集モーダル「保存する」押下", "desc": "#eventEditModal（タイトル/日時/場所/種別/ゲスト）"},
                         "j": {"file": "js/schedule.js → GasApi", "func": "GasApi.saveCalendarEvent(payload)", "desc": "バリデーション後 GasApi 経由で GAS へ作成・更新リクエスト"},
                         "g": {"file": "server/api_events.js", "func": "saveCalendarEvent(payload)", "desc": "Google カレンダー予定作成・更新API実行"},
@@ -1416,10 +1423,11 @@ SWIMLANE_SPECS = {
         "lane4_nodes": [
             {"kind": "db", "id": "d-members", "logical": "メンバー名簿", "physical": "members", "anchor_rows": [0]},
             {"kind": "db", "id": "d-att", "logical": "出欠管理テーブル", "physical": "attendance", "anchor_rows": [1]},
-            {"kind": "ext", "id": "d-gcal", "badge": "Google API", "title": "Google カレンダー API v3", "desc": "予定作成・更新・削除 ＆ 出席ステータスパッチ", "anchor_rows": [1, 3, 4]}
+            {"kind": "ext", "id": "d-places", "badge": "Google API / DB", "title": "Google Places API (New)", "desc": "search-places 経由候補取得 ＋ places_api_usage 上限管理", "anchor_rows": [3]},
+            {"kind": "ext", "id": "d-gcal", "badge": "Google API", "title": "Google カレンダー API v3", "desc": "予定作成・更新・削除 ＆ 出席ステータスパッチ", "anchor_rows": [1, 4, 5]}
         ],
         "lane5_nodes": [
-            {"id": "o-scr09", "badge": "画面・モーダル連携", "title": "SCR09 活動記録・掲示板", "desc": "イベント紐付き済み新規投稿モーダルを展開", "anchor_rows": [5]}
+            {"id": "o-scr09", "badge": "画面・モーダル連携", "title": "SCR09 活動記録・掲示板", "desc": "イベント紐付き済み新規投稿モーダルを展開", "anchor_rows": [6]}
         ]
     },
     "SCR08": {
