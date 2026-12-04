@@ -7,6 +7,31 @@
          Google Cloud Consoleリンク、新規メンバー追加ボタン、役職・ポジション別集計
          ========================================= -->
     <div class="card-box mb-16 members-header-card">
+      <div class="members-header-title-row">
+        <div class="members-header-info">
+          <div class="members-header-title">
+            <span class="material-symbols-outlined members-title-icon">manage_accounts</span>
+            <span>メンバー管理</span>
+            <span class="role-restricted-badge is-admin">
+              <span class="material-symbols-outlined">lock</span>
+              <span>代表・副代表のみ閲覧可</span>
+            </span>
+          </div>
+          <p class="members-header-subtitle">メンバーの登録・編集・ステータス管理を行います（一般メンバーは閲覧・アクセスできません）。</p>
+        </div>
+      </div>
+
+      <div class="members-onboarding-notice" role="note">
+        <span class="material-symbols-outlined members-onboarding-icon">info</span>
+        <div class="members-onboarding-text">
+          <div class="members-onboarding-title">新規メンバー登録時のご注意（2つの登録が必要です）</div>
+          <div class="members-onboarding-steps">
+            1. この画面の「新規追加」からアプリ上にメンバー情報を登録<br>
+            2. 「Google Cloud Console」のテストユーザーにも同じ Gmail アドレスを追加（ログイン許可のため必須）
+          </div>
+        </div>
+      </div>
+
       <div class="members-header-top mb-0">
         <!-- 統計サマリーバッジ -->
         <div class="members-stat-pills" id="membersStatSummary">
@@ -200,10 +225,15 @@
             </div>
           </div>
 
-          <div class="form-group mb-16">
+          <div class="form-group mb-12">
             <label class="form-label" for="memberEditEmail">メールアドレス <span class="text-xs text-muted font-normal">（Gmailアカウント）</span></label>
             <input type="email" id="memberEditEmail" class="form-input" placeholder="例: member@gmail.com">
             <div id="err-memberEditEmail" class="field-error-msg hidden"></div>
+          </div>
+
+          <div id="memberAddGcpNotice" class="member-add-gcp-notice hidden">
+            <span class="material-symbols-outlined">info</span>
+            <span>新規登録後、ログインできるよう <strong>Google Cloud Console のテストユーザー</strong> にも同じ Gmail アドレスを追加してください。</span>
           </div>
 
           <div id="memberEditStatus" class="form-status-msg hidden"></div>

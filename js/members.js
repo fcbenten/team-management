@@ -1029,6 +1029,9 @@ function openMemberAddModal() {
   const delTrigger = document.getElementById('btnDeleteMemberTrigger');
   if (delTrigger) delTrigger.classList.add('hidden'); // 新規追加時は完全削除不要
 
+  const addGcpNotice = document.getElementById('memberAddGcpNotice');
+  if (addGcpNotice) addGcpNotice.classList.remove('hidden');
+
   const submitBtn = document.getElementById('btnSaveMemberSubmit');
   if (submitBtn) {
     submitBtn.textContent = '追加';
@@ -1116,6 +1119,9 @@ function openMemberEditModalByName(memberName) {
   // メンバー削除ボタン: 既存メンバー編集時は表示（上位ロールの権限チェックあり）
   const delTrigger = document.getElementById('btnDeleteMemberTrigger');
   if (delTrigger) delTrigger.classList.remove('hidden');
+
+  const addGcpNotice = document.getElementById('memberAddGcpNotice');
+  if (addGcpNotice) addGcpNotice.classList.add('hidden');
 
   const birthdayInput = document.getElementById('memberEditBirthday');
   if (birthdayInput) birthdayInput.value = member.birthday || '';

@@ -1644,3 +1644,34 @@ html.no-scroll {
     transform: translate(-50%, 0);
   }
 }
+
+/* 管理者限定画面バッジ（代表・副代表限定 / 代表のみ） */
+.role-restricted-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: var(--fw-bold);
+  line-height: 1.3;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.role-restricted-badge .material-symbols-outlined {
+  font-size: 13px !important;
+  color: inherit !important;
+}
+
+.role-restricted-badge.is-admin {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.role-restricted-badge.is-rep {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid #fed7aa;
+}

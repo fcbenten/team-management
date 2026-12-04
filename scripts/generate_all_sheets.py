@@ -903,6 +903,15 @@ def run_generate():
     scr10_tree = [
         {
             "type": "item",
+            "name": "メンバー管理ヘッダー / 新規登録手順案内",
+            "id": "memberAddGcpNotice",
+            "elem_type": "ヘッダー・案内バナー",
+            "req": "-",
+            "init": "代表・副代表のみ閲覧可バッジ ＋ 案内文言常時表示",
+            "desc": "画面ヘッダーに「代表・副代表のみ閲覧可」バッジを表示し、新規登録時は（1）アプリ上の新規追加と（2）Google Cloud Console テストユーザー追加の2手順が必要であることを明記。新規追加モーダル内（#memberAddGcpNotice）にも注意バナーを表示。"
+        },
+        {
+            "type": "item",
             "name": "メッセージ表示領域",
             "id": "memberNoticeArea",
             "elem_type": "メッセージ表示",
@@ -1195,7 +1204,7 @@ def run_generate():
         {
             "type": "area",
             "name": "通知管理ヘッダー (#tab-notifications)",
-            "desc": "代表（role === '代表'）のみサイドバー・メニューに表示され、直接タブ遷移時も権限ガードで保護される管理ヘッダー",
+            "desc": "代表（role === '代表'）のみサイドバー・メニュー（「代表のみ」バッジ付き）に表示され、画面上部にも「代表のみ閲覧可」バッジを表示。直接タブ遷移時も権限ガードで保護される管理ヘッダー",
             "items": [
                 ("自分宛てテスト配信ボタン", "btnTestDailyRemindersSelf", "アクションボタン", "-", "クリック可能", "send-daily-reminders Edge Function を testOnly: true で呼び出し、ログイン中の代表自身宛てのみにテスト配信を実行。")
             ]
