@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261204-183902";</script>
+  <script>window.APP_BUILD_VERSION = "20261204-184513";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -15030,9 +15030,9 @@ textarea.comment-textarea:active {
             <div class="form-group mb-0 flex-1">
               <label class="form-label" for="memberEditPosition">ポジション</label>
               <select id="memberEditPosition" class="form-input">
+                <option value="">---</option>
                 <option value="FP">FP</option>
                 <option value="GK">GK</option>
-                <option value="">未設定</option>
               </select>
             </div>
           </div>
@@ -15041,6 +15041,7 @@ textarea.comment-textarea:active {
             <div class="form-group mb-0 flex-1">
               <label class="form-label" for="memberEditRole">役割</label>
               <select id="memberEditRole" class="form-input">
+                <option value="">---</option>
                 <option value="メンバー">メンバー</option>
                 <option value="副代表">副代表</option>
                 <option value="代表">代表</option>
@@ -16565,8 +16566,8 @@ textarea.comment-textarea:active {
           id: m.member_id,
           name: m.name,
           number: numVal !== null ? numVal : 999,
-          role: m.role || '選手',
-          position: m.position || 'FP',
+          role: m.role || '',
+          position: m.position || '',
           email: m.email || '',
           phone: m.phone || '',
           birthday: m.birthday || '',
@@ -16588,7 +16589,7 @@ textarea.comment-textarea:active {
         if (m.email) memberMap[m.email.toLowerCase()] = m.name;
         if (m.name && numVal !== null) {
           playerNumbers[m.name] = numVal;
-          playerPositions[m.name] = m.position || 'FP';
+          if (m.position) playerPositions[m.name] = m.position;
           playerAvatars[m.name] = m.avatar_url || '';
         }
 
@@ -18037,8 +18038,8 @@ textarea.comment-textarea:active {
           id: m.member_id,
           name: m.name,
           number: numVal !== null ? numVal : 999,
-          role: m.role || 'メンバー',
-          position: m.position || 'FP',
+          role: m.role || '',
+          position: m.position || '',
           email: m.email || '',
           phone: m.phone || '',
           birthday: m.birthday || '',
@@ -18069,8 +18070,8 @@ textarea.comment-textarea:active {
       const isNew = !!payload.isNew;
       const targetName = String(payload.name || '').trim();
       const origName = String(payload.originalName || '').trim();
-      const role = payload.role || 'メンバー';
-      const position = payload.position || 'FP';
+      const role = payload.role ? String(payload.role).trim() : null;
+      const position = payload.position ? String(payload.position).trim() : null;
       const numberVal = (payload.number !== '' && payload.number !== null && !isNaN(payload.number)) ? Number(payload.number) : null;
       const birthday = payload.birthday || null;
       const phone = payload.phone || null;
@@ -18265,8 +18266,8 @@ textarea.comment-textarea:active {
         number: m.number ? Number(m.number) : 999,
         name: m.name,
         email: m.email || '',
-        role: m.role || 'メンバー',
-        position: m.position || 'FP',
+        role: m.role || '',
+        position: m.position || '',
         hasCalendarLink: !!m.token
       }));
     },
@@ -18366,8 +18367,8 @@ textarea.comment-textarea:active {
         name: member.name,
         number: member.number ? Number(member.number) : 999,
         email: member.email || '',
-        role: member.role || 'メンバー',
-        position: member.position || 'FP',
+        role: member.role || '',
+        position: member.position || '',
         avatarUrl: member.avatar_url || '',
         hasCalendarLink: !!member.token
       };
@@ -18525,8 +18526,8 @@ textarea.comment-textarea:active {
         name: member.name,
         number: member.number ? Number(member.number) : 999,
         email: member.email,
-        role: member.role || 'メンバー',
-        position: member.position || 'FP',
+        role: member.role || '',
+        position: member.position || '',
         avatarUrl: member.avatar_url || '',
         hasCalendarLink: !!member.token
       };
@@ -19960,6 +19961,8 @@ function syncUpdatedMemberList(roster) {
     }
     if (m.position) {
       window.playerPositionsMap[m.name] = m.position;
+    } else {
+      delete window.playerPositionsMap[m.name];
     }
     if (m.avatarUrl) {
       window.playerAvatarMap[m.name] = m.avatarUrl;
@@ -19976,7 +19979,7 @@ function syncUpdatedMemberList(roster) {
       Object.assign(window.initialFullData.playerNumbers, window.playerNumberMap);
     }
     if (window.initialFullData.playerPositions) {
-      Object.assign(window.initialFullData.playerPositions, window.playerPositionsMap);
+      window.initialFullData.playerPositions = Object.assign({}, window.playerPositionsMap);
     }
   }
 
@@ -30716,7 +30719,7 @@ function filterMembersList() {
     if (cleanQuery) {
       const name = String(m.name || '').replace(/[\s\u3000]+/g, '').toLowerCase();
       const num = String(m.number !== undefined && m.number !== 999 ? m.number : '');
-      let role = String(m.role || 'メンバー').toLowerCase();
+      let role = String(m.role || '').toLowerCase();
       if (role === '部員') role = 'メンバー';
       const email = String(m.email || '').toLowerCase();
       const birthday = String(m.birthday || '').toLowerCase();
@@ -30734,7 +30737,7 @@ function filterMembersList() {
 
     // 役割フィルター (代表, 副代表, メンバー)
     if (selectedRole !== 'all') {
-      let r = String(m.role || 'メンバー').trim();
+      let r = String(m.role || '').trim();
       if (r === '部員') r = 'メンバー';
       if (r !== selectedRole) return;
     }
@@ -31460,11 +31463,11 @@ function openMemberAddModal() {
 
   document.getElementById('memberEditName').value = '';
   document.getElementById('memberEditNumber').value = '';
-  document.getElementById('memberEditPosition').value = 'FP';
+  document.getElementById('memberEditPosition').value = '';
   
   const roleSelect = document.getElementById('memberEditRole');
   if (roleSelect) {
-    roleSelect.value = 'メンバー';
+    roleSelect.value = '';
 
     // 副代表の場合は「代表」オプションを選択不可に制限
     const actorRole = getCurrentActorRole();
@@ -31528,7 +31531,7 @@ function openMemberEditModalByName(memberName) {
 
   window.currentEditingMember = member;
 
-  let targetRole = String(member.role || 'メンバー').trim();
+  let targetRole = String(member.role || '').trim();
   if (targetRole === '部員') targetRole = 'メンバー';
 
   // 権限チェック: 自分より上位のロール（代表）は編集不可
@@ -31548,7 +31551,7 @@ function openMemberEditModalByName(memberName) {
   const roleSelect = document.getElementById('memberEditRole');
   if (roleSelect) {
     const validRoles = ['メンバー', '副代表', '代表'];
-    roleSelect.value = validRoles.includes(targetRole) ? targetRole : 'メンバー';
+    roleSelect.value = validRoles.includes(targetRole) ? targetRole : '';
 
     // 副代表の場合は「代表」オプションを選択不可に制限
     const actorRole = getCurrentActorRole();
@@ -31638,7 +31641,7 @@ function handleSaveMemberSubmit(e) {
   const position = document.getElementById('memberEditPosition').value.trim();
   
   const roleSelect = document.getElementById('memberEditRole');
-  let role = roleSelect ? roleSelect.value : 'メンバー';
+  let role = roleSelect ? roleSelect.value : '';
   if (role === '部員') role = 'メンバー';
 
   const birthday = (document.getElementById('memberEditBirthday')?.value || '').trim();
@@ -31807,7 +31810,7 @@ async function handleRestoreMember(memberName) {
   const member = list.find(m => m.name === memberName);
   if (!member) return;
 
-  let targetRole = String(member.role || 'メンバー').trim();
+  let targetRole = String(member.role || '').trim();
   if (targetRole === '部員') targetRole = 'メンバー';
   if (!canEditTarget(targetRole)) {
     showAppAlert({ title: '権限エラー', message: '上位ロール（代表）のメンバーを操作する権限はありません。', isError: true });
@@ -31876,7 +31879,7 @@ function openMemberDeleteConfirmFromModal() {
   const member = window.currentEditingMember;
   if (!member) return;
 
-  let targetRole = String(member.role || 'メンバー').trim();
+  let targetRole = String(member.role || '').trim();
   if (targetRole === '部員') targetRole = 'メンバー';
   if (!canEditTarget(targetRole)) {
     showAppAlert({ title: '権限エラー', message: '上位ロール（代表）のメンバーを削除する権限はありません。', isError: true });
