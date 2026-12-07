@@ -748,6 +748,11 @@ FLOW_DEFINITIONS = {
                 "next_screen": "実行件数メッセージ表示 ＆ ベル未読バッジ更新"
             }
         ]
+    },
+    "SCR13": {
+        "screen_name": "SCR13 会計・集金管理",
+        "view_file": "html/view_accounting.html / js/accounting.js",
+        "flows": []
     }
 }
 

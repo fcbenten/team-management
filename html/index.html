@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="../css/schedule.css">
   <link rel="stylesheet" href="../css/members.css">
   <link rel="stylesheet" href="../css/equipment.css">
+  <link rel="stylesheet" href="../css/accounting.css">
   <link rel="stylesheet" href="../css/bulletin.css">
   <link rel="stylesheet" href="../css/notifications.css">
 </head>
@@ -110,6 +111,10 @@
             <span class="material-symbols-outlined mr-3">inventory_2</span>
             備品
           </a>
+          <a class="nav-item" onclick="switchTab('accounting')">
+            <span class="material-symbols-outlined mr-3">payments</span>
+            会計
+          </a>
           <a class="nav-item hidden" id="navItemMembers" onclick="switchTab('members')">
             <span class="material-symbols-outlined mr-3">manage_accounts</span>
             メンバー管理
@@ -155,6 +160,7 @@
       <!-- #include "view_schedule.html" -->
       <!-- #include "view_members.html" -->
       <!-- #include "view_equipment.html" -->
+      <!-- #include "view_accounting.html" -->
       <!-- #include "view_bulletin.html" -->
       <!-- #include "view_notifications.html" -->
     </main>
@@ -179,6 +185,7 @@
   <script src="../js/schedule.js"></script>
   <script src="../js/members.js"></script>
   <script src="../js/equipment.js"></script>
+  <script src="../js/accounting.js"></script>
   <script src="../js/bulletin.js"></script>
 
 </body>

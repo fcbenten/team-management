@@ -2884,6 +2884,369 @@
         console.warn('[SupabaseService.searchPlaces] warning:', err);
         return { success: false, configured: true, rateLimited: false, reason: '', suggestions: [] };
       }
+    },
+
+    // =========================================
+    // 会計・集金管理（年間費 / リーグ参加費 / 臨時集金・物販）
+    // =========================================
+
+    /**
+     * 会計管理画面の全データを取得 (Supabase Direct)
+     */
+    async getAccountingData(fiscalYear) {
+      const sb = getClient();
+      if (!sb) throw new Error('Supabase クライアントが利用できません。');
+
+      const targetYear = Number(fiscalYear) || new Date().getFullYear();
+
+      const [resMembers, resSettings, resPayments, resOrders, resOrderItems] = await Promise.all([
+        sb.from('members').select('member_id, name, number, role, avatar_url, is_past, is_suspended, member_type').order('number', { ascending: true, nullsFirst: false }),
+        sb.from('annual_fee_settings').select('*').order('fiscal_year', { ascending: false }),
+        sb.from('team_fee_payments').select('*').eq('fiscal_year', targetYear),
+        sb.from('merchandise_orders').select('*').order('created_at', { ascending: false }),
+        sb.from('merchandise_order_items').select('*').order('created_at', { ascending: true })
+      ]);
+
+      if (resMembers.error) throw resMembers.error;
+      if (resSettings.error) throw resSettings.error;
+      if (resPayments.error) throw resPayments.error;
+      if (resOrders.error) throw resOrders.error;
+      if (resOrderItems.error) throw resOrderItems.error;
+
+      const members = (resMembers.data || [])
+        .filter(m => {
+          const isSpecial = m.member_type === 'SPECIAL' || ['MBR-SPECIAL-GUEST', 'MBR-SPECIAL-OG', 'MBR-SPECIAL-NONE'].includes(m.member_id) || ['助っ人', 'OG', 'なし'].includes(m.name);
+          return !isSpecial;
+        })
+        .map(m => {
+          const isPast = !!m.is_past || m.member_type === 'PAST';
+          const isSuspended = !isPast && (!!m.is_suspended || m.member_type === 'SUSPENDED');
+          return {
+            memberId: m.member_id,
+            name: m.name,
+            number: (m.number !== null && m.number !== '' && !isNaN(m.number)) ? Number(m.number) : 999,
+            role: m.role || '',
+            avatarUrl: m.avatar_url || '',
+            isPast,
+            isSuspended
+          };
+        });
+
+      const allYearSettings = resSettings.data || [];
+      const curYear = new Date().getFullYear();
+      const yearSet = new Set([curYear - 1, curYear, curYear + 1, targetYear]);
+      allYearSettings.forEach(s => {
+        if (s && s.fiscal_year) yearSet.add(Number(s.fiscal_year));
+      });
+      const availableYears = Array.from(yearSet).sort((a, b) => b - a);
+
+      const foundSettings = allYearSettings.find(s => Number(s.fiscal_year) === targetYear);
+      const yearSettings = foundSettings || {
+        fiscal_year: targetYear,
+        monthly_amount: 0,
+        annual_lump_amount: 0,
+        league_fee_amount: 0,
+        notes: ''
+      };
+
+      return {
+        success: true,
+        fiscalYear: targetYear,
+        availableYears,
+        yearSettings,
+        allYearSettings,
+        feePayments: resPayments.data || [],
+        orders: resOrders.data || [],
+        orderItems: resOrderItems.data || [],
+        members
+      };
+    },
+
+    /**
+     * 年度別料金設定を保存
+     */
+    async saveAnnualFeeSettings(payload, actorMemberId) {
+      const sb = getClient();
+      if (!sb) throw new Error('Supabase クライアントが利用できません。');
+
+      const fiscalYear = Number(payload.fiscalYear);
+      if (!fiscalYear) throw new Error('対象年度が不正です。');
+
+      const record = {
+        fiscal_year: fiscalYear,
+        monthly_amount: Math.max(0, Number(payload.monthlyAmount) || 0),
+        annual_lump_amount: Math.max(0, Number(payload.annualLumpAmount) || 0),
+        league_fee_amount: Math.max(0, Number(payload.leagueFeeAmount) || 0),
+        notes: payload.notes ? String(payload.notes).trim() : '',
+        updated_by_member_id: actorMemberId || null,
+        updated_at: new Date().toISOString()
+      };
+
+      const { data, error } = await sb
+        .from('annual_fee_settings')
+        .upsert(record, { onConflict: 'fiscal_year' })
+        .select()
+        .single();
+      if (error) throw error;
+
+      return { success: true, settings: data };
+    },
+
+    /**
+     * 年間費（月次活動費 or リーグ参加費）の単一セルを更新
+     */
+    async saveTeamFeePayment(payload, actorMemberId) {
+      const sb = getClient();
+      if (!sb) throw new Error('Supabase クライアントが利用できません。');
+
+      const fiscalYear = Number(payload.fiscalYear);
+      const memberId = String(payload.memberId || '').trim();
+      const feeType = payload.feeType === 'LEAGUE' ? 'LEAGUE' : 'MONTHLY';
+      const feeMonth = feeType === 'LEAGUE' ? 0 : Number(payload.feeMonth);
+      const status = ['PAID', 'UNPAID', 'EXEMPT', 'NA'].includes(payload.status) ? payload.status : 'UNPAID';
+
+      if (!fiscalYear || !memberId) throw new Error('年度またはメンバー情報が不正です。');
+      if (feeType === 'MONTHLY' && (feeMonth < 1 || feeMonth > 12)) throw new Error('対象月が不正です。');
+
+      const suffix = feeType === 'LEAGUE' ? 'LEAGUE' : ('M' + String(feeMonth).padStart(2, '0'));
+      const paymentId = `FEE-${fiscalYear}-${memberId}-${suffix}`;
+
+      const record = {
+        payment_id: paymentId,
+        fiscal_year: fiscalYear,
+        member_id: memberId,
+        fee_type: feeType,
+        fee_month: feeMonth,
+        status: status,
+        is_lump_sum: feeType === 'MONTHLY' && status === 'PAID' ? Boolean(payload.isLumpSum) : false,
+        paid_date: status === 'PAID' ? (payload.paidDate || normalizeDateStr(new Date()) || null) : null,
+        notes: payload.notes ? String(payload.notes).trim() : '',
+        updated_by_member_id: actorMemberId || null,
+        updated_at: new Date().toISOString()
+      };
+
+      const { data, error } = await sb
+        .from('team_fee_payments')
+        .upsert(record, { onConflict: 'fiscal_year,member_id,fee_type,fee_month' })
+        .select()
+        .single();
+      if (error) throw error;
+
+      return { success: true, payment: data };
+    },
+
+    /**
+     * 年間一括払い（指定月の活動費を一括更新）
+     */
+    async saveAnnualLumpSumPayments(payload, actorMemberId) {
+      const sb = getClient();
+      if (!sb) throw new Error('Supabase クライアントが利用できません。');
+
+      const fiscalYear = Number(payload.fiscalYear);
+      const memberId = String(payload.memberId || '').trim();
+      const months = Array.isArray(payload.months) && payload.months.length > 0
+        ? payload.months.map(Number).filter(m => m >= 1 && m <= 12)
+        : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+      const status = ['PAID', 'UNPAID', 'EXEMPT', 'NA'].includes(payload.status) ? payload.status : 'PAID';
+      const isLumpSum = status === 'PAID' && payload.isLumpSum !== false;
+      const paidDate = status === 'PAID' ? (payload.paidDate || normalizeDateStr(new Date()) || null) : null;
+      const notes = payload.notes !== undefined ? String(payload.notes || '').trim() : (isLumpSum ? '年間一括' : '');
+
+      if (!fiscalYear || !memberId) throw new Error('年度またはメンバー情報が不正です。');
+
+      const nowIso = new Date().toISOString();
+      const records = months.map(m => ({
+        payment_id: `FEE-${fiscalYear}-${memberId}-M${String(m).padStart(2, '0')}`,
+        fiscal_year: fiscalYear,
+        member_id: memberId,
+        fee_type: 'MONTHLY',
+        fee_month: m,
+        status: status,
+        is_lump_sum: isLumpSum,
+        paid_date: paidDate,
+        notes: notes,
+        updated_by_member_id: actorMemberId || null,
+        updated_at: nowIso
+      }));
+
+      const { data, error } = await sb
+        .from('team_fee_payments')
+        .upsert(records, { onConflict: 'fiscal_year,member_id,fee_type,fee_month' })
+        .select();
+      if (error) throw error;
+
+      return { success: true, payments: data || [] };
+    },
+
+    /**
+     * 臨時集金・物販案件の作成・更新（対象メンバー明細同期＋新規依頼通知）
+     */
+    async saveMerchandiseOrder(payload, actorMemberId) {
+      const sb = getClient();
+      if (!sb) throw new Error('Supabase クライアントが利用できません。');
+
+      const title = String(payload.title || '').trim();
+      if (!title) throw new Error('件名を入力してください。');
+
+      const isNew = !payload.orderId;
+      const orderId = String(payload.orderId || '').trim() || ('ORD-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900));
+      const defaultAmount = Math.max(0, Number(payload.defaultAmount) || 0);
+      const trackDelivery = Boolean(payload.trackDelivery);
+      const dueDate = payload.dueDate ? normalizeDateStr(payload.dueDate) : null;
+
+      const orderRecord = {
+        order_id: orderId,
+        title: title.slice(0, 200),
+        category: String(payload.category || '物販').trim() || '物販',
+        default_amount: defaultAmount,
+        due_date: dueDate,
+        track_delivery: trackDelivery,
+        notes: payload.notes ? String(payload.notes).trim() : '',
+        is_closed: Boolean(payload.isClosed),
+        updated_at: new Date().toISOString()
+      };
+      if (isNew) {
+        orderRecord.created_by_member_id = actorMemberId || null;
+      }
+
+      const { data: savedOrder, error: ordErr } = await sb
+        .from('merchandise_orders')
+        .upsert(orderRecord, { onConflict: 'order_id' })
+        .select()
+        .single();
+      if (ordErr) throw ordErr;
+
+      const selectedMemberIds = Array.isArray(payload.memberIds)
+        ? Array.from(new Set(payload.memberIds.map(id => String(id || '').trim()).filter(Boolean)))
+        : [];
+      const memberDetailsMap = payload.memberDetailsMap || {};
+
+      const { data: existingItems, error: exErr } = await sb
+        .from('merchandise_order_items')
+        .select('*')
+        .eq('order_id', orderId);
+      if (exErr) throw exErr;
+
+      const existingByMember = {};
+      (existingItems || []).forEach(it => {
+        existingByMember[it.member_id] = it;
+      });
+
+      const toDeleteIds = (existingItems || [])
+        .filter(it => !selectedMemberIds.includes(it.member_id))
+        .map(it => it.item_id);
+
+      if (toDeleteIds.length > 0) {
+        const { error: delErr } = await sb
+          .from('merchandise_order_items')
+          .delete()
+          .in('item_id', toDeleteIds);
+        if (delErr) throw delErr;
+      }
+
+      const newlyAddedMemberIds = [];
+      const upsertItems = selectedMemberIds.map(mId => {
+        const prev = existingByMember[mId];
+        const custom = memberDetailsMap[mId] || {};
+        if (!prev) newlyAddedMemberIds.push(mId);
+
+        const itemAmt = custom.amount !== undefined && custom.amount !== ''
+          ? Math.max(0, Number(custom.amount) || 0)
+          : (prev ? prev.amount : defaultAmount);
+
+        return {
+          item_id: prev ? prev.item_id : ('ORDI-' + orderId + '-' + mId),
+          order_id: orderId,
+          member_id: mId,
+          item_detail: custom.itemDetail !== undefined ? String(custom.itemDetail || '').trim() : (prev ? (prev.item_detail || '') : ''),
+          amount: itemAmt,
+          payment_status: prev ? prev.payment_status : 'UNPAID',
+          paid_date: prev ? prev.paid_date : null,
+          delivery_status: trackDelivery ? (prev && prev.delivery_status && prev.delivery_status !== 'NA' ? prev.delivery_status : 'PENDING') : 'NA',
+          delivered_date: trackDelivery ? (prev ? prev.delivered_date : null) : null,
+          notes: prev ? (prev.notes || '') : '',
+          updated_at: new Date().toISOString()
+        };
+      });
+
+      let savedItems = [];
+      if (upsertItems.length > 0) {
+        const { data: upData, error: upErr } = await sb
+          .from('merchandise_order_items')
+          .upsert(upsertItems, { onConflict: 'order_id,member_id' })
+          .select();
+        if (upErr) throw upErr;
+        savedItems = upData || [];
+      }
+
+      // 新規作成・追加対象メンバーへ支払い依頼お知らせを送信（ルール制御あり）
+      if (newlyAddedMemberIds.length > 0 && window.SupabaseNotificationService && typeof window.SupabaseNotificationService.emitAppEvent === 'function') {
+        const amtText = defaultAmount > 0 ? `（${defaultAmount.toLocaleString()}円）` : '';
+        const dueText = dueDate ? ` 期限: ${dueDate}` : '';
+        Promise.allSettled(
+          newlyAddedMemberIds.map(mId =>
+            window.SupabaseNotificationService.emitAppEvent({
+              ruleKey: 'accounting_request_create',
+              title: `支払い依頼: ${title}${amtText}`,
+              body: `会計画面より支払い状況を確認してください。${dueText}`.trim(),
+              targetTab: 'accounting',
+              targetId: orderId,
+              targetMemberId: mId,
+              actorMemberId: actorMemberId || null
+            })
+          )
+        ).catch(() => {});
+      }
+
+      return { success: true, order: savedOrder, items: savedItems };
+    },
+
+    /**
+     * 臨時集金・物販案件を削除
+     */
+    async deleteMerchandiseOrder(orderId) {
+      const sb = getClient();
+      if (!sb) throw new Error('Supabase クライアントが利用できません。');
+      if (!orderId) throw new Error('案件IDが不正です。');
+
+      const { error } = await sb.from('merchandise_orders').delete().eq('order_id', orderId);
+      if (error) throw error;
+      return { success: true };
+    },
+
+    /**
+     * 臨時集金・物販の個人明細（支払・受渡・金額・メモ）を更新
+     */
+    async saveMerchandiseOrderItem(payload) {
+      const sb = getClient();
+      if (!sb) throw new Error('Supabase クライアントが利用できません。');
+
+      const itemId = String(payload.itemId || '').trim();
+      const orderId = String(payload.orderId || '').trim();
+      const memberId = String(payload.memberId || '').trim();
+      if (!itemId && (!orderId || !memberId)) throw new Error('明細IDが不正です。');
+
+      const record = {
+        item_id: itemId || ('ORDI-' + orderId + '-' + memberId),
+        order_id: orderId,
+        member_id: memberId,
+        item_detail: payload.itemDetail !== undefined ? String(payload.itemDetail || '').trim() : '',
+        amount: Math.max(0, Number(payload.amount) || 0),
+        payment_status: ['PAID', 'UNPAID', 'EXEMPT'].includes(payload.paymentStatus) ? payload.paymentStatus : 'UNPAID',
+        paid_date: payload.paymentStatus === 'PAID' ? (payload.paidDate || normalizeDateStr(new Date()) || null) : null,
+        delivery_status: ['PENDING', 'DELIVERED', 'NA'].includes(payload.deliveryStatus) ? payload.deliveryStatus : 'NA',
+        delivered_date: payload.deliveryStatus === 'DELIVERED' ? (payload.deliveredDate || normalizeDateStr(new Date()) || null) : null,
+        notes: payload.notes ? String(payload.notes).trim() : '',
+        updated_at: new Date().toISOString()
+      };
+
+      const { data, error } = await sb
+        .from('merchandise_order_items')
+        .upsert(record, { onConflict: 'order_id,member_id' })
+        .select()
+        .single();
+      if (error) throw error;
+      return { success: true, item: data };
     }
   };
 

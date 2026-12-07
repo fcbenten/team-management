@@ -1,0 +1,414 @@
+<!-- =========================================
+     会計・集金管理画面（全員閲覧可 / 代表・副代表のみ登録・更新可）
+     ========================================= -->
+<div id="tab-accounting" class="content-area">
+  <div class="tab-loading-placeholder"><div class="loading">会計データを読み込み中...</div></div>
+  <div class="tab-main-content hidden">
+
+    <!-- サブタブ切替（年間費 / 臨時集金・物販） -->
+    <div class="accounting-subtabs-wrap mb-16">
+      <div class="accounting-subtabs">
+        <button type="button" id="accSubTabAnnual" class="sub-tab active" onclick="switchAccountingSubTab('annual')">
+          <span class="material-symbols-outlined">calendar_month</span>
+          <span>年間費（活動費・リーグ費）</span>
+        </button>
+        <button type="button" id="accSubTabOrders" class="sub-tab" onclick="switchAccountingSubTab('orders')">
+          <span class="material-symbols-outlined">shopping_bag</span>
+          <span>臨時集金・物販</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- =========================================
+         1. 年間費パネル（活動費 1〜12月 ＋ リーグ参加費）
+         ========================================= -->
+    <div id="accPanelAnnual" class="accounting-panel">
+      <!-- 年度選択・金額設定・サマリー -->
+      <div class="card-box mb-16 accounting-header-card">
+        <div class="accounting-header-top">
+          <div class="accounting-year-group">
+            <label class="accounting-year-label" for="accountingYearSelect">対象年度</label>
+            <select id="accountingYearSelect" class="filter-select accounting-year-select" onchange="onAccountingYearChange()"></select>
+          </div>
+          <div class="accounting-header-actions hidden" id="accAnnualAdminActions">
+            <button type="button" class="btn-outline acc-settings-btn" onclick="openAnnualFeeSettingsModal()">
+              <span class="material-symbols-outlined">tune</span>
+              <span>年度料金設定</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 年度設定料金チップ -->
+        <div class="accounting-rate-pills" id="accRatePills">
+          <div class="stat-pill"><span class="stat-pill-label">活動費（月額）</span><span id="accRateMonthly" class="stat-pill-val">未設定</span></div>
+          <div class="stat-pill"><span class="stat-pill-label">活動費（年間一括）</span><span id="accRateLump" class="stat-pill-val">未設定</span></div>
+          <div class="stat-pill"><span class="stat-pill-label">リーグ参加費</span><span id="accRateLeague" class="stat-pill-val">未設定</span></div>
+        </div>
+
+        <!-- 納入サマリー（進捗人数ベース） -->
+        <div class="accounting-summary-bar" id="accAnnualSummary">
+          <span class="acc-summary-item">現役メンバー: <strong id="accSumTotalMembers">0名</strong></span>
+          <span class="acc-summary-sep">|</span>
+          <span class="acc-summary-item">年間一括: <strong id="accSumLumpMembers">0名</strong></span>
+          <span class="acc-summary-sep">|</span>
+          <span class="acc-summary-item">リーグ費済: <strong id="accSumLeaguePaid">0名</strong></span>
+          <span class="acc-summary-sep">|</span>
+          <span class="acc-summary-item acc-summary-unpaid">未払いあり: <strong id="accSumUnpaidMembers">0名</strong></span>
+        </div>
+      </div>
+
+      <!-- 絞り込み・検索 -->
+      <div class="card-box filter-box mb-16">
+        <div class="filter-row">
+          <div class="form-group mb-0 filter-select-group">
+            <select id="accAnnualFilterSelect" class="filter-select" onchange="renderAccountingAnnualList()">
+              <option value="all">すべてのメンバー</option>
+              <option value="unpaid">未払いありのみ</option>
+              <option value="lump">年間一括払いのみ</option>
+              <option value="league_unpaid">リーグ参加費 未払いのみ</option>
+            </select>
+          </div>
+          <div class="form-group mb-0 filter-search-group flex-1">
+            <span class="material-symbols-outlined filter-search-icon">search</span>
+            <input type="text" id="accAnnualSearchInput" class="filter-search-input" placeholder="メンバー名・背番号で検索..." oninput="renderAccountingAnnualList()">
+          </div>
+        </div>
+      </div>
+
+      <!-- 権限案内（代表・副代表向け） -->
+      <div id="accAnnualAdminHint" class="acc-admin-hint hidden mb-12">
+        <span class="material-symbols-outlined">touch_app</span>
+        <span>月・リーグ費バッジをタップで「支払済 ⇄ 未払」を切替、鉛筆アイコンで対象外・免除設定や日付メモを編集できます。</span>
+      </div>
+
+      <!-- メンバー別 年間費カード一覧 -->
+      <div id="accAnnualList" class="acc-annual-list"></div>
+      <div id="accAnnualEmptyState" class="card-box text-center p-24 text-muted hidden">
+        <span class="material-symbols-outlined text-4xl mb-8 text-gray-400">payments</span>
+        <div class="font-bold">該当するメンバーがいません</div>
+        <div class="text-xs text-muted mt-4">絞り込み条件を変更してください</div>
+      </div>
+    </div>
+
+    <!-- =========================================
+         2. 臨時集金・物販パネル（ユニ代・突発支払い）
+         ========================================= -->
+    <div id="accPanelOrders" class="accounting-panel hidden">
+      <div class="card-box filter-box mb-16">
+        <div class="acc-orders-toolbar">
+          <div class="filter-row flex-1">
+            <div class="form-group mb-0 filter-select-group">
+              <select id="accOrdersFilterSelect" class="filter-select" onchange="renderAccountingOrdersList()">
+                <option value="active">進行中の案件</option>
+                <option value="all">すべての案件</option>
+                <option value="closed">完了・クローズ済み</option>
+              </select>
+            </div>
+            <div class="form-group mb-0 filter-search-group flex-1">
+              <span class="material-symbols-outlined filter-search-icon">search</span>
+              <input type="text" id="accOrdersSearchInput" class="filter-search-input" placeholder="件名・備考で検索..." oninput="renderAccountingOrdersList()">
+            </div>
+          </div>
+          <button type="button" id="btnCreateAccountingOrder" class="btn-primary-action acc-create-order-btn hidden" onclick="openAccountingOrderEditModal()">
+            <span class="material-symbols-outlined">add_circle</span>
+            <span>支払い依頼を作成</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="accOrdersList" class="acc-orders-list"></div>
+      <div id="accOrdersEmptyState" class="card-box text-center p-24 text-muted hidden">
+        <span class="material-symbols-outlined text-4xl mb-8 text-gray-400">receipt_long</span>
+        <div class="font-bold">臨時集金・物販の案件がありません</div>
+        <div class="text-xs text-muted mt-4">ユニフォーム代や突発の支払い依頼がある場合に登録されます</div>
+      </div>
+    </div>
+
+  </div> <!-- /tab-main-content -->
+</div> <!-- /tab-accounting -->
+
+<!-- =========================================
+     モーダル1: 年度料金設定（代表・副代表のみ）
+     ========================================= -->
+<div id="accFeeSettingsModal" class="modal-overlay" onclick="closeAccModalOnBackdrop(event, 'accFeeSettingsModal')">
+  <div class="modal-content acc-modal-content" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title font-bold" id="accFeeSettingsModalTitle">年度料金設定</div>
+      <button type="button" class="modal-close" onclick="closeModalById('accFeeSettingsModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="accFeeSettingsForm" onsubmit="event.preventDefault(); handleSaveAnnualFeeSettings(); return false;">
+        <input type="hidden" id="accSetYear" value="">
+        <div class="form-group mb-12">
+          <label class="form-label" for="accSetMonthlyAmount">活動費（都度・月額） <span class="text-xs text-muted font-normal">（円）</span></label>
+          <input type="number" id="accSetMonthlyAmount" class="form-input" min="0" step="100" placeholder="例: 2000">
+        </div>
+        <div class="form-group mb-12">
+          <label class="form-label" for="accSetLumpAmount">活動費（年間一括払い） <span class="text-xs text-muted font-normal">（円）</span></label>
+          <input type="number" id="accSetLumpAmount" class="form-input" min="0" step="100" placeholder="例: 20000">
+        </div>
+        <div class="form-group mb-12">
+          <label class="form-label" for="accSetLeagueAmount">リーグ参加費 <span class="text-xs text-muted font-normal">（円）</span></label>
+          <input type="number" id="accSetLeagueAmount" class="form-input" min="0" step="100" placeholder="例: 25000">
+        </div>
+        <div class="form-group mb-12">
+          <label class="form-label" for="accSetNotes">年度メモ <span class="text-xs text-muted font-normal">（任意・振込先やルール等）</span></label>
+          <textarea id="accSetNotes" class="form-input" rows="2" placeholder="例: 年間一括は3月末まで受付"></textarea>
+        </div>
+        <div id="accFeeSettingsStatus" class="form-status-msg hidden"></div>
+      </form>
+    </div>
+    <div class="modal-footer acc-modal-footer-right">
+      <button type="button" class="btn-cancel-action" onclick="closeModalById('accFeeSettingsModal')">キャンセル</button>
+      <button type="button" id="btnSaveAccSettings" class="btn-primary-action" onclick="handleSaveAnnualFeeSettings()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================
+     モーダル2: メンバー別 年間費詳細・一括・免除/対象外編集（代表・副代表のみ）
+     ========================================= -->
+<div id="accAnnualMemberModal" class="modal-overlay" onclick="closeAccModalOnBackdrop(event, 'accAnnualMemberModal')">
+  <div class="modal-content acc-modal-content acc-modal-wide" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title font-bold" id="accAnnualMemberModalTitle">年間費の編集</div>
+      <button type="button" class="modal-close" onclick="closeModalById('accAnnualMemberModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="accMemEditMemberId" value="">
+      <input type="hidden" id="accMemEditYear" value="">
+
+      <div class="acc-lump-action-box mb-16">
+        <div class="acc-lump-action-title">一括操作</div>
+        <div class="acc-lump-action-btns">
+          <button type="button" class="btn-primary-action acc-btn-sm" onclick="applyModalLumpSumAll()">
+            <span class="material-symbols-outlined">done_all</span>
+            <span>全月（1〜12月）年間一括払いにする</span>
+          </button>
+          <button type="button" class="btn-outline acc-btn-sm" onclick="applyModalRangeStartPaid()">
+            <span>加入月〜12月を支払済にする</span>
+          </button>
+          <button type="button" class="btn-outline acc-btn-sm" onclick="applyModalClearAllUnpaid()">
+            <span>全月を未払いにリセット</span>
+          </button>
+        </div>
+        <div class="acc-range-helper mt-8">
+          <label for="accMemStartMonth" class="text-xs text-muted">途中加入・対象開始月指定:</label>
+          <select id="accMemStartMonth" class="filter-select acc-month-start-select">
+            <option value="1">1月</option><option value="2">2月</option><option value="3">3月</option>
+            <option value="4">4月</option><option value="5">5月</option><option value="6">6月</option>
+            <option value="7">7月</option><option value="8">8月</option><option value="9">9月</option>
+            <option value="10">10月</option><option value="11">11月</option><option value="12">12月</option>
+          </select>
+          <button type="button" class="btn-outline acc-btn-xs" onclick="applyModalPreJoinNa()">開始月より前を「対象外」</button>
+        </div>
+      </div>
+
+      <div class="acc-mem-grid" id="accMemEditGrid">
+        <!-- JSで 1〜12月 ＋ リーグ参加費 のセレクトを生成 -->
+      </div>
+
+      <div class="form-group mt-12 mb-0">
+        <label class="form-label" for="accMemEditNotes">共通メモ（一括入金日・休部理由等）</label>
+        <input type="text" id="accMemEditNotes" class="form-input" placeholder="例: 4/10 年間一括振込済">
+      </div>
+      <div id="accAnnualMemberStatus" class="form-status-msg hidden mt-12"></div>
+    </div>
+    <div class="modal-footer acc-modal-footer-right">
+      <button type="button" class="btn-cancel-action" onclick="closeModalById('accAnnualMemberModal')">キャンセル</button>
+      <button type="button" id="btnSaveAccAnnualMember" class="btn-primary-action" onclick="handleSaveAnnualMemberDetail()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================
+     モーダル3: 臨時集金・物販 案件作成・編集（代表・副代表のみ）
+     ========================================= -->
+<div id="accOrderEditModal" class="modal-overlay" onclick="closeAccModalOnBackdrop(event, 'accOrderEditModal')">
+  <div class="modal-content acc-modal-content acc-modal-wide" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title font-bold" id="accOrderEditModalTitle">支払い依頼の作成</div>
+      <button type="button" class="modal-close" onclick="closeModalById('accOrderEditModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="accOrderEditForm" onsubmit="event.preventDefault(); handleSaveAccountingOrder(); return false;">
+        <input type="hidden" id="accOrderIdInput" value="">
+
+        <div class="form-row mb-12">
+          <div class="form-group mb-0 flex-1">
+            <label class="form-label" for="accOrderCategoryInput">種別 <span class="badge-required">必須</span></label>
+            <select id="accOrderCategoryInput" class="form-input" required>
+              <option value="" disabled selected>---</option>
+              <option value="ユニフォーム">ユニフォーム</option>
+              <option value="物販">物販</option>
+              <option value="大会・イベント">大会・イベント</option>
+              <option value="その他">その他</option>
+            </select>
+          </div>
+          <div class="form-group mb-0 flex-1">
+            <label class="form-label" for="accOrderAmountInput">基本金額（円） <span class="badge-required">必須</span></label>
+            <input type="number" id="accOrderAmountInput" class="form-input" min="0" step="100" placeholder="例: 5500" required>
+          </div>
+        </div>
+
+        <div class="form-group mb-12">
+          <label class="form-label" for="accOrderTitleInput">件名 <span class="badge-required">必須</span></label>
+          <input type="text" id="accOrderTitleInput" class="form-input" placeholder="例: 2026 長袖ユニフォーム追加発注" maxlength="100" required>
+        </div>
+
+        <div class="form-row mb-12">
+          <div class="form-group mb-0 flex-1">
+            <label class="form-label" for="accOrderDueDateInput">支払期限 <span class="text-xs text-muted font-normal">（任意）</span></label>
+            <input type="date" id="accOrderDueDateInput" class="form-input">
+          </div>
+          <div class="form-group mb-0 flex-1 acc-checkbox-align">
+            <label class="checkbox-label cursor-pointer">
+              <input type="checkbox" id="accOrderTrackDeliveryCheck">
+              <span>現物の受渡（受取済）も分けて管理する</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group mb-12">
+          <label class="form-label" for="accOrderNotesInput">説明・メモ <span class="text-xs text-muted font-normal">（任意）</span></label>
+          <textarea id="accOrderNotesInput" class="form-input" rows="2" placeholder="サイズ指定や振込先などの連絡事項"></textarea>
+        </div>
+
+        <div class="form-group mb-12" id="accOrderClosedRow">
+          <label class="checkbox-label cursor-pointer">
+            <input type="checkbox" id="accOrderClosedCheck">
+            <span>この案件を完了（クローズ）にする</span>
+          </label>
+        </div>
+
+        <div class="form-group mb-0">
+          <div class="acc-target-members-header">
+            <label class="form-label mb-0">対象メンバー <span class="badge-required">必須</span></label>
+            <div class="acc-target-quick-btns">
+              <button type="button" class="btn-outline acc-btn-xs" onclick="selectAccountingOrderMembers('active')">現役全員</button>
+              <button type="button" class="btn-outline acc-btn-xs" onclick="selectAccountingOrderMembers('none')">全解除</button>
+            </div>
+          </div>
+          <div id="accOrderMembersChecklist" class="acc-members-checklist"></div>
+        </div>
+
+        <div id="accOrderEditStatus" class="form-status-msg hidden mt-12"></div>
+      </form>
+    </div>
+    <div class="modal-footer acc-modal-footer-split">
+      <div>
+        <button type="button" id="btnDeleteAccOrder" class="btn-equipment-danger-link hidden" onclick="handleDeleteAccountingOrder()">
+          <span class="material-symbols-outlined">delete</span>
+          <span>案件を削除</span>
+        </button>
+      </div>
+      <div class="acc-modal-footer-right">
+        <button type="button" class="btn-cancel-action" onclick="closeModalById('accOrderEditModal')">キャンセル</button>
+        <button type="button" id="btnSaveAccOrder" class="btn-primary-action" onclick="handleSaveAccountingOrder()">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================
+     モーダル4: 臨時集金・物販 案件詳細（全員閲覧可 / 管理者は支払・受渡更新可）
+     ========================================= -->
+<div id="accOrderDetailModal" class="modal-overlay" onclick="closeAccModalOnBackdrop(event, 'accOrderDetailModal')">
+  <div class="modal-content acc-modal-content acc-modal-wide" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="acc-detail-header-left">
+        <span id="accDetailCatBadge" class="category-badge badge-other"></span>
+        <div class="modal-title font-bold" id="accDetailTitle">案件詳細</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closeModalById('accOrderDetailModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="acc-detail-meta" id="accDetailMeta"></div>
+      <div id="accDetailNotes" class="acc-detail-notes hidden"></div>
+
+      <div class="acc-detail-progress-bar" id="accDetailProgress"></div>
+
+      <div id="accDetailItemsList" class="acc-detail-items-list"></div>
+    </div>
+    <div class="modal-footer acc-modal-footer-split">
+      <div>
+        <button type="button" id="btnEditOrderFromDetail" class="btn-outline acc-btn-sm hidden" onclick="openEditOrderFromDetail()">
+          <span class="material-symbols-outlined">edit</span>
+          <span>案件設定・対象者を編集</span>
+        </button>
+      </div>
+      <div class="acc-modal-footer-right">
+        <button type="button" class="btn-cancel-action" onclick="closeModalById('accOrderDetailModal')">閉じる</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================
+     モーダル5: 臨時集金・物販 個人明細編集（代表・副代表のみ）
+     ========================================= -->
+<div id="accOrderItemModal" class="modal-overlay" onclick="closeAccModalOnBackdrop(event, 'accOrderItemModal')">
+  <div class="modal-content acc-modal-content" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title font-bold" id="accOrderItemModalTitle">個人明細の編集</div>
+      <button type="button" class="modal-close" onclick="closeModalById('accOrderItemModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="accOrderItemForm" onsubmit="event.preventDefault(); handleSaveOrderItemDetail(); return false;">
+        <input type="hidden" id="accItemEditId" value="">
+        <input type="hidden" id="accItemEditOrderId" value="">
+        <input type="hidden" id="accItemEditMemberId" value="">
+
+        <div class="form-row mb-12">
+          <div class="form-group mb-0 flex-1">
+            <label class="form-label" for="accItemDetailInput">品目・サイズ等の詳細</label>
+            <input type="text" id="accItemDetailInput" class="form-input" placeholder="例: Lサイズ / #10">
+          </div>
+          <div class="form-group mb-0 flex-1">
+            <label class="form-label" for="accItemAmountInput">請求金額（円）</label>
+            <input type="number" id="accItemAmountInput" class="form-input" min="0" step="100">
+          </div>
+        </div>
+
+        <div class="form-row mb-12">
+          <div class="form-group mb-0 flex-1">
+            <label class="form-label" for="accItemPayStatusSelect">支払状況</label>
+            <select id="accItemPayStatusSelect" class="form-input">
+              <option value="UNPAID">未払</option>
+              <option value="PAID">支払済</option>
+              <option value="EXEMPT">免除・取消</option>
+            </select>
+          </div>
+          <div class="form-group mb-0 flex-1">
+            <label class="form-label" for="accItemPaidDateInput">支払日</label>
+            <input type="date" id="accItemPaidDateInput" class="form-input">
+          </div>
+        </div>
+
+        <div class="form-row mb-12" id="accItemDeliveryRow">
+          <div class="form-group mb-0 flex-1">
+            <label class="form-label" for="accItemDelStatusSelect">受渡状況</label>
+            <select id="accItemDelStatusSelect" class="form-input">
+              <option value="PENDING">未受取</option>
+              <option value="DELIVERED">受渡済</option>
+            </select>
+          </div>
+          <div class="form-group mb-0 flex-1">
+            <label class="form-label" for="accItemDelDateInput">受渡日</label>
+            <input type="date" id="accItemDelDateInput" class="form-input">
+          </div>
+        </div>
+
+        <div class="form-group mb-0">
+          <label class="form-label" for="accItemNotesInput">備考</label>
+          <input type="text" id="accItemNotesInput" class="form-input" placeholder="例: PayPayにて受領">
+        </div>
+        <div id="accOrderItemStatusMsg" class="form-status-msg hidden mt-12"></div>
+      </form>
+    </div>
+    <div class="modal-footer acc-modal-footer-right">
+      <button type="button" class="btn-cancel-action" onclick="closeModalById('accOrderItemModal')">キャンセル</button>
+      <button type="button" id="btnSaveAccOrderItem" class="btn-primary-action" onclick="handleSaveOrderItemDetail()">保存</button>
+    </div>
+  </div>
+</div>

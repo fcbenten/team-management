@@ -11,6 +11,7 @@
     bulletin_comment: { label: '投稿コメント', icon: 'chat_bubble_outline' },
     results: { label: '試合記録', icon: 'sports_soccer' },
     equipment: { label: '備品管理', icon: 'inventory_2' },
+    accounting: { label: '会計・集金', icon: 'payments' },
     reminder: { label: 'リマインド', icon: 'alarm' },
     system: { label: 'システム管理', icon: 'admin_panel_settings' }
   };
@@ -20,6 +21,7 @@
     bulletin: 'article',
     results: 'sports_soccer',
     equipment: 'inventory_2',
+    accounting: 'payments',
     notifications: 'admin_panel_settings',
     home: 'notifications'
   };
@@ -287,6 +289,22 @@
         rowEl.classList.add('is-deep-link-highlight');
         setTimeout(() => rowEl.classList.remove('is-deep-link-highlight'), 2600);
       }
+      return;
+    }
+
+    if (tab === 'accounting') {
+      if (typeof window.switchAccountingSubTab === 'function') {
+        window.switchAccountingSubTab('orders');
+      }
+      if (typeof window.openAccountingOrderDetailModal === 'function') {
+        const ord = ((window.accountingState && window.accountingState.orders) || []).find(o => o.order_id === cleanId);
+        if (ord) {
+          window.openAccountingOrderDetailModal(cleanId);
+        } else if (typeof window.initAccountingView === 'function') {
+          if (window.accountingState) window.accountingState.pendingOpenOrderId = cleanId;
+          window.initAccountingView(true);
+        }
+      }
     }
   }
   window.navigateToAnnouncementTarget = navigateToAnnouncementTarget;
@@ -426,7 +444,7 @@
     }
 
     const grouped = {};
-    const groupOrder = ['schedule', 'bulletin', 'bulletin_comment', 'results', 'equipment', 'reminder', 'system'];
+    const groupOrder = ['schedule', 'bulletin', 'bulletin_comment', 'results', 'equipment', 'accounting', 'reminder', 'system'];
     cachedRulesList.forEach(rule => {
       const cat = rule.category || 'system';
       if (!grouped[cat]) grouped[cat] = [];

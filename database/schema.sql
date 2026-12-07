@@ -258,8 +258,10 @@ VALUES
     ('equipment_create', 'equipment', '備品追加', '新しい備品が台帳に追加された時（現役全員）', TRUE, TRUE, FALSE, NULL, NULL, 110),
     ('equipment_assign', 'equipment', '保管担当アサイン', '備品の保管担当者に割り当てられた時（担当本人）', TRUE, TRUE, FALSE, NULL, NULL, 120),
     ('equipment_delete', 'equipment', '備品削除', '備品が台帳から削除された時（現役全員）', TRUE, TRUE, FALSE, NULL, NULL, 130),
+    ('accounting_request_create', 'accounting', '新規支払い依頼', '臨時集金・物販などの新しい支払い依頼が登録された時（対象メンバー）', TRUE, TRUE, FALSE, NULL, NULL, 135),
     ('reminder_attendance', 'reminder', '出欠未回答リマインド', '開催前の指定タイミングに出欠未入力のメンバーへ通知', TRUE, TRUE, TRUE, 1, 9, 140),
     ('reminder_equipment_duty', 'reminder', '備品当番リマインド', '開催前日の指定時刻に当番メンバーへ持参通知', TRUE, TRUE, TRUE, 1, 9, 150),
+    ('reminder_fee_unpaid', 'reminder', '未払いリマインド（要検討）', '定期実行による活動費・臨時集金の未払い通知（※送信タイミング条件は要検討）', TRUE, FALSE, FALSE, 1, 9, 155),
     ('system_error_alert', 'system', 'システムエラー通知', '想定外システムエラー検知時に代表へ通知', TRUE, TRUE, TRUE, NULL, NULL, 160)
 ON CONFLICT (rule_key) DO NOTHING;
 
@@ -472,3 +474,100 @@ $$;
 
 REVOKE ALL ON FUNCTION public.consume_places_api_quota(TEXT, TEXT, INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.consume_places_api_quota(TEXT, TEXT, INTEGER, INTEGER) TO service_role;
+
+-- ==============================================================================
+-- 16〜19. 会計・集金管理テーブル群（年度料金・年間費/リーグ参加費・臨時集金/物販）
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.annual_fee_settings (
+    fiscal_year INTEGER PRIMARY KEY,
+    monthly_amount INTEGER NOT NULL DEFAULT 0,
+    annual_lump_amount INTEGER NOT NULL DEFAULT 0,
+    league_fee_amount INTEGER NOT NULL DEFAULT 0,
+    notes TEXT,
+    updated_by_member_id VARCHAR(50) REFERENCES public.members(member_id) ON DELETE SET NULL,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.team_fee_payments (
+    payment_id VARCHAR(80) PRIMARY KEY,
+    fiscal_year INTEGER NOT NULL,
+    member_id VARCHAR(50) NOT NULL REFERENCES public.members(member_id) ON DELETE CASCADE,
+    fee_type VARCHAR(20) NOT NULL, -- 'MONTHLY' | 'LEAGUE'
+    fee_month INTEGER NOT NULL DEFAULT 0, -- 1..12 ('MONTHLY') / 0 ('LEAGUE')
+    status VARCHAR(20) NOT NULL DEFAULT 'UNPAID', -- 'PAID' | 'UNPAID' | 'EXEMPT' | 'NA'
+    is_lump_sum BOOLEAN NOT NULL DEFAULT FALSE,
+    paid_date VARCHAR(20),
+    notes TEXT,
+    updated_by_member_id VARCHAR(50) REFERENCES public.members(member_id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT uq_team_fee_member_period UNIQUE (fiscal_year, member_id, fee_type, fee_month)
+);
+
+CREATE TABLE IF NOT EXISTS public.merchandise_orders (
+    order_id VARCHAR(60) PRIMARY KEY,
+    title VARCHAR(200) NOT NULL,
+    category VARCHAR(40) NOT NULL DEFAULT '物販',
+    default_amount INTEGER NOT NULL DEFAULT 0,
+    due_date VARCHAR(20),
+    track_delivery BOOLEAN NOT NULL DEFAULT FALSE,
+    notes TEXT,
+    is_closed BOOLEAN NOT NULL DEFAULT FALSE,
+    created_by_member_id VARCHAR(50) REFERENCES public.members(member_id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.merchandise_order_items (
+    item_id VARCHAR(80) PRIMARY KEY,
+    order_id VARCHAR(60) NOT NULL REFERENCES public.merchandise_orders(order_id) ON DELETE CASCADE,
+    member_id VARCHAR(50) NOT NULL REFERENCES public.members(member_id) ON DELETE CASCADE,
+    item_detail VARCHAR(200),
+    amount INTEGER NOT NULL DEFAULT 0,
+    payment_status VARCHAR(20) NOT NULL DEFAULT 'UNPAID', -- 'PAID' | 'UNPAID' | 'EXEMPT'
+    paid_date VARCHAR(20),
+    delivery_status VARCHAR(20) NOT NULL DEFAULT 'PENDING', -- 'PENDING' | 'DELIVERED' | 'NA'
+    delivered_date VARCHAR(20),
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT uq_merch_order_member UNIQUE (order_id, member_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_team_fee_payments_year ON public.team_fee_payments(fiscal_year, member_id);
+CREATE INDEX IF NOT EXISTS idx_merch_order_items_order ON public.merchandise_order_items(order_id);
+CREATE INDEX IF NOT EXISTS idx_merch_order_items_member ON public.merchandise_order_items(member_id);
+
+ALTER TABLE public.annual_fee_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.team_fee_payments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.merchandise_orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.merchandise_order_items ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow anon full access" ON public.annual_fee_settings;
+CREATE POLICY "Allow anon full access" ON public.annual_fee_settings FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow anon full access" ON public.team_fee_payments;
+CREATE POLICY "Allow anon full access" ON public.team_fee_payments FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow anon full access" ON public.merchandise_orders;
+CREATE POLICY "Allow anon full access" ON public.merchandise_orders FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow anon full access" ON public.merchandise_order_items;
+CREATE POLICY "Allow anon full access" ON public.merchandise_order_items FOR ALL USING (true) WITH CHECK (true);
+
+DROP TRIGGER IF EXISTS trg_annual_fee_settings_updated_at ON public.annual_fee_settings;
+CREATE TRIGGER trg_annual_fee_settings_updated_at BEFORE UPDATE ON public.annual_fee_settings FOR EACH ROW EXECUTE FUNCTION public.update_timestamp();
+
+DROP TRIGGER IF EXISTS trg_team_fee_payments_updated_at ON public.team_fee_payments;
+CREATE TRIGGER trg_team_fee_payments_updated_at BEFORE UPDATE ON public.team_fee_payments FOR EACH ROW EXECUTE FUNCTION public.update_timestamp();
+
+DROP TRIGGER IF EXISTS trg_merchandise_orders_updated_at ON public.merchandise_orders;
+CREATE TRIGGER trg_merchandise_orders_updated_at BEFORE UPDATE ON public.merchandise_orders FOR EACH ROW EXECUTE FUNCTION public.update_timestamp();
+
+DROP TRIGGER IF EXISTS trg_merchandise_order_items_updated_at ON public.merchandise_order_items;
+CREATE TRIGGER trg_merchandise_order_items_updated_at BEFORE UPDATE ON public.merchandise_order_items FOR EACH ROW EXECUTE FUNCTION public.update_timestamp();
+
+-- 初期年度料金レコード（現在年度プレースホルダー）
+INSERT INTO public.annual_fee_settings (fiscal_year, monthly_amount, annual_lump_amount, league_fee_amount, notes)
+VALUES (2026, 0, 0, 25000, '')
+ON CONFLICT (fiscal_year) DO NOTHING;

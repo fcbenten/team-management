@@ -150,7 +150,7 @@
         tab = sessionStorage.getItem('fcb_active_tab') || '';
       } catch (e) {}
     }
-    const validTabs = ['home', 'schedule', 'results', 'bulletin', 'ranking', 'personal', 'equipment', 'members', 'notifications'];
+    const validTabs = ['home', 'schedule', 'results', 'bulletin', 'ranking', 'personal', 'equipment', 'accounting', 'members', 'notifications'];
     if (!validTabs.includes(tab)) {
       return 'home';
     }
@@ -632,6 +632,7 @@
             } catch (e) {}
             hideLoginScreen();
             if (typeof window.resetBulletinState === 'function') window.resetBulletinState();
+            if (typeof window.resetAccountingState === 'function') window.resetAccountingState();
             loadAppInitialData();
             showAppAlert({ title: '連携完了', message: 'Googleカレンダーとの連携を完了しました！', icon: 'check_circle' });
           } else {
@@ -716,6 +717,7 @@
 
           hideLoginScreen();
           if (typeof window.resetBulletinState === 'function') window.resetBulletinState();
+          if (typeof window.resetAccountingState === 'function') window.resetAccountingState();
           loadAppInitialData();
         } else {
           if (globalMsg) {
@@ -858,6 +860,7 @@
 
           hideLoginScreen();
           if (typeof window.resetBulletinState === 'function') window.resetBulletinState();
+          if (typeof window.resetAccountingState === 'function') window.resetAccountingState();
           loadAppInitialData();
         } else {
           console.error('loginUser error:', res);
@@ -2145,6 +2148,9 @@
     if (typeof window.resetBulletinState === 'function') {
       window.resetBulletinState();
     }
+    if (typeof window.resetAccountingState === 'function') {
+      window.resetAccountingState();
+    }
     window.scheduleCurrentFilter = 'all';
     const schedBar = document.querySelector('#tab-schedule .schedule-filter-bar');
     if (schedBar) {
@@ -2452,6 +2458,11 @@
       initEquipmentView();
     }
 
+    // 会計タブに切り替えた場合は描画を実行
+    if (tabName === 'accounting' && typeof initAccountingView === 'function') {
+      initAccountingView();
+    }
+
     // 活動記録タブに切り替えた場合は描画を実行
     if (tabName === 'bulletin' && typeof initBulletinTab === 'function') {
       initBulletinTab();
@@ -2496,7 +2507,7 @@
    * @returns {string[]}
    */
   function getSwipeTabList() {
-    const tabs = ['home', 'schedule', 'results', 'bulletin', 'ranking', 'personal', 'equipment'];
+    const tabs = ['home', 'schedule', 'results', 'bulletin', 'ranking', 'personal', 'equipment', 'accounting'];
     if (isCurrentUserAdmin()) {
       tabs.push('members');
     }

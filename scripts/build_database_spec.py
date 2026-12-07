@@ -928,6 +928,120 @@ TABLES_DATA = [
         "migration": [
             ("新規構築 (Places API 無料枠保護)", "-", "-", "places_api_usage / consume_places_api_quota", "事前ウォームアップおよびインメモリキャッシュと併用し、上限到達時はGoogle APIを呼ばず過去履歴のみでフォールバックするため新規作成。")
         ]
+    },
+    {
+        "phys_name": "annual_fee_settings",
+        "logic_name": "年度別料金設定",
+        "summary": "年度ごとに活動費（都度月額・年間一括）およびリーグ参加費の単価を管理する設定テーブル",
+        "pk": "fiscal_year",
+        "fk": "updated_by_member_id -> members(member_id)",
+        "volume": "極小（年度あたり1レコード）",
+        "old_source": "新規（会計・集金管理画面用）",
+        "columns": [
+            ("対象年度", "fiscal_year", "INTEGER", "対象年度", "PK", "NOT NULL", "なし", "-", "西暦年（例: 2026）。"),
+            ("活動費月額", "monthly_amount", "INTEGER", "月額(円)", "-", "NOT NULL", "0", "-", "月次都度払い時の月額活動費。"),
+            ("活動費年間一括", "annual_lump_amount", "INTEGER", "一括(円)", "-", "NOT NULL", "0", "-", "年間一括払い選択時の金額。"),
+            ("リーグ参加費", "league_fee_amount", "INTEGER", "リーグ費(円)", "-", "NOT NULL", "0", "-", "年間リーグ参加費。"),
+            ("備考メモ", "notes", "TEXT", "備考", "-", "NULL", "NULL", "-", "振込先・割引条件などの補足メモ。"),
+            ("更新者ID", "updated_by_member_id", "VARCHAR(50)", "更新者ID", "FK", "NULL", "NULL", "-", "設定更新を行った代表・副代表ID。"),
+            ("更新日時", "updated_at", "TIMESTAMPTZ", "更新日時", "-", "NOT NULL", "NOW()", "-", "自動更新日時。")
+        ],
+        "indexes": [],
+        "rls": [
+            ("Allow anon full access", "anon, authenticated", "ALL", "true", "全員閲覧可（UI側で代表・副代表のみ更新許可）。")
+        ],
+        "migration": [
+            ("新規構築 (会計管理画面)", "-", "-", "annual_fee_settingsテーブル", "年度ごとに変動する活動費・一括払い額・リーグ参加費を画面から変更可能とするため新規作成。")
+        ]
+    },
+    {
+        "phys_name": "team_fee_payments",
+        "logic_name": "年間費・リーグ費納入台帳",
+        "summary": "メンバー×年度×項目（1〜12月の活動費／リーグ参加費）ごとの支払ステータスを管理するテーブル",
+        "pk": "payment_id",
+        "fk": "member_id -> members(member_id)",
+        "volume": "中（メンバー数×13項目/年）",
+        "old_source": "Excel管理表から移行",
+        "columns": [
+            ("支払記録ID", "payment_id", "VARCHAR(80)", "記録ID", "PK", "NOT NULL", "なし", "-", "FEE-{year}-{member_id}-M01〜12 / LEAGUE。"),
+            ("対象年度", "fiscal_year", "INTEGER", "対象年度", "UNIQUE", "NOT NULL", "なし", "-", "対象西暦年。"),
+            ("メンバーID", "member_id", "VARCHAR(50)", "部員ID", "FK/UNIQUE", "NOT NULL", "なし", "-", "対象部員のID。"),
+            ("費目種別", "fee_type", "VARCHAR(20)", "費目", "UNIQUE", "NOT NULL", "なし", "-", "'MONTHLY' (活動費) または 'LEAGUE' (リーグ参加費)。"),
+            ("対象月", "fee_month", "INTEGER", "対象月", "UNIQUE", "NOT NULL", "0", "-", "1〜12（リーグ参加費は0）。"),
+            ("支払ステータス", "status", "VARCHAR(20)", "状態", "-", "NOT NULL", "'UNPAID'", "-", "'PAID'(支払済) / 'UNPAID'(未払) / 'EXEMPT'(免除) / 'NA'(対象外)。"),
+            ("年間一括フラグ", "is_lump_sum", "BOOLEAN", "一括払", "-", "NOT NULL", "FALSE", "-", "TRUE: 年間一括払い操作で支払済登録。"),
+            ("支払日", "paid_date", "VARCHAR(20)", "支払日", "-", "NULL", "NULL", "-", "YYYY/MM/DD形式。"),
+            ("備考メモ", "notes", "TEXT", "備考", "-", "NULL", "NULL", "-", "一括払いや免除理由等のメモ。"),
+            ("更新者ID", "updated_by_member_id", "VARCHAR(50)", "更新者ID", "FK", "NULL", "NULL", "-", "更新した管理者ID。"),
+            ("登録・更新日時", "created_at / updated_at", "TIMESTAMPTZ", "日時", "-", "NOT NULL", "NOW()", "-", "作成および更新日時。")
+        ],
+        "indexes": [
+            ("idx_team_fee_payments_year", "fiscal_year, member_id", "B-Tree", "No", "年度・部員別の高速取得用")
+        ],
+        "rls": [
+            ("Allow anon full access", "anon, authenticated", "ALL", "true", "全員閲覧可（UI側で代表・副代表のみ更新許可）。")
+        ],
+        "migration": [
+            ("新規構築 (会計管理画面)", "-", "-", "team_fee_paymentsテーブル", "Excelで行っていた月別・リーグ参加費の支払状況および年間一括払い管理をDB化。")
+        ]
+    },
+    {
+        "phys_name": "merchandise_orders",
+        "logic_name": "臨時集金・物販案件",
+        "summary": "ユニフォーム購入や大会参加費など突発的な支払い依頼の親案件テーブル",
+        "pk": "order_id",
+        "fk": "created_by_member_id -> members(member_id)",
+        "volume": "小（年間数件〜十数件）",
+        "old_source": "新規（臨時集金・物販機能）",
+        "columns": [
+            ("案件ID", "order_id", "VARCHAR(60)", "案件ID", "PK", "NOT NULL", "なし", "-", "ORD-{timestamp}形式。"),
+            ("件名", "title", "VARCHAR(200)", "件名", "-", "NOT NULL", "なし", "-", "例: 2026 長袖ユニフォーム追加発注。"),
+            ("種別カテゴリ", "category", "VARCHAR(40)", "種別", "-", "NOT NULL", "'物販'", "-", "'ユニフォーム' / '物販' / '大会・イベント' / 'その他'。"),
+            ("基本金額", "default_amount", "INTEGER", "基本金額", "-", "NOT NULL", "0", "-", "対象メンバー初期請求額（円）。"),
+            ("支払期限", "due_date", "VARCHAR(20)", "期限", "-", "NULL", "NULL", "-", "YYYY/MM/DD形式（任意）。"),
+            ("受渡管理フラグ", "track_delivery", "BOOLEAN", "受渡管理", "-", "NOT NULL", "FALSE", "-", "TRUE: 支払状況と受渡（受取済）状況を分けて管理。"),
+            ("説明・メモ", "notes", "TEXT", "備考", "-", "NULL", "NULL", "-", "振込先やサイズ指定案内等。"),
+            ("完了フラグ", "is_closed", "BOOLEAN", "完了", "-", "NOT NULL", "FALSE", "-", "TRUE: クローズ済み案件。"),
+            ("作成・更新日時", "created_at / updated_at", "TIMESTAMPTZ", "日時", "-", "NOT NULL", "NOW()", "-", "作成および更新日時。")
+        ],
+        "indexes": [],
+        "rls": [
+            ("Allow anon full access", "anon, authenticated", "ALL", "true", "全員閲覧可（作成・更新は代表・副代表のみ）。")
+        ],
+        "migration": [
+            ("新規構築 (臨時集金・物販)", "-", "-", "merchandise_ordersテーブル", "突発支払い・ユニ代発注などの案件および受渡管理有無を一元管理。")
+        ]
+    },
+    {
+        "phys_name": "merchandise_order_items",
+        "logic_name": "臨時集金・物販個人明細",
+        "summary": "臨時集金・物販案件における対象メンバーごとの請求額・支払状況・受渡状況を管理する明細テーブル",
+        "pk": "item_id",
+        "fk": "order_id -> merchandise_orders, member_id -> members",
+        "volume": "中（案件数×対象人数）",
+        "old_source": "新規（臨時集金・物販機能）",
+        "columns": [
+            ("明細ID", "item_id", "VARCHAR(80)", "明細ID", "PK", "NOT NULL", "なし", "-", "ORDI-{order_id}-{member_id}。"),
+            ("案件ID", "order_id", "VARCHAR(60)", "案件ID", "FK/UNIQUE", "NOT NULL", "なし", "-", "親案件ID（CASCADE削除）。"),
+            ("メンバーID", "member_id", "VARCHAR(50)", "部員ID", "FK/UNIQUE", "NOT NULL", "なし", "-", "対象部員ID。"),
+            ("品目詳細", "item_detail", "VARCHAR(200)", "詳細", "-", "NULL", "NULL", "-", "サイズ・背番号プリント等の個別詳細。"),
+            ("請求金額", "amount", "INTEGER", "金額(円)", "-", "NOT NULL", "0", "-", "個別調整可能な請求額。"),
+            ("支払ステータス", "payment_status", "VARCHAR(20)", "支払状況", "-", "NOT NULL", "'UNPAID'", "-", "'UNPAID'(未払) / 'PAID'(支払済) / 'EXEMPT'(免除)。"),
+            ("支払日", "paid_date", "VARCHAR(20)", "支払日", "-", "NULL", "NULL", "-", "YYYY/MM/DD形式。"),
+            ("受渡ステータス", "delivery_status", "VARCHAR(20)", "受渡状況", "-", "NOT NULL", "'PENDING'", "-", "'PENDING'(未受取) / 'DELIVERED'(受渡済) / 'NA'(受渡管理なし)。"),
+            ("受渡日", "delivered_date", "VARCHAR(20)", "受渡日", "-", "NULL", "NULL", "-", "YYYY/MM/DD形式。"),
+            ("備考", "notes", "TEXT", "備考", "-", "NULL", "NULL", "-", "受領方法や特記事項。")
+        ],
+        "indexes": [
+            ("idx_merch_order_items_order", "order_id", "B-Tree", "No", "案件別明細一覧取得用"),
+            ("idx_merch_order_items_member", "member_id", "B-Tree", "No", "部員別明細照会用")
+        ],
+        "rls": [
+            ("Allow anon full access", "anon, authenticated", "ALL", "true", "全員閲覧可（更新は代表・副代表のみ）。")
+        ],
+        "migration": [
+            ("新規構築 (臨時集金・物販明細)", "-", "-", "merchandise_order_itemsテーブル", "支払い状況と現物受渡状況を分離して追跡可能にするため新規作成。")
+        ]
     }
 ]
 

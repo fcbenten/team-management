@@ -405,6 +405,11 @@ function syncUpdatedMemberList(roster) {
   if (typeof filterAndRenderPersonalStats === 'function') {
     filterAndRenderPersonalStats();
   }
+
+  // 9. 会計管理画面キャッシュが読み込み済みの場合は最新名簿で再取得
+  if (window.accountingState && window.accountingState.isLoaded && typeof initAccountingView === 'function') {
+    initAccountingView(true);
+  }
 }
 window.syncUpdatedMemberList = syncUpdatedMemberList;
 

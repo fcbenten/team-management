@@ -1699,5 +1699,54 @@ SWIMLANE_SPECS = {
             {"kind": "db", "id": "d-ann", "logical": "アプリ内お知らせ・履歴", "physical": "announcements / reminder_dispatch_logs", "anchor_rows": [3]}
         ],
         "lane5_nodes": []
+    },
+    "SCR13": {
+        "scr_id": "SCR13",
+        "title": "SCR13 会計・集金管理：年間費・臨時集金・通知連携スイムレーン相関図",
+        "lane1_title": "1. 会計・集金管理画面 (view_accounting.html)",
+        "cards": [
+            {
+                "title": "年間費（活動費 1〜12月 ＋ リーグ参加費）(#accPanelAnnual)",
+                "rows": [
+                    {
+                        "t": {"badge": "初期・年度切替", "title": "画面表示 / 対象年度変更", "desc": "initAccountingView() → refreshAccountingData()", "is_init": True},
+                        "j": {"file": "js/accounting.js → supabase.js", "func": "SupabaseService.getAccountingData(year)", "desc": "Direct: 年度料金・年間費・物販案件一括取得（全員閲覧可）"},
+                        "targets": [
+                            {"type": "direct_db", "to": "d-annual", "label": "Direct台帳取得", "bidir": True},
+                            {"type": "direct_db", "to": "d-orders", "label": "Direct案件取得", "bidir": True}
+                        ]
+                    },
+                    {
+                        "t": {"badge": "管理者操作", "title": "月/リーグ費タップ・年間一括払い・料金設定", "desc": "代表・副代表のみ更新可（一般部員は閲覧専用）"},
+                        "j": {"file": "js/accounting.js → supabase.js", "func": "saveTeamFeePayment() / saveAnnualLumpSumPayments() / saveAnnualFeeSettings()", "desc": "Direct: 楽観的UI反映 ＋ 1〜12月一括UPSERT"},
+                        "targets": [{"type": "direct_db", "to": "d-annual", "label": "Direct納入UPSERT (0.1s)"}]
+                    }
+                ]
+            },
+            {
+                "title": "臨時集金・物販（支払・受渡分離管理）(#accPanelOrders)",
+                "rows": [
+                    {
+                        "t": {"badge": "案件作成/編集", "title": "「支払い依頼を作成」保存", "desc": "金額・期限・受渡管理有無・対象メンバー指定"},
+                        "j": {"file": "js/accounting.js → supabase.js", "func": "handleSaveAccountingOrder() → saveMerchandiseOrder()", "desc": "Direct: 案件＆対象明細保存 ＋ 新規対象者へお知らせ配信"},
+                        "targets": [
+                            {"type": "direct_db", "to": "d-orders", "label": "Direct案件・明細UPSERT"},
+                            {"type": "direct_db", "to": "d-ann", "label": "支払い依頼通知 (ルール連動)"}
+                        ]
+                    },
+                    {
+                        "t": {"badge": "支払・受渡更新", "title": "支払済 / 受渡済 ステータス更新", "desc": "入金状況と現物受渡状況を個別にワンタップ/詳細編集"},
+                        "j": {"file": "js/accounting.js → supabase.js", "func": "quickToggleOrderItemStatus() / saveMerchandiseOrderItem()", "desc": "Direct: 個人明細ステータス・日付・備考を即時保存"},
+                        "targets": [{"type": "direct_db", "to": "d-orders", "label": "Direct明細UPDATE (0.1s)"}]
+                    }
+                ]
+            }
+        ],
+        "lane4_nodes": [
+            {"kind": "db", "id": "d-annual", "logical": "年度料金・年間費台帳", "physical": "annual_fee_settings / team_fee_payments", "anchor_rows": [0, 1]},
+            {"kind": "db", "id": "d-orders", "logical": "臨時集金・物販案件", "physical": "merchandise_orders / merchandise_order_items", "anchor_rows": [0, 2, 3]},
+            {"kind": "db", "id": "d-ann", "logical": "アプリ内お知らせ", "physical": "announcements (accounting_request_create)", "anchor_rows": [2]}
+        ],
+        "lane5_nodes": []
     }
 }
