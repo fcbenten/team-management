@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261207-181351";</script>
+  <script>window.APP_BUILD_VERSION = "20261207-181617";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -11290,28 +11290,84 @@ a.btn-member-modal-save:hover {
   margin-bottom: 10px;
 }
 
-.accounting-summary-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid #f1f5f9;
+/* 支払い先案内カード */
+.acc-payment-info-card {
+  padding: 12px 16px;
+}
+
+.acc-payment-info-title {
   font-size: var(--fs-xs);
-  color: var(--text-muted);
-}
-
-.acc-summary-item strong {
-  color: var(--text-heading);
   font-weight: var(--fw-bold);
+  color: var(--text-heading);
+  margin-bottom: 8px;
 }
 
-.acc-summary-unpaid strong {
-  color: #b91c1c;
+.acc-payment-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
-.acc-summary-sep {
-  color: #cbd5e1;
+.acc-payment-method-item {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.acc-payment-method-label {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--text-heading);
+  margin-bottom: 4px;
+}
+
+.acc-payment-method-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-main);
+  line-height: 1.45;
+}
+
+.acc-payment-copy-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.acc-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--text-main);
+  font-size: 0.68rem;
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.acc-copy-btn:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: var(--primary);
+}
+
+.acc-copy-btn.is-copied {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.acc-copy-btn .material-symbols-outlined {
+  font-size: 13px;
 }
 
 .acc-legend-bar {
@@ -12106,7 +12162,8 @@ a.btn-member-modal-save:hover {
     min-height: 34px;
   }
 
-  .acc-modal-content .form-row {
+  .acc-modal-content .form-row,
+  .acc-payment-info-grid {
     grid-template-columns: 1fr;
   }
 
@@ -16405,6 +16462,40 @@ textarea.comment-textarea:active {
 
     <!-- インライン状態・エラー表示領域 -->
     <div id="accStatusMsg" class="form-status-msg hidden mb-12" role="alert"></div>
+
+    <!-- 支払い先情報（PayPay / 銀行振込） -->
+    <div class="card-box acc-payment-info-card mb-12">
+      <div class="acc-payment-info-title">◆支払い方法</div>
+      <div class="acc-payment-info-grid">
+        <div class="acc-payment-method-item">
+          <div class="acc-payment-method-label">①PayPay</div>
+          <div class="acc-payment-method-lines">
+            <div class="acc-payment-copy-row">
+              <span>ID:shotakusuhara</span>
+              <button type="button" class="acc-copy-btn" onclick="copyAccountingPaymentText('shotakusuhara', this)" title="PayPay IDをコピー">
+                <span class="material-symbols-outlined">content_copy</span>
+                <span>コピー</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="acc-payment-method-item">
+          <div class="acc-payment-method-label">②銀行振込</div>
+          <div class="acc-payment-method-lines">
+            <div>三井住友銀行</div>
+            <div>広尾支店</div>
+            <div class="acc-payment-copy-row">
+              <span>0129831</span>
+              <button type="button" class="acc-copy-btn" onclick="copyAccountingPaymentText('0129831', this)" title="口座番号をコピー">
+                <span class="material-symbols-outlined">content_copy</span>
+                <span>コピー</span>
+              </button>
+            </div>
+            <div>クスハラ ショウタ</div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- =========================================
          1. 年間費パネル（活動費 1〜12月 ＋ リーグ参加費）
@@ -36542,6 +36633,24 @@ function closeAccModalOnBackdrop(e, modalId) {
   }
 }
 
+function copyAccountingPaymentText(text, btn) {
+  if (!text) return;
+  const markCopied = () => {
+    if (!btn) return;
+    const labelEl = btn.querySelector('span:last-child');
+    btn.classList.add('is-copied');
+    if (labelEl) labelEl.textContent = 'コピー済';
+    setTimeout(() => {
+      btn.classList.remove('is-copied');
+      if (labelEl) labelEl.textContent = 'コピー';
+    }, 1500);
+  };
+
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(text).then(markCopied).catch(() => {});
+  }
+}
+
 function resetAccountingState() {
   window.accountingState.subTab = 'annual';
   window.accountingState.fiscalYear = new Date().getFullYear();
@@ -36578,6 +36687,7 @@ window.openAccountingOrderDetailModal = openAccountingOrderDetailModal;
 window.openEditOrderFromDetail = openEditOrderFromDetail;
 window.handleSaveOrderItemDetail = handleSaveOrderItemDetail;
 window.closeAccModalOnBackdrop = closeAccModalOnBackdrop;
+window.copyAccountingPaymentText = copyAccountingPaymentText;
 
 </script>
   <script>
