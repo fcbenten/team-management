@@ -24,6 +24,14 @@
     return String(d).replace(/-/g, '/').trim();
   }
 
+  function formatSlashDateToday() {
+    const dt = new Date();
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const day = String(dt.getDate()).padStart(2, '0');
+    return `${y}/${m}/${day}`;
+  }
+
   let _cachedEquipmentContext = {
     rawMaster: [],
     rawItems: [],
@@ -3019,7 +3027,7 @@
         fee_month: feeMonth,
         status: status,
         is_lump_sum: feeType === 'MONTHLY' && status === 'PAID' ? Boolean(payload.isLumpSum) : false,
-        paid_date: status === 'PAID' ? (payload.paidDate || normalizeDateStr(new Date()) || null) : null,
+        paid_date: status === 'PAID' ? (payload.paidDate ? normalizeDateStr(payload.paidDate).slice(0, 20) : formatSlashDateToday()) : null,
         notes: payload.notes ? String(payload.notes).trim() : '',
         updated_by_member_id: actorMemberId || null,
         updated_at: new Date().toISOString()
@@ -3049,7 +3057,7 @@
         : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
       const status = ['PAID', 'UNPAID', 'EXEMPT', 'NA'].includes(payload.status) ? payload.status : 'PAID';
       const isLumpSum = status === 'PAID' && payload.isLumpSum !== false;
-      const paidDate = status === 'PAID' ? (payload.paidDate || normalizeDateStr(new Date()) || null) : null;
+      const paidDate = status === 'PAID' ? (payload.paidDate ? normalizeDateStr(payload.paidDate).slice(0, 20) : formatSlashDateToday()) : null;
       const notes = payload.notes !== undefined ? String(payload.notes || '').trim() : (isLumpSum ? '年間一括' : '');
 
       if (!fiscalYear || !memberId) throw new Error('年度またはメンバー情報が不正です。');
@@ -3233,9 +3241,9 @@
         item_detail: payload.itemDetail !== undefined ? String(payload.itemDetail || '').trim() : '',
         amount: Math.max(0, Number(payload.amount) || 0),
         payment_status: ['PAID', 'UNPAID', 'EXEMPT'].includes(payload.paymentStatus) ? payload.paymentStatus : 'UNPAID',
-        paid_date: payload.paymentStatus === 'PAID' ? (payload.paidDate || normalizeDateStr(new Date()) || null) : null,
+        paid_date: payload.paymentStatus === 'PAID' ? (payload.paidDate ? normalizeDateStr(payload.paidDate).slice(0, 20) : formatSlashDateToday()) : null,
         delivery_status: ['PENDING', 'DELIVERED', 'NA'].includes(payload.deliveryStatus) ? payload.deliveryStatus : 'NA',
-        delivered_date: payload.deliveryStatus === 'DELIVERED' ? (payload.deliveredDate || normalizeDateStr(new Date()) || null) : null,
+        delivered_date: payload.deliveryStatus === 'DELIVERED' ? (payload.deliveredDate ? normalizeDateStr(payload.deliveredDate).slice(0, 20) : formatSlashDateToday()) : null,
         notes: payload.notes ? String(payload.notes).trim() : '',
         updated_at: new Date().toISOString()
       };

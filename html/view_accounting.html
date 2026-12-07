@@ -6,7 +6,7 @@
   <div class="tab-main-content hidden">
 
     <!-- サブタブ切替（年間費 / 臨時集金・物販） -->
-    <div class="accounting-subtabs-wrap mb-16">
+    <div class="accounting-subtabs-wrap mb-12">
       <div class="accounting-subtabs">
         <button type="button" id="accSubTabAnnual" class="sub-tab active" onclick="switchAccountingSubTab('annual')">
           <span class="material-symbols-outlined">calendar_month</span>
@@ -18,6 +18,9 @@
         </button>
       </div>
     </div>
+
+    <!-- インライン状態・エラー表示領域 -->
+    <div id="accStatusMsg" class="form-status-msg hidden mb-12" role="alert"></div>
 
     <!-- =========================================
          1. 年間費パネル（活動費 1〜12月 ＋ リーグ参加費）
@@ -75,14 +78,28 @@
         </div>
       </div>
 
-      <!-- 権限案内（代表・副代表向け） -->
-      <div id="accAnnualAdminHint" class="acc-admin-hint hidden mb-12">
-        <span class="material-symbols-outlined">touch_app</span>
-        <span>月・リーグ費バッジをタップで「支払済 ⇄ 未払」を切替、鉛筆アイコンで対象外・免除設定や日付メモを編集できます。</span>
+      <!-- 凡例 ＆ 権限案内 -->
+      <div class="acc-legend-bar mb-8">
+        <div class="acc-legend-items">
+          <span class="acc-legend-item"><span class="acc-legend-box acc-status-paid">●</span>支払済</span>
+          <span class="acc-legend-item"><span class="acc-legend-box acc-status-unpaid">-</span>未払</span>
+          <span class="acc-legend-item"><span class="acc-legend-box acc-status-exempt">免</span>免除</span>
+          <span class="acc-legend-item"><span class="acc-legend-box acc-status-na"></span>対象外</span>
+        </div>
+        <div id="accAnnualAdminHint" class="acc-admin-hint-inline hidden">
+          ※マスをタップで「支払済 ⇄ 未払」切替、鉛筆で詳細編集
+        </div>
       </div>
 
-      <!-- メンバー別 年間費カード一覧 -->
-      <div id="accAnnualList" class="acc-annual-list"></div>
+      <!-- Excel風升目マトリクス表 -->
+      <div id="accAnnualMatrixCard" class="card-box acc-matrix-card">
+        <div class="acc-matrix-scroll-wrap">
+          <table class="acc-matrix-table" id="accAnnualMatrixTable">
+            <thead id="accAnnualMatrixHead"></thead>
+            <tbody id="accAnnualMatrixBody"></tbody>
+          </table>
+        </div>
+      </div>
       <div id="accAnnualEmptyState" class="card-box text-center p-24 text-muted hidden">
         <span class="material-symbols-outlined text-4xl mb-8 text-gray-400">payments</span>
         <div class="font-bold">該当するメンバーがいません</div>
@@ -327,6 +344,7 @@
       <div id="accDetailNotes" class="acc-detail-notes hidden"></div>
 
       <div class="acc-detail-progress-bar" id="accDetailProgress"></div>
+      <div id="accOrderDetailStatusMsg" class="form-status-msg hidden mb-12" role="alert"></div>
 
       <div id="accDetailItemsList" class="acc-detail-items-list"></div>
     </div>

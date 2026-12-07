@@ -28,7 +28,40 @@ function isAccountingAdminUser() {
 
 function getAccountingActorMemberId() {
   const u = window.currentUser || {};
-  return u.memberId || u.id || '';
+  const candidate = u.memberId || u.id || '';
+  const members = window.accountingState.members || [];
+  if (candidate && members.some(m => m.memberId === candidate)) {
+    return candidate;
+  }
+  if (u.name) {
+    const found = members.find(m => m.name === u.name);
+    if (found) return found.memberId;
+  }
+  return '';
+}
+
+function setAccStatusMsg(msg, type) {
+  const el = document.getElementById('accStatusMsg');
+  if (!el) return;
+  if (!msg) {
+    el.textContent = '';
+    el.className = 'form-status-msg hidden mb-12';
+    return;
+  }
+  el.textContent = msg;
+  el.className = `form-status-msg ${type || 'error'} mb-12`;
+}
+
+function setAccOrderDetailStatusMsg(msg, type) {
+  const el = document.getElementById('accOrderDetailStatusMsg');
+  if (!el) return;
+  if (!msg) {
+    el.textContent = '';
+    el.className = 'form-status-msg hidden mb-12';
+    return;
+  }
+  el.textContent = msg;
+  el.className = `form-status-msg ${type || 'error'} mb-12`;
 }
 
 function formatYen(val) {
@@ -79,6 +112,8 @@ function refreshAccountingData(fiscalYear) {
     return;
   }
 
+  setAccStatusMsg('');
+
   window.SupabaseService.getAccountingData(fiscalYear)
     .then(res => {
       if (res && res.success) {
@@ -109,13 +144,12 @@ function refreshAccountingData(fiscalYear) {
       console.error('getAccountingData error:', err);
       if (loadingPlaceholder) loadingPlaceholder.style.display = 'none';
       if (mainContent) mainContent.classList.remove('hidden');
-      if (typeof showAppAlert === 'function') {
-        showAppAlert({ title: '読み込みエラー', message: '会計データの取得に失敗しました。しばらく経ってから再度お試しください。', isError: true });
-      }
+      setAccStatusMsg('会計データの取得に失敗しました。しばらく経ってから再度お試しください。', 'error');
     });
 }
 
 function switchAccountingSubTab(tabKey) {
+  setAccStatusMsg('');
   window.accountingState.subTab = tabKey === 'orders' ? 'orders' : 'annual';
   const btnAnnual = document.getElementById('accSubTabAnnual');
   const btnOrders = document.getElementById('accSubTabOrders');
@@ -199,11 +233,11 @@ function getEffectiveStatus(record) {
   return record.status;
 }
 
-function getStatusMeta(status, isShortMonth) {
-  if (status === 'PAID') return { cls: 'acc-status-paid', label: isShortMonth ? '済' : '支払済' };
-  if (status === 'EXEMPT') return { cls: 'acc-status-exempt', label: isShortMonth ? '免' : '免除' };
-  if (status === 'NA') return { cls: 'acc-status-na', label: isShortMonth ? '-' : '対象外' };
-  return { cls: 'acc-status-unpaid', label: isShortMonth ? '未' : '未払' };
+function getStatusMeta(status, isGridCell) {
+  if (status === 'PAID') return { cls: 'acc-status-paid', label: isGridCell ? '●' : '支払済' };
+  if (status === 'EXEMPT') return { cls: 'acc-status-exempt', label: isGridCell ? '免' : '免除' };
+  if (status === 'NA') return { cls: 'acc-status-na', label: isGridCell ? '' : '対象外' };
+  return { cls: 'acc-status-unpaid', label: isGridCell ? '-' : '未払' };
 }
 
 function createAccountingAvatarElement(member) {
@@ -243,9 +277,11 @@ function getOrderedAccountingMembers() {
 }
 
 function renderAccountingAnnualList() {
-  const container = document.getElementById('accAnnualList');
+  const matrixCard = document.getElementById('accAnnualMatrixCard');
+  const thead = document.getElementById('accAnnualMatrixHead');
+  const tbody = document.getElementById('accAnnualMatrixBody');
   const emptyEl = document.getElementById('accAnnualEmptyState');
-  if (!container) return;
+  if (!thead || !tbody) return;
 
   const isAdmin = isAccountingAdminUser();
   const filterVal = document.getElementById('accAnnualFilterSelect')?.value || 'all';
@@ -267,16 +303,12 @@ function renderAccountingAnnualList() {
   const enriched = allMembers.map(m => {
     const pMap = buildMemberPaymentMap(m.memberId);
     let hasUnpaidMonth = false;
-    let isAllPaidOrLump = true;
     let hasLumpFlag = false;
     for (let mo = 1; mo <= 12; mo++) {
       const rec = pMap.months[mo];
       const st = getEffectiveStatus(rec);
       if (st === 'UNPAID') {
         hasUnpaidMonth = true;
-        isAllPaidOrLump = false;
-      } else if (st !== 'PAID') {
-        if (st === 'EXEMPT') isAllPaidOrLump = false;
       }
       if (rec && rec.is_lump_sum && st === 'PAID') hasLumpFlag = true;
     }
@@ -317,124 +349,140 @@ function renderAccountingAnnualList() {
     return true;
   });
 
-  container.replaceChildren();
+  thead.replaceChildren();
+  tbody.replaceChildren();
   if (filtered.length === 0) {
+    if (matrixCard) matrixCard.classList.add('hidden');
     if (emptyEl) emptyEl.classList.remove('hidden');
     return;
   }
+  if (matrixCard) matrixCard.classList.remove('hidden');
   if (emptyEl) emptyEl.classList.add('hidden');
+
+  // ヘッダー行（1回のみ）
+  const headTr = document.createElement('tr');
+  const thMember = document.createElement('th');
+  thMember.className = 'acc-col-member';
+  thMember.textContent = 'メンバー';
+  headTr.appendChild(thMember);
+
+  for (let mo = 1; mo <= 12; mo++) {
+    const thM = document.createElement('th');
+    thM.className = 'acc-col-month';
+    thM.textContent = `${mo}月`;
+    headTr.appendChild(thM);
+  }
+
+  const thLeague = document.createElement('th');
+  thLeague.className = 'acc-col-league';
+  thLeague.textContent = 'リーグ';
+  headTr.appendChild(thLeague);
+
+  if (isAdmin) {
+    const thLump = document.createElement('th');
+    thLump.className = 'acc-col-lump';
+    thLump.textContent = '一括';
+    headTr.appendChild(thLump);
+
+    const thEdit = document.createElement('th');
+    thEdit.className = 'acc-col-edit';
+    headTr.appendChild(thEdit);
+  }
+  thead.appendChild(headTr);
+
+  const buildStatusCell = (member, feeType, feeMonth, status) => {
+    const meta = getStatusMeta(status, true);
+    const td = document.createElement('td');
+    td.className = feeType === 'LEAGUE' ? 'acc-cell-league' : 'acc-cell-month';
+    const cellEl = document.createElement(isAdmin ? 'button' : 'span');
+    if (isAdmin) cellEl.type = 'button';
+    cellEl.className = 'acc-grid-cell ' + meta.cls + (isAdmin ? ' is-clickable' : '');
+    cellEl.textContent = meta.label;
+    const itemLabel = feeType === 'LEAGUE' ? 'リーグ参加費' : `${feeMonth}月`;
+    if (isAdmin) {
+      cellEl.title = `${member.name} ${itemLabel}（タップで支払済 ⇄ 未払 切替）`;
+      cellEl.onclick = () => toggleSingleFeeStatus(member.memberId, feeType, feeMonth, status);
+    } else {
+      const fullLabel = getStatusMeta(status, false).label;
+      cellEl.title = `${member.name} ${itemLabel}: ${fullLabel}`;
+    }
+    td.appendChild(cellEl);
+    return td;
+  };
 
   filtered.forEach(row => {
     const { member, pMap, isLumpCompleted } = row;
-    const card = document.createElement('div');
-    card.className = 'acc-member-card';
+    const tr = document.createElement('tr');
 
-    const top = document.createElement('div');
-    top.className = 'acc-member-card-top';
+    const noteSamples = [];
+    for (let mo = 1; mo <= 12; mo++) {
+      const r = pMap.months[mo];
+      if (r && r.notes && !noteSamples.includes(r.notes)) noteSamples.push(r.notes);
+    }
+    if (pMap.league && pMap.league.notes && !noteSamples.includes(pMap.league.notes)) {
+      noteSamples.push(pMap.league.notes);
+    }
 
-    const idWrap = document.createElement('div');
-    idWrap.className = 'acc-member-identity';
-    idWrap.appendChild(createAccountingAvatarElement(member));
-
+    const tdMember = document.createElement('td');
+    tdMember.className = 'acc-col-member';
+    const memWrap = document.createElement('div');
+    memWrap.className = 'acc-matrix-member-wrap';
+    if (noteSamples.length > 0) {
+      memWrap.title = 'メモ: ' + noteSamples.join(' / ');
+    }
     if (member.number != null && Number(member.number) !== 999) {
       const numEl = document.createElement('span');
-      numEl.className = 'holder-number-text';
+      numEl.className = 'acc-matrix-num';
       numEl.textContent = '#' + member.number;
-      idWrap.appendChild(numEl);
+      memWrap.appendChild(numEl);
     }
     const nameEl = document.createElement('span');
-    nameEl.className = 'acc-member-name';
+    nameEl.className = 'acc-matrix-name';
     nameEl.textContent = member.name;
-    idWrap.appendChild(nameEl);
+    memWrap.appendChild(nameEl);
+    tdMember.appendChild(memWrap);
+    tr.appendChild(tdMember);
 
-    if (isLumpCompleted) {
-      const lumpBadge = document.createElement('span');
-      lumpBadge.className = 'acc-lump-badge';
-      lumpBadge.textContent = '年間一括済';
-      idWrap.appendChild(lumpBadge);
+    for (let mo = 1; mo <= 12; mo++) {
+      const rec = pMap.months[mo];
+      const st = getEffectiveStatus(rec);
+      tr.appendChild(buildStatusCell(member, 'MONTHLY', mo, st));
     }
 
-    const rightWrap = document.createElement('div');
-    rightWrap.className = 'acc-member-top-right';
-
-    // リーグ参加費ピル
-    const leagueRec = pMap.league;
-    const leagueStatus = getEffectiveStatus(leagueRec);
-    const leagueMeta = getStatusMeta(leagueStatus, false);
-    const leagueEl = document.createElement(isAdmin ? 'button' : 'span');
-    if (isAdmin) leagueEl.type = 'button';
-    leagueEl.className = 'acc-league-pill ' + leagueMeta.cls + (isAdmin ? ' is-clickable' : '');
-    leagueEl.textContent = 'リーグ参加費: ' + leagueMeta.label;
-    if (isAdmin) {
-      leagueEl.title = 'クリックでリーグ参加費の支払済 / 未払を切り替え';
-      leagueEl.onclick = () => toggleSingleFeeStatus(member.memberId, 'LEAGUE', 0, leagueStatus);
-    }
-    rightWrap.appendChild(leagueEl);
+    const leagueStatus = getEffectiveStatus(pMap.league);
+    tr.appendChild(buildStatusCell(member, 'LEAGUE', 0, leagueStatus));
 
     if (isAdmin) {
+      const tdLump = document.createElement('td');
+      tdLump.className = 'acc-cell-lump';
       const lumpBtn = document.createElement('button');
       lumpBtn.type = 'button';
       lumpBtn.className = 'acc-btn-lump' + (isLumpCompleted ? ' is-paid' : '');
-      lumpBtn.innerHTML = isLumpCompleted
-        ? '<span class="material-symbols-outlined">undo</span><span>一括解除</span>'
-        : '<span class="material-symbols-outlined">done_all</span><span>年間一括払い</span>';
+      lumpBtn.textContent = isLumpCompleted ? '解除' : '一括';
+      lumpBtn.title = isLumpCompleted ? '年間一括払いを解除' : '1月〜12月を年間一括払いに更新';
       lumpBtn.onclick = () => handleToggleAnnualLumpSum(member, isLumpCompleted);
-      rightWrap.appendChild(lumpBtn);
+      tdLump.appendChild(lumpBtn);
+      tr.appendChild(tdLump);
 
+      const tdEdit = document.createElement('td');
+      tdEdit.className = 'acc-cell-edit';
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'acc-btn-edit-icon';
       editBtn.title = '詳細編集（免除・対象外・メモ）';
       editBtn.innerHTML = '<span class="material-symbols-outlined">edit</span>';
       editBtn.onclick = () => openAnnualMemberEditModal(member);
-      rightWrap.appendChild(editBtn);
+      tdEdit.appendChild(editBtn);
+      tr.appendChild(tdEdit);
     }
 
-    top.appendChild(idWrap);
-    top.appendChild(rightWrap);
-    card.appendChild(top);
-
-    // 1月〜12月 グリッド
-    const monthsGrid = document.createElement('div');
-    monthsGrid.className = 'acc-months-grid';
-
-    const noteSamples = [];
-    for (let mo = 1; mo <= 12; mo++) {
-      const rec = pMap.months[mo];
-      const st = getEffectiveStatus(rec);
-      const meta = getStatusMeta(st, true);
-      if (rec && rec.notes && !noteSamples.includes(rec.notes)) {
-        noteSamples.push(rec.notes);
-      }
-
-      const cell = document.createElement(isAdmin ? 'button' : 'div');
-      if (isAdmin) cell.type = 'button';
-      cell.className = 'acc-month-chip ' + meta.cls + (isAdmin ? ' is-clickable' : '');
-      cell.innerHTML = `<span class="acc-month-label">${mo}月</span><span class="acc-month-status">${meta.label}</span>`;
-      if (isAdmin) {
-        cell.title = `${member.name} ${mo}月分（タップで支払済 ⇄ 未払 切替）`;
-        cell.onclick = () => toggleSingleFeeStatus(member.memberId, 'MONTHLY', mo, st);
-      }
-      monthsGrid.appendChild(cell);
-    }
-    card.appendChild(monthsGrid);
-
-    if (leagueRec && leagueRec.notes && !noteSamples.includes(leagueRec.notes)) {
-      noteSamples.push(leagueRec.notes);
-    }
-    if (noteSamples.length > 0) {
-      const noteRow = document.createElement('div');
-      noteRow.className = 'acc-member-note-row';
-      noteRow.textContent = 'メモ: ' + noteSamples.join(' / ');
-      card.appendChild(noteRow);
-    }
-
-    container.appendChild(card);
+    tbody.appendChild(tr);
   });
 }
 
 function toggleSingleFeeStatus(memberId, feeType, feeMonth, currentStatus) {
   if (!isAccountingAdminUser()) return;
+  setAccStatusMsg('');
   const nextStatus = currentStatus === 'PAID' ? 'UNPAID' : 'PAID';
   const fiscalYear = window.accountingState.fiscalYear;
   const actorId = getAccountingActorMemberId();
@@ -480,12 +528,13 @@ function toggleSingleFeeStatus(memberId, feeType, feeMonth, currentStatus) {
       if (idx >= 0) list.splice(idx, 1);
     }
     renderAccountingAnnualList();
-    showAppAlert({ title: '更新エラー', message: '支払い状況の更新に失敗しました。', isError: true });
+    setAccStatusMsg('支払い状況の更新に失敗しました。', 'error');
   });
 }
 
 function handleToggleAnnualLumpSum(member, isCurrentlyLump) {
   if (!isAccountingAdminUser()) return;
+  setAccStatusMsg('');
   const fiscalYear = window.accountingState.fiscalYear;
   const actorId = getAccountingActorMemberId();
   const nextStatus = isCurrentlyLump ? 'UNPAID' : 'PAID';
@@ -528,7 +577,7 @@ function handleToggleAnnualLumpSum(member, isCurrentlyLump) {
     console.error('saveAnnualLumpSumPayments error:', err);
     window.accountingState.feePayments = prevSnapshot;
     renderAccountingAnnualList();
-    showAppAlert({ title: '更新エラー', message: '一括更新に失敗しました。', isError: true });
+    setAccStatusMsg('一括更新に失敗しました。', 'error');
   });
 }
 
@@ -588,7 +637,7 @@ function handleSaveAnnualFeeSettings() {
       }
       if (statusEl) {
         statusEl.textContent = '設定の保存に失敗しました。';
-        statusEl.className = 'form-status-msg is-error';
+        statusEl.className = 'form-status-msg error';
       }
       console.error('saveAnnualFeeSettings error:', err);
     });
@@ -751,7 +800,7 @@ function handleSaveAnnualMemberDetail() {
       }
       if (statusEl) {
         statusEl.textContent = '保存に失敗しました。通信環境をご確認ください。';
-        statusEl.className = 'form-status-msg is-error';
+        statusEl.className = 'form-status-msg error';
       }
       console.error('handleSaveAnnualMemberDetail error:', err);
     });
@@ -944,7 +993,7 @@ function handleSaveAccountingOrder() {
   const showErr = (msg) => {
     if (statusEl) {
       statusEl.textContent = msg;
-      statusEl.className = 'form-status-msg is-error';
+      statusEl.className = 'form-status-msg error';
     }
   };
 
@@ -1039,7 +1088,13 @@ function handleDeleteAccountingOrder() {
       })
       .catch(err => {
         console.error('deleteMerchandiseOrder error:', err);
-        showAppAlert({ title: '削除エラー', message: '案件の削除に失敗しました。', isError: true });
+        const editStatus = document.getElementById('accOrderEditStatus');
+        if (editStatus) {
+          editStatus.textContent = '案件の削除に失敗しました。';
+          editStatus.className = 'form-status-msg error';
+        } else {
+          setAccStatusMsg('案件の削除に失敗しました。', 'error');
+        }
       });
   };
 
@@ -1059,6 +1114,7 @@ function handleDeleteAccountingOrder() {
 
 function openAccountingOrderDetailModal(orderId) {
   window.accountingState.currentDetailOrderId = orderId;
+  setAccOrderDetailStatusMsg('');
   renderAccountingOrderDetailModal(orderId);
   openModalById('accOrderDetailModal');
 }
@@ -1228,6 +1284,7 @@ function renderAccountingOrderDetailModal(orderId) {
 
 function quickToggleOrderItemStatus(ord, item, mode) {
   if (!isAccountingAdminUser()) return;
+  setAccOrderDetailStatusMsg('');
   const prevClone = Object.assign({}, item);
 
   if (mode === 'payment') {
@@ -1257,7 +1314,7 @@ function quickToggleOrderItemStatus(ord, item, mode) {
     Object.assign(item, prevClone);
     renderAccountingOrderDetailModal(ord.order_id);
     renderAccountingOrdersList();
-    showAppAlert({ title: '更新エラー', message: '明細の更新に失敗しました。', isError: true });
+    setAccOrderDetailStatusMsg('明細の更新に失敗しました。', 'error');
   });
 }
 
@@ -1338,7 +1395,7 @@ function handleSaveOrderItemDetail() {
       }
       if (statusMsg) {
         statusMsg.textContent = '保存に失敗しました。';
-        statusMsg.className = 'form-status-msg is-error';
+        statusMsg.className = 'form-status-msg error';
       }
       console.error('handleSaveOrderItemDetail error:', err);
     });
@@ -1361,6 +1418,8 @@ function resetAccountingState() {
   window.accountingState.members = [];
   window.accountingState.currentDetailOrderId = '';
   window.accountingState.isLoaded = false;
+  setAccStatusMsg('');
+  setAccOrderDetailStatusMsg('');
   switchAccountingSubTab('annual');
 }
 
