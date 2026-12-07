@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261207-181617";</script>
+  <script>window.APP_BUILD_VERSION = "20261207-182200";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -11290,9 +11290,27 @@ a.btn-member-modal-save:hover {
   margin-bottom: 10px;
 }
 
+.accounting-rate-pills .stat-pill {
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: 12px;
+}
+
+.acc-deadline-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
 /* 支払い先案内カード */
 .acc-payment-info-card {
-  padding: 12px 16px;
+  padding: 10px 16px;
 }
 
 .acc-payment-info-title {
@@ -11303,16 +11321,20 @@ a.btn-member-modal-save:hover {
 }
 
 .acc-payment-info-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: stretch;
 }
 
 .acc-payment-method-item {
+  flex: 0 1 auto;
+  min-width: 215px;
+  max-width: 100%;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
-  padding: 8px 12px;
+  padding: 8px 14px;
 }
 
 .acc-payment-method-label {
@@ -12162,9 +12184,13 @@ a.btn-member-modal-save:hover {
     min-height: 34px;
   }
 
-  .acc-modal-content .form-row,
-  .acc-payment-info-grid {
+  .acc-modal-content .form-row {
     grid-template-columns: 1fr;
+  }
+
+  .acc-payment-method-item {
+    flex: 1 1 100%;
+    min-width: 0;
   }
 
   .acc-mem-grid {
@@ -16482,16 +16508,15 @@ textarea.comment-textarea:active {
         <div class="acc-payment-method-item">
           <div class="acc-payment-method-label">②銀行振込</div>
           <div class="acc-payment-method-lines">
-            <div>三井住友銀行</div>
-            <div>広尾支店</div>
+            <div>三井住友銀行 広尾支店</div>
             <div class="acc-payment-copy-row">
               <span>0129831</span>
               <button type="button" class="acc-copy-btn" onclick="copyAccountingPaymentText('0129831', this)" title="口座番号をコピー">
                 <span class="material-symbols-outlined">content_copy</span>
                 <span>コピー</span>
               </button>
+              <span>クスハラ ショウタ</span>
             </div>
-            <div>クスハラ ショウタ</div>
           </div>
         </div>
       </div>
@@ -16519,8 +16544,14 @@ textarea.comment-textarea:active {
         <!-- 年度設定料金チップ -->
         <div class="accounting-rate-pills mb-0" id="accRatePills">
           <div class="stat-pill"><span class="stat-pill-label">活動費（月額）</span><span id="accRateMonthly" class="stat-pill-val">未設定</span></div>
-          <div class="stat-pill"><span class="stat-pill-label">活動費（年間一括）</span><span id="accRateLump" class="stat-pill-val">未設定</span></div>
+          <div class="stat-pill"><span class="stat-pill-label">年間一括払い</span><span id="accRateLump" class="stat-pill-val">未設定</span></div>
           <div class="stat-pill"><span class="stat-pill-label">リーグ参加費</span><span id="accRateLeague" class="stat-pill-val">未設定</span></div>
+        </div>
+
+        <!-- 支払いタイミング案内 -->
+        <div class="acc-deadline-notes">
+          <span>・活動費は月初の活動までにお支払いください。</span>
+          <span>・年間一括払いの場合は1月中にお支払いください。</span>
         </div>
       </div>
 
@@ -35464,7 +35495,16 @@ function renderAccountingRateHeader() {
   const elL = document.getElementById('accRateLump');
   const elLg = document.getElementById('accRateLeague');
   if (elM) elM.textContent = formatYen(s.monthly_amount);
-  if (elL) elL.textContent = formatYen(s.annual_lump_amount);
+  if (elL) {
+    const rawLump = Number(s.annual_lump_amount || 0);
+    if (!rawLump) {
+      elL.textContent = '未設定';
+    } else {
+      const unitMonthly = rawLump < 15000 ? rawLump : Math.round(rawLump / 12);
+      const annualTotal = rawLump < 15000 ? rawLump * 12 : rawLump;
+      elL.textContent = `${annualTotal.toLocaleString()}円（途中加入の場合は残り月×${unitMonthly.toLocaleString()}円）`;
+    }
+  }
   if (elLg) elLg.textContent = formatYen(s.league_fee_amount);
 }
 
