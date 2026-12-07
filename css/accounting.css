@@ -122,22 +122,23 @@
   line-height: 1.5;
 }
 
-/* 支払い先案内カード */
-.acc-payment-info-card {
-  padding: 10px 16px;
+/* 支払い先案内（期限案内の直下に配置） */
+.acc-payment-inline-section {
+  margin-top: 8px;
+  padding-top: 8px;
 }
 
 .acc-payment-info-title {
   font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
   color: var(--text-heading);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .acc-payment-info-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 14px;
+  gap: 8px 12px;
   align-items: stretch;
 }
 
@@ -148,7 +149,7 @@
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
-  padding: 8px 14px;
+  padding: 7px 12px;
 }
 
 .acc-payment-method-label {
