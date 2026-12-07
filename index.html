@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261204-184513";</script>
+  <script>window.APP_BUILD_VERSION = "20261207-105654";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -9036,19 +9036,21 @@ th.sort-active .sort-icon {
   max-width: 260px;
 }
 
-/* 役割バッジ (代表, 副代表, メンバー の3パターンのみ) */
-.badge-role {
+/* 役割バッジ・ポジションバッジ（アプリ共通 .category-badge / .pos-badge とサイズ完全統一） */
+.badge-role,
+.badge-pos {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  padding: 2px 8px;
-  border-radius: 4px;
-  letter-spacing: 0.3px;
-  line-height: 1.2;
-  white-space: nowrap;
+  height: 20px;
   box-sizing: border-box;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: var(--fw-medium);
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .badge-role-daihyo,
@@ -9060,20 +9062,6 @@ th.sort-active .sort-icon {
 }
 
 /* ポジションバッジ (スタッツ一覧と同色に完全統一) */
-.badge-pos {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  padding: 2px 8px;
-  border-radius: 4px;
-  letter-spacing: 0.3px;
-  line-height: 1.2;
-  white-space: nowrap;
-  box-sizing: border-box;
-}
-
 .badge-pos-fp {
   background: #e0f2fe;
   color: #0369a1;
