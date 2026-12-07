@@ -284,8 +284,6 @@ function renderAccountingAnnualList() {
   if (!thead || !tbody) return;
 
   const isAdmin = isAccountingAdminUser();
-  const filterVal = document.getElementById('accAnnualFilterSelect')?.value || 'all';
-  const query = (document.getElementById('accAnnualSearchInput')?.value || '').trim().toLowerCase();
 
   const allMembers = getOrderedAccountingMembers().filter(m => {
     // 現役メンバー中心。休部・OBでも該当年度の記録があれば表示
@@ -294,59 +292,18 @@ function renderAccountingAnnualList() {
     return Object.keys(pMap.months).length > 0 || !!pMap.league;
   });
 
-  // サマリー集計（現役・対象メンバー基準）
-  let totalTarget = 0;
-  let lumpCount = 0;
-  let leaguePaidCount = 0;
-  let unpaidMemberCount = 0;
-
-  const enriched = allMembers.map(m => {
+  const filtered = allMembers.map(m => {
     const pMap = buildMemberPaymentMap(m.memberId);
     let hasUnpaidMonth = false;
     let hasLumpFlag = false;
     for (let mo = 1; mo <= 12; mo++) {
       const rec = pMap.months[mo];
       const st = getEffectiveStatus(rec);
-      if (st === 'UNPAID') {
-        hasUnpaidMonth = true;
-      }
+      if (st === 'UNPAID') hasUnpaidMonth = true;
       if (rec && rec.is_lump_sum && st === 'PAID') hasLumpFlag = true;
     }
-    const leagueStatus = getEffectiveStatus(pMap.league);
-    const hasUnpaidLeague = leagueStatus === 'UNPAID';
-    const hasAnyUnpaid = hasUnpaidMonth || hasUnpaidLeague;
     const isLumpCompleted = hasLumpFlag && !hasUnpaidMonth;
-
-    if (!m.isPast && !m.isSuspended) {
-      totalTarget++;
-      if (isLumpCompleted) lumpCount++;
-      if (leagueStatus === 'PAID') leaguePaidCount++;
-      if (hasAnyUnpaid) unpaidMemberCount++;
-    }
-
-    return { member: m, pMap, hasAnyUnpaid, hasUnpaidLeague, isLumpCompleted };
-  });
-
-  const elTotal = document.getElementById('accSumTotalMembers');
-  const elLump = document.getElementById('accSumLumpMembers');
-  const elLgPaid = document.getElementById('accSumLeaguePaid');
-  const elUnpaid = document.getElementById('accSumUnpaidMembers');
-  if (elTotal) elTotal.textContent = totalTarget + '名';
-  if (elLump) elLump.textContent = lumpCount + '名';
-  if (elLgPaid) elLgPaid.textContent = `${leaguePaidCount}/${totalTarget}名`;
-  if (elUnpaid) elUnpaid.textContent = unpaidMemberCount + '名';
-
-  const filtered = enriched.filter(row => {
-    const m = row.member;
-    if (filterVal === 'unpaid' && !row.hasAnyUnpaid) return false;
-    if (filterVal === 'lump' && !row.isLumpCompleted) return false;
-    if (filterVal === 'league_unpaid' && !row.hasUnpaidLeague) return false;
-    if (query) {
-      const nameStr = String(m.name || '').toLowerCase();
-      const numStr = (m.number != null && Number(m.number) !== 999) ? ('#' + m.number) : '';
-      if (!nameStr.includes(query) && !numStr.includes(query)) return false;
-    }
-    return true;
+    return { member: m, pMap, isLumpCompleted };
   });
 
   thead.replaceChildren();
@@ -375,7 +332,7 @@ function renderAccountingAnnualList() {
 
   const thLeague = document.createElement('th');
   thLeague.className = 'acc-col-league';
-  thLeague.textContent = 'リーグ';
+  thLeague.textContent = 'リーグ参加費';
   headTr.appendChild(thLeague);
 
   if (isAdmin) {
@@ -455,13 +412,14 @@ function renderAccountingAnnualList() {
     if (isAdmin) {
       const tdLump = document.createElement('td');
       tdLump.className = 'acc-cell-lump';
-      const lumpBtn = document.createElement('button');
-      lumpBtn.type = 'button';
-      lumpBtn.className = 'acc-btn-lump' + (isLumpCompleted ? ' is-paid' : '');
-      lumpBtn.textContent = isLumpCompleted ? '解除' : '一括';
-      lumpBtn.title = isLumpCompleted ? '年間一括払いを解除' : '1月〜12月を年間一括払いに更新';
-      lumpBtn.onclick = () => handleToggleAnnualLumpSum(member, isLumpCompleted);
-      tdLump.appendChild(lumpBtn);
+      const lumpCheck = document.createElement('input');
+      lumpCheck.type = 'checkbox';
+      lumpCheck.className = 'acc-lump-checkbox';
+      lumpCheck.checked = isLumpCompleted;
+      lumpCheck.setAttribute('aria-label', `${member.name} 年間一括払い`);
+      lumpCheck.title = isLumpCompleted ? '年間一括払いを解除' : '1月〜12月を年間一括払いに更新';
+      lumpCheck.onchange = () => handleToggleAnnualLumpSum(member, isLumpCompleted);
+      tdLump.appendChild(lumpCheck);
       tr.appendChild(tdLump);
 
       const tdEdit = document.createElement('td');
@@ -591,7 +549,6 @@ function openAnnualFeeSettingsModal() {
   document.getElementById('accSetMonthlyAmount').value = s.monthly_amount ? String(s.monthly_amount) : '';
   document.getElementById('accSetLumpAmount').value = s.annual_lump_amount ? String(s.annual_lump_amount) : '';
   document.getElementById('accSetLeagueAmount').value = s.league_fee_amount ? String(s.league_fee_amount) : '';
-  document.getElementById('accSetNotes').value = s.notes || '';
   const statusEl = document.getElementById('accFeeSettingsStatus');
   if (statusEl) statusEl.className = 'form-status-msg hidden';
   openModalById('accFeeSettingsModal');
@@ -603,7 +560,6 @@ function handleSaveAnnualFeeSettings() {
   const monthlyAmount = Number(document.getElementById('accSetMonthlyAmount').value) || 0;
   const annualLumpAmount = Number(document.getElementById('accSetLumpAmount').value) || 0;
   const leagueFeeAmount = Number(document.getElementById('accSetLeagueAmount').value) || 0;
-  const notes = document.getElementById('accSetNotes').value.trim();
 
   const btn = document.getElementById('btnSaveAccSettings');
   const statusEl = document.getElementById('accFeeSettingsStatus');
@@ -617,7 +573,7 @@ function handleSaveAnnualFeeSettings() {
     monthlyAmount,
     annualLumpAmount,
     leagueFeeAmount,
-    notes
+    notes: ''
   }, getAccountingActorMemberId())
     .then(res => {
       if (btn) {

@@ -26,11 +26,11 @@
          1. 年間費パネル（活動費 1〜12月 ＋ リーグ参加費）
          ========================================= -->
     <div id="accPanelAnnual" class="accounting-panel">
-      <!-- 年度選択・金額設定・サマリー -->
+      <!-- 年度選択・金額設定 -->
       <div class="card-box mb-16 accounting-header-card">
         <div class="accounting-header-top">
           <div class="accounting-year-group">
-            <label class="accounting-year-label" for="accountingYearSelect">対象年度</label>
+            <span class="accounting-year-label">対象年度</span>
             <select id="accountingYearSelect" class="filter-select accounting-year-select" onchange="onAccountingYearChange()"></select>
           </div>
           <div class="accounting-header-actions hidden" id="accAnnualAdminActions">
@@ -42,39 +42,10 @@
         </div>
 
         <!-- 年度設定料金チップ -->
-        <div class="accounting-rate-pills" id="accRatePills">
+        <div class="accounting-rate-pills mb-0" id="accRatePills">
           <div class="stat-pill"><span class="stat-pill-label">活動費（月額）</span><span id="accRateMonthly" class="stat-pill-val">未設定</span></div>
           <div class="stat-pill"><span class="stat-pill-label">活動費（年間一括）</span><span id="accRateLump" class="stat-pill-val">未設定</span></div>
           <div class="stat-pill"><span class="stat-pill-label">リーグ参加費</span><span id="accRateLeague" class="stat-pill-val">未設定</span></div>
-        </div>
-
-        <!-- 納入サマリー（進捗人数ベース） -->
-        <div class="accounting-summary-bar" id="accAnnualSummary">
-          <span class="acc-summary-item">現役メンバー: <strong id="accSumTotalMembers">0名</strong></span>
-          <span class="acc-summary-sep">|</span>
-          <span class="acc-summary-item">年間一括: <strong id="accSumLumpMembers">0名</strong></span>
-          <span class="acc-summary-sep">|</span>
-          <span class="acc-summary-item">リーグ費済: <strong id="accSumLeaguePaid">0名</strong></span>
-          <span class="acc-summary-sep">|</span>
-          <span class="acc-summary-item acc-summary-unpaid">未払いあり: <strong id="accSumUnpaidMembers">0名</strong></span>
-        </div>
-      </div>
-
-      <!-- 絞り込み・検索 -->
-      <div class="card-box filter-box mb-16">
-        <div class="filter-row">
-          <div class="form-group mb-0 filter-select-group">
-            <select id="accAnnualFilterSelect" class="filter-select" onchange="renderAccountingAnnualList()">
-              <option value="all">すべてのメンバー</option>
-              <option value="unpaid">未払いありのみ</option>
-              <option value="lump">年間一括払いのみ</option>
-              <option value="league_unpaid">リーグ参加費 未払いのみ</option>
-            </select>
-          </div>
-          <div class="form-group mb-0 filter-search-group flex-1">
-            <span class="material-symbols-outlined filter-search-icon">search</span>
-            <input type="text" id="accAnnualSearchInput" class="filter-search-input" placeholder="メンバー名・背番号で検索..." oninput="renderAccountingAnnualList()">
-          </div>
         </div>
       </div>
 
@@ -102,8 +73,7 @@
       </div>
       <div id="accAnnualEmptyState" class="card-box text-center p-24 text-muted hidden">
         <span class="material-symbols-outlined text-4xl mb-8 text-gray-400">payments</span>
-        <div class="font-bold">該当するメンバーがいません</div>
-        <div class="text-xs text-muted mt-4">絞り込み条件を変更してください</div>
+        <div class="font-bold">メンバーデータがありません</div>
       </div>
     </div>
 
@@ -157,22 +127,18 @@
       <form id="accFeeSettingsForm" onsubmit="event.preventDefault(); handleSaveAnnualFeeSettings(); return false;">
         <input type="hidden" id="accSetYear" value="">
         <div class="form-group mb-12">
-          <label class="form-label" for="accSetMonthlyAmount">活動費（都度・月額） <span class="text-xs text-muted font-normal">（円）</span></label>
-          <input type="number" id="accSetMonthlyAmount" class="form-input" min="0" step="100" placeholder="例: 2000">
+          <label class="form-label" for="accSetMonthlyAmount">活動費（月額） <span class="text-xs text-muted font-normal">（円）</span></label>
+          <input type="number" id="accSetMonthlyAmount" class="form-input" min="0" step="100">
         </div>
         <div class="form-group mb-12">
           <label class="form-label" for="accSetLumpAmount">活動費（年間一括払い） <span class="text-xs text-muted font-normal">（円）</span></label>
-          <input type="number" id="accSetLumpAmount" class="form-input" min="0" step="100" placeholder="例: 20000">
+          <input type="number" id="accSetLumpAmount" class="form-input" min="0" step="100">
         </div>
-        <div class="form-group mb-12">
+        <div class="form-group mb-0">
           <label class="form-label" for="accSetLeagueAmount">リーグ参加費 <span class="text-xs text-muted font-normal">（円）</span></label>
-          <input type="number" id="accSetLeagueAmount" class="form-input" min="0" step="100" placeholder="例: 25000">
+          <input type="number" id="accSetLeagueAmount" class="form-input" min="0" step="100">
         </div>
-        <div class="form-group mb-12">
-          <label class="form-label" for="accSetNotes">年度メモ <span class="text-xs text-muted font-normal">（任意・振込先やルール等）</span></label>
-          <textarea id="accSetNotes" class="form-input" rows="2" placeholder="例: 年間一括は3月末まで受付"></textarea>
-        </div>
-        <div id="accFeeSettingsStatus" class="form-status-msg hidden"></div>
+        <div id="accFeeSettingsStatus" class="form-status-msg hidden mt-12"></div>
       </form>
     </div>
     <div class="modal-footer acc-modal-footer-right">

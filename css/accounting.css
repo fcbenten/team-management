@@ -61,7 +61,7 @@
 .accounting-year-group {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .accounting-year-label {
@@ -69,6 +69,8 @@
   font-weight: var(--fw-bold);
   color: var(--text-heading);
   white-space: nowrap;
+  margin: 0;
+  line-height: 1;
 }
 
 .accounting-year-select {
@@ -188,6 +190,12 @@
   font-size: var(--fs-xs);
 }
 
+@media (min-width: 769px) {
+  .acc-matrix-table {
+    table-layout: fixed;
+  }
+}
+
 .acc-matrix-table thead th {
   position: sticky;
   top: 0;
@@ -210,8 +218,9 @@
   background: #f8fafc;
   text-align: left;
   padding: 0 10px;
-  min-width: 132px;
-  max-width: 170px;
+  width: 150px;
+  min-width: 135px;
+  max-width: 165px;
   border-right: 2px solid #cbd5e1;
 }
 
@@ -222,8 +231,9 @@
   background: #ffffff;
   text-align: left;
   padding: 0 10px;
-  min-width: 132px;
-  max-width: 170px;
+  width: 150px;
+  min-width: 135px;
+  max-width: 165px;
   border-right: 2px solid #cbd5e1;
 }
 
@@ -267,25 +277,24 @@
 
 .acc-col-month {
   min-width: 34px;
-  width: 38px;
 }
 
 .acc-col-league {
-  min-width: 54px;
-  width: 58px;
+  width: 92px;
+  min-width: 88px;
 }
 
 .acc-col-lump,
 .acc-cell-lump {
-  min-width: 54px;
-  width: 58px;
+  width: 48px;
+  min-width: 46px;
   padding: 0 4px !important;
 }
 
 .acc-col-edit,
 .acc-cell-edit {
-  min-width: 34px;
-  width: 34px;
+  width: 36px;
+  min-width: 36px;
 }
 
 .acc-grid-cell {
@@ -313,32 +322,13 @@
   filter: brightness(0.95);
 }
 
-.acc-btn-lump {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 4px;
-  border: 1px solid #bfdbfe;
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-size: 0.68rem;
-  font-weight: var(--fw-bold);
+.acc-lump-checkbox {
+  width: 16px;
+  height: 16px;
+  margin: 0;
   cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 0.15s ease;
-}
-
-.acc-btn-lump:hover {
-  background: #dbeafe;
-}
-
-.acc-btn-lump.is-paid {
-  border-color: #cbd5e1;
-  background: #f8fafc;
-  color: var(--text-muted);
-  font-weight: var(--fw-medium);
+  accent-color: var(--primary);
+  vertical-align: middle;
 }
 
 .acc-btn-edit-icon {
@@ -874,16 +864,40 @@
 }
 
 @media (max-width: 768px) {
+  .acc-matrix-table {
+    table-layout: auto;
+    width: max-content;
+    min-width: 100%;
+  }
+
   .acc-matrix-table th.acc-col-member,
   .acc-matrix-table td.acc-col-member {
+    width: 118px;
     min-width: 106px;
     max-width: 126px;
     padding: 0 6px;
   }
 
   .acc-col-month {
-    min-width: 30px;
-    width: 32px;
+    min-width: 32px;
+    width: 34px;
+  }
+
+  .acc-col-league {
+    min-width: 80px;
+    width: 84px;
+  }
+
+  .acc-col-lump,
+  .acc-cell-lump {
+    min-width: 44px;
+    width: 44px;
+  }
+
+  .acc-col-edit,
+  .acc-cell-edit {
+    min-width: 34px;
+    width: 34px;
   }
 
   .acc-matrix-table tbody td {
