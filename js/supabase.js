@@ -2357,6 +2357,54 @@
         });
         if (insErr) throw insErr;
         console.log(`⚡ [Supabase] New member created: ${memberId} (${targetName}) [suspended: ${isSuspended}]`);
+
+        // 新規加入時は当年1月〜前月までを自動で「対象外 (NA)」に設定
+        if (!isPast) {
+          const now = new Date();
+          const curYear = now.getFullYear();
+          const curMonth = now.getMonth() + 1;
+          const nowIso = new Date().toISOString();
+          const naRecords = [];
+
+          for (let mo = 1; mo < curMonth; mo++) {
+            naRecords.push({
+              payment_id: `FEE-${curYear}-${memberId}-M${String(mo).padStart(2, '0')}`,
+              fiscal_year: curYear,
+              member_id: memberId,
+              fee_type: 'MONTHLY',
+              fee_month: mo,
+              status: 'NA',
+              is_lump_sum: false,
+              paid_date: null,
+              notes: '途中加入のため対象外',
+              updated_by_member_id: null,
+              updated_at: nowIso
+            });
+          }
+          if (isSuspended) {
+            for (let mo = curMonth; mo <= 12; mo++) {
+              naRecords.push({
+                payment_id: `FEE-${curYear}-${memberId}-M${String(mo).padStart(2, '0')}`,
+                fiscal_year: curYear,
+                member_id: memberId,
+                fee_type: 'MONTHLY',
+                fee_month: mo,
+                status: 'NA',
+                is_lump_sum: false,
+                paid_date: null,
+                notes: '休部により対象外',
+                updated_by_member_id: null,
+                updated_at: nowIso
+              });
+            }
+          }
+          if (naRecords.length > 0) {
+            const { error: naErr } = await sb
+              .from('team_fee_payments')
+              .upsert(naRecords, { onConflict: 'fiscal_year,member_id,fee_type,fee_month' });
+            if (naErr) console.warn('新規メンバー加入前月の対象外自動設定に失敗:', naErr);
+          }
+        }
       } else {
         // 既存メンバー更新（休部切替検知のため変更前ステータスも取得）
         let prevIsSuspended = false;
