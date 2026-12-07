@@ -291,17 +291,14 @@ function buildAnnualMemberRows(members) {
     const pMap = buildMemberPaymentMap(m.memberId);
     let hasUnpaidMonth = false;
     let hasLumpFlag = false;
-    let hasRefund = false;
     for (let mo = 1; mo <= 12; mo++) {
       const rec = pMap.months[mo];
       const st = getEffectiveStatus(rec);
       if (st === 'UNPAID') hasUnpaidMonth = true;
-      if (st === 'REFUND') hasRefund = true;
       if (rec && rec.is_lump_sum && st === 'PAID') hasLumpFlag = true;
     }
-    if (getEffectiveStatus(pMap.league) === 'REFUND') hasRefund = true;
     const isLumpCompleted = hasLumpFlag && !hasUnpaidMonth;
-    return { member: m, pMap, isLumpCompleted, hasRefund };
+    return { member: m, pMap, isLumpCompleted };
   });
 }
 
@@ -368,7 +365,7 @@ function renderAnnualMatrixSection(thead, tbody, rows, isAdmin, isSuspendedSecti
   };
 
   rows.forEach(row => {
-    const { member, pMap, isLumpCompleted, hasRefund } = row;
+    const { member, pMap, isLumpCompleted } = row;
     const tr = document.createElement('tr');
 
     const noteSamples = [];
@@ -398,12 +395,6 @@ function renderAnnualMatrixSection(thead, tbody, rows, isAdmin, isSuspendedSecti
     nameEl.className = 'acc-matrix-name';
     nameEl.textContent = member.name;
     memWrap.appendChild(nameEl);
-    if (hasRefund) {
-      const refBadge = document.createElement('span');
-      refBadge.className = 'acc-refund-row-badge';
-      refBadge.textContent = '要返金';
-      memWrap.appendChild(refBadge);
-    }
     tdMember.appendChild(memWrap);
     tr.appendChild(tdMember);
 
@@ -453,7 +444,6 @@ function renderAccountingAnnualList() {
   const suspendedSection = document.getElementById('accSuspendedSection');
   const suspendedHead = document.getElementById('accSuspendedMatrixHead');
   const suspendedBody = document.getElementById('accSuspendedMatrixBody');
-  const suspendedRefundBadge = document.getElementById('accSuspendedRefundBadge');
   const suspendedAdminHint = document.getElementById('accSuspendedAdminHint');
   if (!thead || !tbody) return;
 
@@ -473,15 +463,6 @@ function renderAccountingAnnualList() {
     renderAnnualMatrixSection(suspendedHead, suspendedBody, suspendedRows, isAdmin, true);
     suspendedSection.classList.toggle('hidden', suspendedRows.length === 0);
     if (suspendedAdminHint) suspendedAdminHint.classList.toggle('hidden', !isAdmin);
-    if (suspendedRefundBadge) {
-      const refundMembersCount = suspendedRows.filter(r => r.hasRefund).length;
-      if (refundMembersCount > 0) {
-        suspendedRefundBadge.textContent = `要返金あり（${refundMembersCount}名）`;
-        suspendedRefundBadge.classList.remove('hidden');
-      } else {
-        suspendedRefundBadge.classList.add('hidden');
-      }
-    }
   }
 }
 

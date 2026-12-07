@@ -2500,6 +2500,43 @@
     },
 
     /**
+     * 対象メンバーの当年残月における支払い済み月一覧を取得（休部前注意喚起用）
+     */
+    async getMemberPaidRemainingMonths(memberNameOrId) {
+      const sb = getClient();
+      if (!sb || !memberNameOrId) return { year: new Date().getFullYear(), paidMonths: [] };
+
+      const now = new Date();
+      const curYear = now.getFullYear();
+      const curMonth = now.getMonth() + 1;
+      let memberId = String(memberNameOrId).trim();
+
+      if (!memberId.startsWith('MBR-')) {
+        const { data: foundMem } = await sb
+          .from('members')
+          .select('member_id')
+          .eq('name', memberId)
+          .limit(1);
+        memberId = (foundMem && foundMem[0]) ? foundMem[0].member_id : '';
+      }
+      if (!memberId) return { year: curYear, startMonth: curMonth, paidMonths: [] };
+
+      const { data: paidRows, error } = await sb
+        .from('team_fee_payments')
+        .select('fee_month')
+        .eq('fiscal_year', curYear)
+        .eq('member_id', memberId)
+        .eq('fee_type', 'MONTHLY')
+        .eq('status', 'PAID')
+        .gte('fee_month', curMonth)
+        .order('fee_month', { ascending: true });
+
+      if (error) return { year: curYear, startMonth: curMonth, paidMonths: [] };
+      const paidMonths = (paidRows || []).map(r => Number(r.fee_month)).filter(m => m >= curMonth && m <= 12);
+      return { year: curYear, startMonth: curMonth, paidMonths };
+    },
+
+    /**
      * メンバー削除 (OB・退団化) (Supabase Direct: 0.1秒)
      */
     async deleteMember(target, actorEmail, actorName) {
