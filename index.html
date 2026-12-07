@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261207-174826";</script>
+  <script>window.APP_BUILD_VERSION = "20261207-180304";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -11247,7 +11247,7 @@ a.btn-member-modal-save:hover {
 .accounting-year-group {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .accounting-year-label {
@@ -11255,6 +11255,8 @@ a.btn-member-modal-save:hover {
   font-weight: var(--fw-bold);
   color: var(--text-heading);
   white-space: nowrap;
+  margin: 0;
+  line-height: 1;
 }
 
 .accounting-year-select {
@@ -11374,6 +11376,12 @@ a.btn-member-modal-save:hover {
   font-size: var(--fs-xs);
 }
 
+@media (min-width: 769px) {
+  .acc-matrix-table {
+    table-layout: fixed;
+  }
+}
+
 .acc-matrix-table thead th {
   position: sticky;
   top: 0;
@@ -11396,8 +11404,9 @@ a.btn-member-modal-save:hover {
   background: #f8fafc;
   text-align: left;
   padding: 0 10px;
-  min-width: 132px;
-  max-width: 170px;
+  width: 150px;
+  min-width: 135px;
+  max-width: 165px;
   border-right: 2px solid #cbd5e1;
 }
 
@@ -11408,8 +11417,9 @@ a.btn-member-modal-save:hover {
   background: #ffffff;
   text-align: left;
   padding: 0 10px;
-  min-width: 132px;
-  max-width: 170px;
+  width: 150px;
+  min-width: 135px;
+  max-width: 165px;
   border-right: 2px solid #cbd5e1;
 }
 
@@ -11453,25 +11463,24 @@ a.btn-member-modal-save:hover {
 
 .acc-col-month {
   min-width: 34px;
-  width: 38px;
 }
 
 .acc-col-league {
-  min-width: 54px;
-  width: 58px;
+  width: 92px;
+  min-width: 88px;
 }
 
 .acc-col-lump,
 .acc-cell-lump {
-  min-width: 54px;
-  width: 58px;
+  width: 48px;
+  min-width: 46px;
   padding: 0 4px !important;
 }
 
 .acc-col-edit,
 .acc-cell-edit {
-  min-width: 34px;
-  width: 34px;
+  width: 36px;
+  min-width: 36px;
 }
 
 .acc-grid-cell {
@@ -11499,32 +11508,13 @@ a.btn-member-modal-save:hover {
   filter: brightness(0.95);
 }
 
-.acc-btn-lump {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 4px;
-  border: 1px solid #bfdbfe;
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-size: 0.68rem;
-  font-weight: var(--fw-bold);
+.acc-lump-checkbox {
+  width: 16px;
+  height: 16px;
+  margin: 0;
   cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 0.15s ease;
-}
-
-.acc-btn-lump:hover {
-  background: #dbeafe;
-}
-
-.acc-btn-lump.is-paid {
-  border-color: #cbd5e1;
-  background: #f8fafc;
-  color: var(--text-muted);
-  font-weight: var(--fw-medium);
+  accent-color: var(--primary);
+  vertical-align: middle;
 }
 
 .acc-btn-edit-icon {
@@ -12060,16 +12050,40 @@ a.btn-member-modal-save:hover {
 }
 
 @media (max-width: 768px) {
+  .acc-matrix-table {
+    table-layout: auto;
+    width: max-content;
+    min-width: 100%;
+  }
+
   .acc-matrix-table th.acc-col-member,
   .acc-matrix-table td.acc-col-member {
+    width: 118px;
     min-width: 106px;
     max-width: 126px;
     padding: 0 6px;
   }
 
   .acc-col-month {
-    min-width: 30px;
-    width: 32px;
+    min-width: 32px;
+    width: 34px;
+  }
+
+  .acc-col-league {
+    min-width: 80px;
+    width: 84px;
+  }
+
+  .acc-col-lump,
+  .acc-cell-lump {
+    min-width: 44px;
+    width: 44px;
+  }
+
+  .acc-col-edit,
+  .acc-cell-edit {
+    min-width: 34px;
+    width: 34px;
   }
 
   .acc-matrix-table tbody td {
@@ -16385,11 +16399,11 @@ textarea.comment-textarea:active {
          1. 年間費パネル（活動費 1〜12月 ＋ リーグ参加費）
          ========================================= -->
     <div id="accPanelAnnual" class="accounting-panel">
-      <!-- 年度選択・金額設定・サマリー -->
+      <!-- 年度選択・金額設定 -->
       <div class="card-box mb-16 accounting-header-card">
         <div class="accounting-header-top">
           <div class="accounting-year-group">
-            <label class="accounting-year-label" for="accountingYearSelect">対象年度</label>
+            <span class="accounting-year-label">対象年度</span>
             <select id="accountingYearSelect" class="filter-select accounting-year-select" onchange="onAccountingYearChange()"></select>
           </div>
           <div class="accounting-header-actions hidden" id="accAnnualAdminActions">
@@ -16401,39 +16415,10 @@ textarea.comment-textarea:active {
         </div>
 
         <!-- 年度設定料金チップ -->
-        <div class="accounting-rate-pills" id="accRatePills">
+        <div class="accounting-rate-pills mb-0" id="accRatePills">
           <div class="stat-pill"><span class="stat-pill-label">活動費（月額）</span><span id="accRateMonthly" class="stat-pill-val">未設定</span></div>
           <div class="stat-pill"><span class="stat-pill-label">活動費（年間一括）</span><span id="accRateLump" class="stat-pill-val">未設定</span></div>
           <div class="stat-pill"><span class="stat-pill-label">リーグ参加費</span><span id="accRateLeague" class="stat-pill-val">未設定</span></div>
-        </div>
-
-        <!-- 納入サマリー（進捗人数ベース） -->
-        <div class="accounting-summary-bar" id="accAnnualSummary">
-          <span class="acc-summary-item">現役メンバー: <strong id="accSumTotalMembers">0名</strong></span>
-          <span class="acc-summary-sep">|</span>
-          <span class="acc-summary-item">年間一括: <strong id="accSumLumpMembers">0名</strong></span>
-          <span class="acc-summary-sep">|</span>
-          <span class="acc-summary-item">リーグ費済: <strong id="accSumLeaguePaid">0名</strong></span>
-          <span class="acc-summary-sep">|</span>
-          <span class="acc-summary-item acc-summary-unpaid">未払いあり: <strong id="accSumUnpaidMembers">0名</strong></span>
-        </div>
-      </div>
-
-      <!-- 絞り込み・検索 -->
-      <div class="card-box filter-box mb-16">
-        <div class="filter-row">
-          <div class="form-group mb-0 filter-select-group">
-            <select id="accAnnualFilterSelect" class="filter-select" onchange="renderAccountingAnnualList()">
-              <option value="all">すべてのメンバー</option>
-              <option value="unpaid">未払いありのみ</option>
-              <option value="lump">年間一括払いのみ</option>
-              <option value="league_unpaid">リーグ参加費 未払いのみ</option>
-            </select>
-          </div>
-          <div class="form-group mb-0 filter-search-group flex-1">
-            <span class="material-symbols-outlined filter-search-icon">search</span>
-            <input type="text" id="accAnnualSearchInput" class="filter-search-input" placeholder="メンバー名・背番号で検索..." oninput="renderAccountingAnnualList()">
-          </div>
         </div>
       </div>
 
@@ -16461,8 +16446,7 @@ textarea.comment-textarea:active {
       </div>
       <div id="accAnnualEmptyState" class="card-box text-center p-24 text-muted hidden">
         <span class="material-symbols-outlined text-4xl mb-8 text-gray-400">payments</span>
-        <div class="font-bold">該当するメンバーがいません</div>
-        <div class="text-xs text-muted mt-4">絞り込み条件を変更してください</div>
+        <div class="font-bold">メンバーデータがありません</div>
       </div>
     </div>
 
@@ -16516,22 +16500,18 @@ textarea.comment-textarea:active {
       <form id="accFeeSettingsForm" onsubmit="event.preventDefault(); handleSaveAnnualFeeSettings(); return false;">
         <input type="hidden" id="accSetYear" value="">
         <div class="form-group mb-12">
-          <label class="form-label" for="accSetMonthlyAmount">活動費（都度・月額） <span class="text-xs text-muted font-normal">（円）</span></label>
-          <input type="number" id="accSetMonthlyAmount" class="form-input" min="0" step="100" placeholder="例: 2000">
+          <label class="form-label" for="accSetMonthlyAmount">活動費（月額） <span class="text-xs text-muted font-normal">（円）</span></label>
+          <input type="number" id="accSetMonthlyAmount" class="form-input" min="0" step="100">
         </div>
         <div class="form-group mb-12">
           <label class="form-label" for="accSetLumpAmount">活動費（年間一括払い） <span class="text-xs text-muted font-normal">（円）</span></label>
-          <input type="number" id="accSetLumpAmount" class="form-input" min="0" step="100" placeholder="例: 20000">
+          <input type="number" id="accSetLumpAmount" class="form-input" min="0" step="100">
         </div>
-        <div class="form-group mb-12">
+        <div class="form-group mb-0">
           <label class="form-label" for="accSetLeagueAmount">リーグ参加費 <span class="text-xs text-muted font-normal">（円）</span></label>
-          <input type="number" id="accSetLeagueAmount" class="form-input" min="0" step="100" placeholder="例: 25000">
+          <input type="number" id="accSetLeagueAmount" class="form-input" min="0" step="100">
         </div>
-        <div class="form-group mb-12">
-          <label class="form-label" for="accSetNotes">年度メモ <span class="text-xs text-muted font-normal">（任意・振込先やルール等）</span></label>
-          <textarea id="accSetNotes" class="form-input" rows="2" placeholder="例: 年間一括は3月末まで受付"></textarea>
-        </div>
-        <div id="accFeeSettingsStatus" class="form-status-msg hidden"></div>
+        <div id="accFeeSettingsStatus" class="form-status-msg hidden mt-12"></div>
       </form>
     </div>
     <div class="modal-footer acc-modal-footer-right">
@@ -35443,8 +35423,6 @@ function renderAccountingAnnualList() {
   if (!thead || !tbody) return;
 
   const isAdmin = isAccountingAdminUser();
-  const filterVal = document.getElementById('accAnnualFilterSelect')?.value || 'all';
-  const query = (document.getElementById('accAnnualSearchInput')?.value || '').trim().toLowerCase();
 
   const allMembers = getOrderedAccountingMembers().filter(m => {
     // 現役メンバー中心。休部・OBでも該当年度の記録があれば表示
@@ -35453,59 +35431,18 @@ function renderAccountingAnnualList() {
     return Object.keys(pMap.months).length > 0 || !!pMap.league;
   });
 
-  // サマリー集計（現役・対象メンバー基準）
-  let totalTarget = 0;
-  let lumpCount = 0;
-  let leaguePaidCount = 0;
-  let unpaidMemberCount = 0;
-
-  const enriched = allMembers.map(m => {
+  const filtered = allMembers.map(m => {
     const pMap = buildMemberPaymentMap(m.memberId);
     let hasUnpaidMonth = false;
     let hasLumpFlag = false;
     for (let mo = 1; mo <= 12; mo++) {
       const rec = pMap.months[mo];
       const st = getEffectiveStatus(rec);
-      if (st === 'UNPAID') {
-        hasUnpaidMonth = true;
-      }
+      if (st === 'UNPAID') hasUnpaidMonth = true;
       if (rec && rec.is_lump_sum && st === 'PAID') hasLumpFlag = true;
     }
-    const leagueStatus = getEffectiveStatus(pMap.league);
-    const hasUnpaidLeague = leagueStatus === 'UNPAID';
-    const hasAnyUnpaid = hasUnpaidMonth || hasUnpaidLeague;
     const isLumpCompleted = hasLumpFlag && !hasUnpaidMonth;
-
-    if (!m.isPast && !m.isSuspended) {
-      totalTarget++;
-      if (isLumpCompleted) lumpCount++;
-      if (leagueStatus === 'PAID') leaguePaidCount++;
-      if (hasAnyUnpaid) unpaidMemberCount++;
-    }
-
-    return { member: m, pMap, hasAnyUnpaid, hasUnpaidLeague, isLumpCompleted };
-  });
-
-  const elTotal = document.getElementById('accSumTotalMembers');
-  const elLump = document.getElementById('accSumLumpMembers');
-  const elLgPaid = document.getElementById('accSumLeaguePaid');
-  const elUnpaid = document.getElementById('accSumUnpaidMembers');
-  if (elTotal) elTotal.textContent = totalTarget + '名';
-  if (elLump) elLump.textContent = lumpCount + '名';
-  if (elLgPaid) elLgPaid.textContent = `${leaguePaidCount}/${totalTarget}名`;
-  if (elUnpaid) elUnpaid.textContent = unpaidMemberCount + '名';
-
-  const filtered = enriched.filter(row => {
-    const m = row.member;
-    if (filterVal === 'unpaid' && !row.hasAnyUnpaid) return false;
-    if (filterVal === 'lump' && !row.isLumpCompleted) return false;
-    if (filterVal === 'league_unpaid' && !row.hasUnpaidLeague) return false;
-    if (query) {
-      const nameStr = String(m.name || '').toLowerCase();
-      const numStr = (m.number != null && Number(m.number) !== 999) ? ('#' + m.number) : '';
-      if (!nameStr.includes(query) && !numStr.includes(query)) return false;
-    }
-    return true;
+    return { member: m, pMap, isLumpCompleted };
   });
 
   thead.replaceChildren();
@@ -35534,7 +35471,7 @@ function renderAccountingAnnualList() {
 
   const thLeague = document.createElement('th');
   thLeague.className = 'acc-col-league';
-  thLeague.textContent = 'リーグ';
+  thLeague.textContent = 'リーグ参加費';
   headTr.appendChild(thLeague);
 
   if (isAdmin) {
@@ -35614,13 +35551,14 @@ function renderAccountingAnnualList() {
     if (isAdmin) {
       const tdLump = document.createElement('td');
       tdLump.className = 'acc-cell-lump';
-      const lumpBtn = document.createElement('button');
-      lumpBtn.type = 'button';
-      lumpBtn.className = 'acc-btn-lump' + (isLumpCompleted ? ' is-paid' : '');
-      lumpBtn.textContent = isLumpCompleted ? '解除' : '一括';
-      lumpBtn.title = isLumpCompleted ? '年間一括払いを解除' : '1月〜12月を年間一括払いに更新';
-      lumpBtn.onclick = () => handleToggleAnnualLumpSum(member, isLumpCompleted);
-      tdLump.appendChild(lumpBtn);
+      const lumpCheck = document.createElement('input');
+      lumpCheck.type = 'checkbox';
+      lumpCheck.className = 'acc-lump-checkbox';
+      lumpCheck.checked = isLumpCompleted;
+      lumpCheck.setAttribute('aria-label', `${member.name} 年間一括払い`);
+      lumpCheck.title = isLumpCompleted ? '年間一括払いを解除' : '1月〜12月を年間一括払いに更新';
+      lumpCheck.onchange = () => handleToggleAnnualLumpSum(member, isLumpCompleted);
+      tdLump.appendChild(lumpCheck);
       tr.appendChild(tdLump);
 
       const tdEdit = document.createElement('td');
@@ -35750,7 +35688,6 @@ function openAnnualFeeSettingsModal() {
   document.getElementById('accSetMonthlyAmount').value = s.monthly_amount ? String(s.monthly_amount) : '';
   document.getElementById('accSetLumpAmount').value = s.annual_lump_amount ? String(s.annual_lump_amount) : '';
   document.getElementById('accSetLeagueAmount').value = s.league_fee_amount ? String(s.league_fee_amount) : '';
-  document.getElementById('accSetNotes').value = s.notes || '';
   const statusEl = document.getElementById('accFeeSettingsStatus');
   if (statusEl) statusEl.className = 'form-status-msg hidden';
   openModalById('accFeeSettingsModal');
@@ -35762,7 +35699,6 @@ function handleSaveAnnualFeeSettings() {
   const monthlyAmount = Number(document.getElementById('accSetMonthlyAmount').value) || 0;
   const annualLumpAmount = Number(document.getElementById('accSetLumpAmount').value) || 0;
   const leagueFeeAmount = Number(document.getElementById('accSetLeagueAmount').value) || 0;
-  const notes = document.getElementById('accSetNotes').value.trim();
 
   const btn = document.getElementById('btnSaveAccSettings');
   const statusEl = document.getElementById('accFeeSettingsStatus');
@@ -35776,7 +35712,7 @@ function handleSaveAnnualFeeSettings() {
     monthlyAmount,
     annualLumpAmount,
     leagueFeeAmount,
-    notes
+    notes: ''
   }, getAccountingActorMemberId())
     .then(res => {
       if (btn) {
