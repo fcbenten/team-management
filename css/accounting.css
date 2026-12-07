@@ -68,18 +68,27 @@
   font-size: var(--fs-sm);
   font-weight: var(--fw-bold);
   color: var(--text-heading);
+  white-space: nowrap;
 }
 
 .accounting-year-select {
-  min-width: 110px;
+  width: auto !important;
+  min-width: 105px;
+  height: 36px !important;
+  padding: 4px 10px !important;
 }
 
 .acc-settings-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   padding: 6px 12px;
+  border-radius: 6px;
   font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  line-height: 1.2;
+  cursor: pointer;
 }
 
 .acc-settings-btn .material-symbols-outlined {
@@ -391,9 +400,11 @@
 }
 
 .acc-create-order-btn {
-  display: inline-flex;
+  display: inline-flex !important;
   align-items: center;
+  justify-content: center;
   gap: 5px;
+  width: auto !important;
   white-space: nowrap;
 }
 
@@ -478,20 +489,138 @@
   border: 1px solid transparent;
 }
 
-/* モーダル共通・調整 */
-.acc-modal-content {
-  max-width: 440px !important;
-  width: 92% !important;
+/* モーダル共通・調整（equipment.css / members.css と統一） */
+#tab-accounting .flex-1,
+.acc-modal-content .flex-1 {
+  flex: 1;
+  min-width: 0;
 }
 
-.acc-modal-wide {
-  max-width: 620px !important;
+#tab-accounting .mb-0,
+.acc-modal-content .mb-0 {
+  margin-bottom: 0 !important;
+}
+
+#tab-accounting .mt-4,
+.acc-modal-content .mt-4 {
+  margin-top: 4px !important;
+}
+
+#tab-accounting .mt-8,
+.acc-modal-content .mt-8 {
+  margin-top: 8px !important;
+}
+
+#tab-accounting .mt-12,
+.acc-modal-content .mt-12 {
+  margin-top: 12px !important;
+}
+
+#tab-accounting .p-24 {
+  padding: 24px !important;
+}
+
+#tab-accounting .text-4xl {
+  font-size: 2.25rem !important;
+  line-height: 1 !important;
+  display: inline-block;
+}
+
+.acc-modal-content {
+  max-width: 460px !important;
+  width: 92% !important;
+  background: #ffffff !important;
+  color: var(--text-main) !important;
+  border-radius: var(--radius) !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1) !important;
+}
+
+.acc-modal-content.acc-modal-wide {
+  max-width: 640px !important;
+}
+
+.acc-modal-content .modal-header {
+  padding: 14px 20px !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 12px;
+  border-bottom: 1px solid var(--border-color) !important;
+  background-color: #ffffff !important;
+}
+
+.acc-modal-content .modal-title {
+  font-size: var(--fs-md) !important;
+  font-weight: var(--fw-bold) !important;
+  color: var(--text-heading) !important;
+  line-height: 1.35 !important;
+  margin: 0 !important;
+}
+
+.acc-modal-content .modal-close {
+  flex-shrink: 0;
+}
+
+.acc-modal-content .modal-body {
+  padding: 16px 20px 20px !important;
+}
+
+.acc-modal-content .form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.acc-modal-content .form-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.acc-modal-content .checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-normal);
+  color: var(--text-main);
+  cursor: pointer;
+  user-select: none;
+  margin: 0;
+}
+
+.acc-modal-content .checkbox-label input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  cursor: pointer;
+  accent-color: var(--primary);
+}
+
+.acc-modal-content .modal-footer {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 14px 20px 16px !important;
+  border-top: 1px solid var(--border-color) !important;
+  background: #ffffff !important;
+  box-sizing: border-box !important;
+}
+
+.acc-modal-content .modal-footer.acc-modal-footer-right {
+  justify-content: flex-end !important;
+}
+
+.acc-modal-content .modal-footer.acc-modal-footer-split {
+  justify-content: space-between !important;
 }
 
 .acc-modal-footer-right {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
+  margin-left: auto;
 }
 
 .acc-modal-footer-split {
@@ -499,6 +628,22 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.acc-modal-content .modal-footer .btn-primary-action,
+.acc-modal-content .modal-footer .btn-cancel-action {
+  width: auto !important;
+  min-width: 88px;
+  margin: 0 !important;
+}
+
+.acc-modal-content .btn-outline,
+.acc-modal-content .btn-primary-action {
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: var(--fw-medium);
+  line-height: 1.25;
+  box-sizing: border-box;
 }
 
 .acc-lump-action-box {
@@ -522,10 +667,13 @@
 }
 
 .acc-btn-sm {
-  padding: 5px 10px !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 6px 11px !important;
   font-size: var(--fs-xs) !important;
-  display: inline-flex;
+  display: inline-flex !important;
   align-items: center;
+  justify-content: center;
   gap: 4px;
 }
 
@@ -534,8 +682,14 @@
 }
 
 .acc-btn-xs {
-  padding: 3px 8px !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 4px 9px !important;
   font-size: 0.72rem !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
 
 .acc-range-helper {
@@ -546,8 +700,10 @@
 }
 
 .acc-month-start-select {
+  width: auto !important;
+  height: 30px !important;
   min-width: 72px !important;
-  padding: 3px 6px !important;
+  padding: 3px 8px !important;
   font-size: 0.74rem !important;
 }
 
@@ -737,6 +893,10 @@
   .acc-grid-cell {
     min-width: 30px;
     min-height: 34px;
+  }
+
+  .acc-modal-content .form-row {
+    grid-template-columns: 1fr;
   }
 
   .acc-mem-grid {
