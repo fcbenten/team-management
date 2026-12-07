@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261207-184410";</script>
+  <script>window.APP_BUILD_VERSION = "20261207-185400";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -9734,6 +9734,13 @@ th.sort-active .sort-icon {
   border: 1px solid #bbf7d0;
 }
 
+.form-status-msg.warning {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  font-weight: var(--fw-medium);
+}
+
 /* 読み取り専用インプット */
 .input-readonly {
   background-color: #f1f5f9 !important;
@@ -10134,72 +10141,6 @@ a.btn-member-modal-save:hover {
     height: 36px !important;
     font-size: 0.8rem !important;
   }
-}
-
-/* 休部変更・会計連携インライン通知 */
-.member-action-notice {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.member-action-notice-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.member-action-notice-title {
-  font-weight: var(--fw-bold);
-  font-size: var(--fs-sm);
-  margin-bottom: 2px;
-}
-
-.member-action-notice-desc {
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-}
-
-.member-action-notice-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.member-action-notice-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 12px;
-  border-radius: 6px;
-  border: 1px solid #d97706;
-  background: #ffffff;
-  color: #92400e;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  cursor: pointer;
-}
-
-.member-action-notice-btn:hover {
-  background: #fef3c7;
-}
-
-.member-action-notice-close {
-  background: transparent;
-  border: none;
-  color: inherit;
-  font-size: 18px;
-  line-height: 1;
-  padding: 0 4px;
-  cursor: pointer;
-  opacity: 0.7;
-}
-
-.member-action-notice-close:hover {
-  opacity: 1;
 }
 
 </style>
@@ -11720,41 +11661,6 @@ a.btn-member-modal-save:hover {
   background: #e2e8f0 !important;
   border-color: #cbd5e1 !important;
   color: #94a3b8 !important;
-}
-
-.acc-suspended-header-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.acc-refund-alert-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: #fff7ed;
-  border: 1px solid #fdba74;
-  color: #c2410c;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  line-height: 1.4;
-}
-
-.acc-refund-row-badge {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: #ffedd5;
-  border: 1px solid #fdba74;
-  color: #c2410c;
-  font-size: 0.65rem;
-  font-weight: var(--fw-bold);
-  line-height: 1.2;
 }
 
 /* 臨時集金・物販パネル */
@@ -16072,9 +15978,6 @@ textarea.comment-textarea:active {
       </div>
     </div>
 
-    <!-- 休部変更・操作案内インライン通知 -->
-    <div id="memberActionNotice" class="hidden mb-16" role="status"></div>
-
     <!-- =========================================
          メンバー一覧セクション群
          1. 現役メンバー
@@ -16699,10 +16602,7 @@ textarea.comment-textarea:active {
 
       <!-- 休部中メンバー（別枠表示） -->
       <div id="accSuspendedSection" class="hidden mt-16">
-        <div class="acc-suspended-header-row mb-8">
-          <div class="acc-section-subhead">休部中メンバー</div>
-          <span id="accSuspendedRefundBadge" class="acc-refund-alert-pill hidden"></span>
-        </div>
+        <div class="acc-section-subhead mb-8">休部中メンバー</div>
         <div class="acc-legend-bar mb-8">
           <div class="acc-legend-items">
             <span class="acc-legend-item"><span class="acc-legend-box acc-status-paid">●</span>支払済</span>
@@ -19869,6 +19769,43 @@ textarea.comment-textarea:active {
         savedEmail: email,
         suspendedFeeSync: typeof suspendedFeeSync !== 'undefined' ? suspendedFeeSync : null
       };
+    },
+
+    /**
+     * 対象メンバーの当年残月における支払い済み月一覧を取得（休部前注意喚起用）
+     */
+    async getMemberPaidRemainingMonths(memberNameOrId) {
+      const sb = getClient();
+      if (!sb || !memberNameOrId) return { year: new Date().getFullYear(), paidMonths: [] };
+
+      const now = new Date();
+      const curYear = now.getFullYear();
+      const curMonth = now.getMonth() + 1;
+      let memberId = String(memberNameOrId).trim();
+
+      if (!memberId.startsWith('MBR-')) {
+        const { data: foundMem } = await sb
+          .from('members')
+          .select('member_id')
+          .eq('name', memberId)
+          .limit(1);
+        memberId = (foundMem && foundMem[0]) ? foundMem[0].member_id : '';
+      }
+      if (!memberId) return { year: curYear, startMonth: curMonth, paidMonths: [] };
+
+      const { data: paidRows, error } = await sb
+        .from('team_fee_payments')
+        .select('fee_month')
+        .eq('fiscal_year', curYear)
+        .eq('member_id', memberId)
+        .eq('fee_type', 'MONTHLY')
+        .eq('status', 'PAID')
+        .gte('fee_month', curMonth)
+        .order('fee_month', { ascending: true });
+
+      if (error) return { year: curYear, startMonth: curMonth, paidMonths: [] };
+      const paidMonths = (paidRows || []).map(r => Number(r.fee_month)).filter(m => m >= curMonth && m <= 12);
+      return { year: curYear, startMonth: curMonth, paidMonths };
     },
 
     /**
@@ -32603,6 +32540,13 @@ function toggleObAccordion() {
  * 編集モーダルの在籍ステータス変更イベントハンドラー
  * （休部中・OB選択時に注意書きバナーを表示）
  */
+function resetMemberEditModalFooter() {
+  const submitBtn = document.getElementById('btnSaveMemberSubmit');
+  if (submitBtn) submitBtn.classList.remove('hidden');
+  const cancelBtn = document.querySelector('#memberEditModal .btn-member-modal-cancel');
+  if (cancelBtn) cancelBtn.textContent = 'キャンセル';
+}
+
 function handleMemberStatusSelectChange() {
   const select = document.getElementById('memberEditStatusSelect');
   const val = select ? select.value : 'ACTIVE';
@@ -32615,8 +32559,22 @@ function handleMemberStatusSelectChange() {
   if (val === 'SUSPENDED') {
     hintBox.className = 'member-status-hint-box hint-suspended mb-12';
     if (hintIcon) hintIcon.textContent = 'pause_circle';
-    hintText.textContent = '怪我や仕事等による一時的な活動休止です。出欠催促やアナウンス通知の配信対象から除外されます。';
+    hintText.textContent = '怪我や仕事等による一時的な活動休止です。出欠催促や通知対象から除外され、当年残月の活動費は自動で「対象外」になります（支払い済みの残月がある場合は要返金となります）。';
     hintBox.classList.remove('hidden');
+
+    const isNew = document.getElementById('memberEditIsNew')?.value === 'true';
+    const curMem = window.currentEditingMember;
+    const wasAlreadySuspended = curMem && (!!curMem.isSuspended || curMem.memberType === 'SUSPENDED');
+    if (!isNew && curMem && !wasAlreadySuspended && window.SupabaseService && typeof window.SupabaseService.getMemberPaidRemainingMonths === 'function') {
+      const targetKey = curMem.memberId || curMem.name;
+      window.SupabaseService.getMemberPaidRemainingMonths(targetKey).then(res => {
+        const latestVal = document.getElementById('memberEditStatusSelect')?.value;
+        if (latestVal === 'SUSPENDED' && res && Array.isArray(res.paidMonths) && res.paidMonths.length > 0) {
+          const monthsText = res.paidMonths.map(m => `${m}月`).join('・');
+          hintText.textContent = `注意：${res.year}年 ${monthsText} の活動費が既に支払い済み（一括払い等）のため、休部に変更すると返金対応が必要です（更新後、会計画面に「要返金（返）」として記録されます）。`;
+        }
+      }).catch(() => {});
+    }
   } else if (val === 'OB') {
     hintBox.className = 'member-status-hint-box hint-ob mb-12';
     if (hintIcon) hintIcon.textContent = 'history';
@@ -33569,6 +33527,8 @@ function initMemberFormValidationListeners() {
  * 新規メンバー追加モーダルを開く
  */
 function openMemberAddModal() {
+  window.currentEditingMember = null;
+  resetMemberEditModalFooter();
   document.getElementById('memberEditModalTitle').textContent = '新規メンバー追加';
   document.getElementById('memberEditIsNew').value = 'true';
   document.getElementById('memberEditOriginalName').value = '';
@@ -33642,6 +33602,7 @@ function openMemberEditModalByName(memberName) {
   if (!member) return;
 
   window.currentEditingMember = member;
+  resetMemberEditModalFooter();
 
   let targetRole = String(member.role || '').trim();
   if (targetRole === '部員') targetRole = 'メンバー';
@@ -33834,10 +33795,24 @@ function handleSaveMemberSubmit(e) {
         if (window.accountingState) {
           window.accountingState.isLoaded = false;
         }
-        closeModalById('memberEditModal');
-        if (res.suspendedFeeSync) {
-          showMemberSuspendedAccountingNotice(name, res.suspendedFeeSync);
+        const sync = res.suspendedFeeSync;
+        if (sync && Array.isArray(sync.refundMonths) && sync.refundMonths.length > 0) {
+          const monthsText = sync.refundMonths.map(m => `${m}月`).join('・');
+          const naPart = (Array.isArray(sync.naMonths) && sync.naMonths.length > 0)
+            ? `（未払の ${sync.naMonths.map(m => `${m}月`).join('・')} は対象外へ更新）`
+            : '';
+          setMemberFormStatus(
+            `${name}さんを休部に変更しました。\n${sync.year}年 ${monthsText} の活動費が支払い済みのため、返金対応を行ってください（会計画面では「要返金（返）」として記録しました${naPart}）。`,
+            'warning'
+          );
+          if (submitBtn) submitBtn.classList.add('hidden');
+          const delTrigger = document.getElementById('btnDeleteMemberTrigger');
+          if (delTrigger) delTrigger.classList.add('hidden');
+          const cancelBtn = document.querySelector('#memberEditModal .btn-member-modal-cancel');
+          if (cancelBtn) cancelBtn.textContent = '閉じる';
+          return;
         }
+        closeModalById('memberEditModal');
         if (res.emailChanged && res.savedEmail) {
           openAdminOAuthGuidanceModal(res.savedName, res.savedEmail);
         }
@@ -34300,79 +34275,6 @@ function escapeJsString(str) {
     .replace(/'/g, "\\'")
     .replace(/"/g, '\\"');
 }
-
-function dismissMemberActionNotice() {
-  const el = document.getElementById('memberActionNotice');
-  if (!el) return;
-  el.replaceChildren();
-  el.className = 'hidden mb-16';
-}
-
-function showMemberSuspendedAccountingNotice(memberName, sync) {
-  const el = document.getElementById('memberActionNotice');
-  if (!el || !sync) return;
-
-  const refundMonths = Array.isArray(sync.refundMonths) ? sync.refundMonths : [];
-  const naMonths = Array.isArray(sync.naMonths) ? sync.naMonths : [];
-  if (refundMonths.length === 0 && naMonths.length === 0) return;
-
-  const hasRefund = refundMonths.length > 0;
-  el.className = `alert-box ${hasRefund ? 'alert-warning' : 'alert-success'} member-action-notice`;
-
-  const head = document.createElement('div');
-  head.className = 'member-action-notice-head';
-
-  const textWrap = document.createElement('div');
-  const titleEl = document.createElement('div');
-  titleEl.className = 'member-action-notice-title';
-  const descEl = document.createElement('div');
-  descEl.className = 'member-action-notice-desc';
-
-  const fmtMonths = (arr) => arr.map(m => `${m}月`).join('・');
-  if (hasRefund) {
-    titleEl.textContent = `${memberName}さんを休部に変更しました（活動費の返金対応が必要です）`;
-    const parts = [
-      `${sync.year}年 ${fmtMonths(refundMonths)} は既に支払い済み（一括払い等）のため、会計画面で「要返金（返）」ステータスに自動更新しました。返金手続きのうえ、会計画面からステータスを更新してください。`
-    ];
-    if (naMonths.length > 0) {
-      parts.push(`未払いだった ${fmtMonths(naMonths)} は自動で「対象外」にしました。`);
-    }
-    descEl.textContent = parts.join(' ');
-  } else {
-    titleEl.textContent = `${memberName}さんを休部に変更しました`;
-    descEl.textContent = `${sync.year}年 ${fmtMonths(naMonths)} の活動費を自動で「対象外」に更新しました。`;
-  }
-
-  textWrap.appendChild(titleEl);
-  textWrap.appendChild(descEl);
-
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'member-action-notice-close';
-  closeBtn.setAttribute('aria-label', '閉じる');
-  closeBtn.innerHTML = '&times;';
-  closeBtn.onclick = dismissMemberActionNotice;
-
-  head.appendChild(textWrap);
-  head.appendChild(closeBtn);
-  el.replaceChildren(head);
-
-  if (hasRefund) {
-    const actions = document.createElement('div');
-    actions.className = 'member-action-notice-actions';
-    const jumpBtn = document.createElement('button');
-    jumpBtn.type = 'button';
-    jumpBtn.className = 'member-action-notice-btn';
-    jumpBtn.textContent = '会計画面で返金対象を確認する';
-    jumpBtn.onclick = () => {
-      if (typeof switchTab === 'function') switchTab('accounting');
-    };
-    actions.appendChild(jumpBtn);
-    el.appendChild(actions);
-  }
-}
-
-window.dismissMemberActionNotice = dismissMemberActionNotice;
 
 </script>
   <script>
@@ -35883,17 +35785,14 @@ function buildAnnualMemberRows(members) {
     const pMap = buildMemberPaymentMap(m.memberId);
     let hasUnpaidMonth = false;
     let hasLumpFlag = false;
-    let hasRefund = false;
     for (let mo = 1; mo <= 12; mo++) {
       const rec = pMap.months[mo];
       const st = getEffectiveStatus(rec);
       if (st === 'UNPAID') hasUnpaidMonth = true;
-      if (st === 'REFUND') hasRefund = true;
       if (rec && rec.is_lump_sum && st === 'PAID') hasLumpFlag = true;
     }
-    if (getEffectiveStatus(pMap.league) === 'REFUND') hasRefund = true;
     const isLumpCompleted = hasLumpFlag && !hasUnpaidMonth;
-    return { member: m, pMap, isLumpCompleted, hasRefund };
+    return { member: m, pMap, isLumpCompleted };
   });
 }
 
@@ -35960,7 +35859,7 @@ function renderAnnualMatrixSection(thead, tbody, rows, isAdmin, isSuspendedSecti
   };
 
   rows.forEach(row => {
-    const { member, pMap, isLumpCompleted, hasRefund } = row;
+    const { member, pMap, isLumpCompleted } = row;
     const tr = document.createElement('tr');
 
     const noteSamples = [];
@@ -35990,12 +35889,6 @@ function renderAnnualMatrixSection(thead, tbody, rows, isAdmin, isSuspendedSecti
     nameEl.className = 'acc-matrix-name';
     nameEl.textContent = member.name;
     memWrap.appendChild(nameEl);
-    if (hasRefund) {
-      const refBadge = document.createElement('span');
-      refBadge.className = 'acc-refund-row-badge';
-      refBadge.textContent = '要返金';
-      memWrap.appendChild(refBadge);
-    }
     tdMember.appendChild(memWrap);
     tr.appendChild(tdMember);
 
@@ -36045,7 +35938,6 @@ function renderAccountingAnnualList() {
   const suspendedSection = document.getElementById('accSuspendedSection');
   const suspendedHead = document.getElementById('accSuspendedMatrixHead');
   const suspendedBody = document.getElementById('accSuspendedMatrixBody');
-  const suspendedRefundBadge = document.getElementById('accSuspendedRefundBadge');
   const suspendedAdminHint = document.getElementById('accSuspendedAdminHint');
   if (!thead || !tbody) return;
 
@@ -36065,15 +35957,6 @@ function renderAccountingAnnualList() {
     renderAnnualMatrixSection(suspendedHead, suspendedBody, suspendedRows, isAdmin, true);
     suspendedSection.classList.toggle('hidden', suspendedRows.length === 0);
     if (suspendedAdminHint) suspendedAdminHint.classList.toggle('hidden', !isAdmin);
-    if (suspendedRefundBadge) {
-      const refundMembersCount = suspendedRows.filter(r => r.hasRefund).length;
-      if (refundMembersCount > 0) {
-        suspendedRefundBadge.textContent = `要返金あり（${refundMembersCount}名）`;
-        suspendedRefundBadge.classList.remove('hidden');
-      } else {
-        suspendedRefundBadge.classList.add('hidden');
-      }
-    }
   }
 }
 
