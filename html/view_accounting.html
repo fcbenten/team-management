@@ -56,7 +56,7 @@
 
         <!-- 支払い方法（文章の真下に配置） -->
         <div class="acc-payment-inline-section">
-          <div class="acc-payment-info-title">◆支払い方法</div>
+          <div class="acc-payment-info-title">支払い方法</div>
           <div class="acc-payment-info-grid">
             <div class="acc-payment-method-item">
               <div class="acc-payment-method-label">①PayPay</div>
@@ -116,7 +116,21 @@
 
       <!-- 休部中メンバー（別枠表示） -->
       <div id="accSuspendedSection" class="hidden mt-16">
-        <div class="acc-section-subhead mb-8">休部中メンバー</div>
+        <div class="acc-suspended-header-row mb-8">
+          <div class="acc-section-subhead">休部中メンバー</div>
+          <span id="accSuspendedRefundBadge" class="acc-refund-alert-pill hidden"></span>
+        </div>
+        <div class="acc-legend-bar mb-8">
+          <div class="acc-legend-items">
+            <span class="acc-legend-item"><span class="acc-legend-box acc-status-paid">●</span>支払済</span>
+            <span class="acc-legend-item"><span class="acc-legend-box acc-status-unpaid">-</span>未払</span>
+            <span class="acc-legend-item"><span class="acc-legend-box acc-status-refund">返</span>要返金</span>
+            <span class="acc-legend-item"><span class="acc-legend-box acc-status-na"></span>対象外</span>
+          </div>
+          <div id="accSuspendedAdminHint" class="acc-admin-hint-inline hidden">
+            ※「返」は返金後タップで「対象外」へ切替
+          </div>
+        </div>
         <div class="card-box acc-matrix-card">
           <div class="acc-matrix-scroll-wrap">
             <table class="acc-matrix-table" id="accSuspendedMatrixTable">
@@ -183,7 +197,8 @@
         </div>
         <div class="form-group mb-12">
           <label class="form-label" for="accSetLumpAmount">活動費（年間一括払い） <span class="text-xs text-muted font-normal">（年額・円）</span></label>
-          <input type="number" id="accSetLumpAmount" class="form-input" min="0" step="100">
+          <input type="number" id="accSetLumpAmount" class="form-input" min="0" step="100" oninput="updateAccLumpMonthlyHint()">
+          <div id="accSetLumpMonthlyHint" class="form-help hidden"></div>
         </div>
         <div class="form-group mb-0">
           <label class="form-label" for="accSetLeagueAmount">リーグ参加費 <span class="text-xs text-muted font-normal">（円）</span></label>

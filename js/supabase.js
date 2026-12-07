@@ -2358,11 +2358,28 @@
         if (insErr) throw insErr;
         console.log(`⚡ [Supabase] New member created: ${memberId} (${targetName}) [suspended: ${isSuspended}]`);
       } else {
-        // 既存メンバー更新
+        // 既存メンバー更新（休部切替検知のため変更前ステータスも取得）
+        let prevIsSuspended = false;
         if (!memberId) {
-          const { data: foundMem } = await sb.from('members').select('member_id').eq('name', origName || targetName).limit(1);
+          const { data: foundMem } = await sb
+            .from('members')
+            .select('member_id, is_past, is_suspended, member_type')
+            .eq('name', origName || targetName)
+            .limit(1);
           if (foundMem && foundMem.length > 0) {
             memberId = foundMem[0].member_id;
+            const prevPast = !!foundMem[0].is_past || foundMem[0].member_type === 'PAST';
+            prevIsSuspended = !prevPast && (!!foundMem[0].is_suspended || foundMem[0].member_type === 'SUSPENDED');
+          }
+        } else {
+          const { data: foundMem } = await sb
+            .from('members')
+            .select('member_id, is_past, is_suspended, member_type')
+            .eq('member_id', memberId)
+            .limit(1);
+          if (foundMem && foundMem.length > 0) {
+            const prevPast = !!foundMem[0].is_past || foundMem[0].member_type === 'PAST';
+            prevIsSuspended = !prevPast && (!!foundMem[0].is_suspended || foundMem[0].member_type === 'SUSPENDED');
           }
         }
 
@@ -2389,6 +2406,84 @@
           if (updErr2) throw updErr2;
           console.log(`⚡ [Supabase] Member updated by name: ${origName || targetName} [suspended: ${isSuspended}]`);
         }
+
+        // 現役 → 休部 に変更された場合、当年の残月を自動で「対象外」または「要返金（支払済の場合）」へ更新
+        var suspendedFeeSync = null;
+        if (!prevIsSuspended && isSuspended && memberId) {
+          const now = new Date();
+          const curYear = now.getFullYear();
+          const curMonth = now.getMonth() + 1;
+          const { data: existingPays, error: payReadErr } = await sb
+            .from('team_fee_payments')
+            .select('*')
+            .eq('fiscal_year', curYear)
+            .eq('member_id', memberId)
+            .eq('fee_type', 'MONTHLY');
+
+          if (!payReadErr) {
+            const payMap = {};
+            (existingPays || []).forEach(p => { payMap[Number(p.fee_month)] = p; });
+            const naMonths = [];
+            const refundMonths = [];
+            const upsertRecords = [];
+            const nowIso = new Date().toISOString();
+
+            for (let mo = curMonth; mo <= 12; mo++) {
+              const rec = payMap[mo];
+              const st = (rec && rec.status) ? rec.status : 'UNPAID';
+              const paymentId = `FEE-${curYear}-${memberId}-M${String(mo).padStart(2, '0')}`;
+              if (st === 'PAID') {
+                const baseNote = rec && rec.notes ? String(rec.notes).trim() : '';
+                const refundNote = baseNote ? (baseNote.includes('返金') ? baseNote : `${baseNote} / 休部返金対象`) : '休部返金対象';
+                upsertRecords.push({
+                  payment_id: paymentId,
+                  fiscal_year: curYear,
+                  member_id: memberId,
+                  fee_type: 'MONTHLY',
+                  fee_month: mo,
+                  status: 'REFUND',
+                  is_lump_sum: rec ? !!rec.is_lump_sum : false,
+                  paid_date: rec ? rec.paid_date : null,
+                  notes: refundNote,
+                  updated_by_member_id: null,
+                  updated_at: nowIso
+                });
+                refundMonths.push(mo);
+              } else if (st === 'UNPAID' || st === 'EXEMPT') {
+                upsertRecords.push({
+                  payment_id: paymentId,
+                  fiscal_year: curYear,
+                  member_id: memberId,
+                  fee_type: 'MONTHLY',
+                  fee_month: mo,
+                  status: 'NA',
+                  is_lump_sum: false,
+                  paid_date: null,
+                  notes: (rec && rec.notes) ? String(rec.notes).trim() : '休部により対象外',
+                  updated_by_member_id: null,
+                  updated_at: nowIso
+                });
+                naMonths.push(mo);
+              }
+            }
+
+            if (upsertRecords.length > 0) {
+              const { error: syncErr } = await sb
+                .from('team_fee_payments')
+                .upsert(upsertRecords, { onConflict: 'fiscal_year,member_id,fee_type,fee_month' });
+              if (syncErr) {
+                console.warn('休部変更時の残月会計自動更新に失敗:', syncErr);
+              } else {
+                suspendedFeeSync = {
+                  year: curYear,
+                  startMonth: curMonth,
+                  naMonths,
+                  refundMonths
+                };
+              }
+            }
+          }
+        }
       }
 
       // 最新の管理者名簿を取得して即返却
@@ -2399,7 +2494,8 @@
         roster: latestRosterRes.roster,
         emailChanged: payload.emailChanged,
         savedName: targetName,
-        savedEmail: email
+        savedEmail: email,
+        suspendedFeeSync: typeof suspendedFeeSync !== 'undefined' ? suspendedFeeSync : null
       };
     },
 
@@ -3011,7 +3107,7 @@
       const memberId = String(payload.memberId || '').trim();
       const feeType = payload.feeType === 'LEAGUE' ? 'LEAGUE' : 'MONTHLY';
       const feeMonth = feeType === 'LEAGUE' ? 0 : Number(payload.feeMonth);
-      const status = ['PAID', 'UNPAID', 'EXEMPT', 'NA'].includes(payload.status) ? payload.status : 'UNPAID';
+      const status = ['PAID', 'UNPAID', 'EXEMPT', 'NA', 'REFUND'].includes(payload.status) ? payload.status : 'UNPAID';
 
       if (!fiscalYear || !memberId) throw new Error('年度またはメンバー情報が不正です。');
       if (feeType === 'MONTHLY' && (feeMonth < 1 || feeMonth > 12)) throw new Error('対象月が不正です。');
@@ -3026,8 +3122,10 @@
         fee_type: feeType,
         fee_month: feeMonth,
         status: status,
-        is_lump_sum: feeType === 'MONTHLY' && status === 'PAID' ? Boolean(payload.isLumpSum) : false,
-        paid_date: status === 'PAID' ? (payload.paidDate ? normalizeDateStr(payload.paidDate).slice(0, 20) : formatSlashDateToday()) : null,
+        is_lump_sum: feeType === 'MONTHLY' && (status === 'PAID' || status === 'REFUND') ? Boolean(payload.isLumpSum) : false,
+        paid_date: status === 'PAID'
+          ? (payload.paidDate ? normalizeDateStr(payload.paidDate).slice(0, 20) : formatSlashDateToday())
+          : (status === 'REFUND' && payload.paidDate ? normalizeDateStr(payload.paidDate).slice(0, 20) : null),
         notes: payload.notes ? String(payload.notes).trim() : '',
         updated_by_member_id: actorMemberId || null,
         updated_at: new Date().toISOString()
@@ -3055,7 +3153,7 @@
       const months = Array.isArray(payload.months) && payload.months.length > 0
         ? payload.months.map(Number).filter(m => m >= 1 && m <= 12)
         : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-      const status = ['PAID', 'UNPAID', 'EXEMPT', 'NA'].includes(payload.status) ? payload.status : 'PAID';
+      const status = ['PAID', 'UNPAID', 'EXEMPT', 'NA', 'REFUND'].includes(payload.status) ? payload.status : 'PAID';
       const isLumpSum = status === 'PAID' && payload.isLumpSum !== false;
       const paidDate = status === 'PAID' ? (payload.paidDate ? normalizeDateStr(payload.paidDate).slice(0, 20) : formatSlashDateToday()) : null;
       const notes = payload.notes !== undefined ? String(payload.notes || '').trim() : (isLumpSum ? '年間一括' : '');
