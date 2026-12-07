@@ -211,7 +211,16 @@ function renderAccountingRateHeader() {
   const elL = document.getElementById('accRateLump');
   const elLg = document.getElementById('accRateLeague');
   if (elM) elM.textContent = formatYen(s.monthly_amount);
-  if (elL) elL.textContent = formatYen(s.annual_lump_amount);
+  if (elL) {
+    const rawLump = Number(s.annual_lump_amount || 0);
+    if (!rawLump) {
+      elL.textContent = '未設定';
+    } else {
+      const unitMonthly = rawLump < 15000 ? rawLump : Math.round(rawLump / 12);
+      const annualTotal = rawLump < 15000 ? rawLump * 12 : rawLump;
+      elL.textContent = `${annualTotal.toLocaleString()}円（途中加入の場合は残り月×${unitMonthly.toLocaleString()}円）`;
+    }
+  }
   if (elLg) elLg.textContent = formatYen(s.league_fee_amount);
 }
 
