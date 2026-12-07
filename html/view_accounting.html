@@ -14,7 +14,7 @@
         </button>
         <button type="button" id="accSubTabOrders" class="sub-tab" onclick="switchAccountingSubTab('orders')">
           <span class="material-symbols-outlined">shopping_bag</span>
-          <span>臨時集金・物販</span>
+          <span>臨時集金</span>
         </button>
       </div>
     </div>
@@ -41,11 +41,20 @@
           </div>
         </div>
 
-        <!-- 年度設定料金チップ -->
-        <div class="accounting-rate-pills mb-0" id="accRatePills">
-          <div class="stat-pill"><span class="stat-pill-label">活動費（月額）</span><span id="accRateMonthly" class="stat-pill-val">未設定</span></div>
-          <div class="stat-pill"><span class="stat-pill-label">年間一括払い</span><span id="accRateLump" class="stat-pill-val">未設定</span></div>
-          <div class="stat-pill"><span class="stat-pill-label">リーグ参加費</span><span id="accRateLeague" class="stat-pill-val">未設定</span></div>
+        <!-- 年度設定料金（囲いなし・整列表示） -->
+        <div class="acc-rate-list" id="accRatePills">
+          <div class="acc-rate-row">
+            <span class="acc-rate-label">活動費（月額）</span>
+            <span id="accRateMonthly" class="acc-rate-val">未設定</span>
+          </div>
+          <div class="acc-rate-row">
+            <span class="acc-rate-label">年間一括払い</span>
+            <span id="accRateLump" class="acc-rate-val">未設定</span>
+          </div>
+          <div class="acc-rate-row">
+            <span class="acc-rate-label">リーグ参加費</span>
+            <span id="accRateLeague" class="acc-rate-val">未設定</span>
+          </div>
         </div>
 
         <!-- 支払いタイミング案内 -->
@@ -140,35 +149,20 @@
     </div>
 
     <!-- =========================================
-         2. 臨時集金・物販パネル（ユニ代・突発支払い）
+         2. 臨時集金パネル（ユニ代・突発支払い）
          ========================================= -->
     <div id="accPanelOrders" class="accounting-panel hidden">
-      <div class="card-box filter-box mb-16">
-        <div class="acc-orders-toolbar">
-          <div class="filter-row flex-1">
-            <div class="form-group mb-0 filter-select-group">
-              <select id="accOrdersFilterSelect" class="filter-select" onchange="renderAccountingOrdersList()">
-                <option value="active">進行中の案件</option>
-                <option value="all">すべての案件</option>
-                <option value="closed">完了・クローズ済み</option>
-              </select>
-            </div>
-            <div class="form-group mb-0 filter-search-group flex-1">
-              <span class="material-symbols-outlined filter-search-icon">search</span>
-              <input type="text" id="accOrdersSearchInput" class="filter-search-input" placeholder="件名・備考で検索..." oninput="renderAccountingOrdersList()">
-            </div>
-          </div>
-          <button type="button" id="btnCreateAccountingOrder" class="btn-primary-action acc-create-order-btn hidden" onclick="openAccountingOrderEditModal()">
-            <span class="material-symbols-outlined">add_circle</span>
-            <span>支払い依頼を作成</span>
-          </button>
-        </div>
+      <div id="accOrdersActionRow" class="acc-orders-action-row hidden mb-12">
+        <button type="button" id="btnCreateAccountingOrder" class="btn-primary-action acc-create-order-btn" onclick="openAccountingOrderEditModal()">
+          <span class="material-symbols-outlined">add_circle</span>
+          <span>支払い依頼を作成</span>
+        </button>
       </div>
 
       <div id="accOrdersList" class="acc-orders-list"></div>
       <div id="accOrdersEmptyState" class="card-box text-center p-24 text-muted hidden">
         <span class="material-symbols-outlined text-4xl mb-8 text-gray-400">receipt_long</span>
-        <div class="font-bold">臨時集金・物販の案件がありません</div>
+        <div class="font-bold">臨時集金の案件がありません</div>
         <div class="text-xs text-muted mt-4">ユニフォーム代や突発の支払い依頼がある場合に登録されます</div>
       </div>
     </div>
@@ -280,23 +274,6 @@
       <form id="accOrderEditForm" onsubmit="event.preventDefault(); handleSaveAccountingOrder(); return false;">
         <input type="hidden" id="accOrderIdInput" value="">
 
-        <div class="form-row mb-12">
-          <div class="form-group mb-0 flex-1">
-            <label class="form-label" for="accOrderCategoryInput">種別 <span class="badge-required">必須</span></label>
-            <select id="accOrderCategoryInput" class="form-input" required>
-              <option value="" disabled selected>---</option>
-              <option value="ユニフォーム">ユニフォーム</option>
-              <option value="物販">物販</option>
-              <option value="大会・イベント">大会・イベント</option>
-              <option value="その他">その他</option>
-            </select>
-          </div>
-          <div class="form-group mb-0 flex-1">
-            <label class="form-label" for="accOrderAmountInput">基本金額（円） <span class="badge-required">必須</span></label>
-            <input type="number" id="accOrderAmountInput" class="form-input" min="0" step="100" placeholder="例: 5500" required>
-          </div>
-        </div>
-
         <div class="form-group mb-12">
           <label class="form-label" for="accOrderTitleInput">件名 <span class="badge-required">必須</span></label>
           <input type="text" id="accOrderTitleInput" class="form-input" placeholder="例: 2026 長袖ユニフォーム追加発注" maxlength="100" required>
@@ -304,15 +281,21 @@
 
         <div class="form-row mb-12">
           <div class="form-group mb-0 flex-1">
+            <label class="form-label" for="accOrderAmountInput">金額（円） <span class="badge-required">必須</span></label>
+            <input type="number" id="accOrderAmountInput" class="form-input" min="0" step="100" placeholder="例: 5500" required>
+          </div>
+          <div class="form-group mb-0 flex-1">
             <label class="form-label" for="accOrderDueDateInput">支払期限 <span class="text-xs text-muted font-normal">（任意）</span></label>
-            <input type="date" id="accOrderDueDateInput" class="form-input">
+            <input type="text" id="accOrderDueDateInput" class="form-input" placeholder="YYYY/MM/DD" onfocus="openAccDatePicker(this)" onblur="restoreAccDatePlaceholder(this)">
           </div>
-          <div class="form-group mb-0 flex-1 acc-checkbox-align">
-            <label class="checkbox-label cursor-pointer">
-              <input type="checkbox" id="accOrderTrackDeliveryCheck">
-              <span>現物の受渡（受取済）も分けて管理する</span>
-            </label>
-          </div>
+        </div>
+
+        <div class="form-group mb-12">
+          <label class="form-label" for="accOrderTrackDeliverySelect">物品の受渡</label>
+          <select id="accOrderTrackDeliverySelect" class="form-input">
+            <option value="0">無</option>
+            <option value="1">有</option>
+          </select>
         </div>
 
         <div class="form-group mb-12">
@@ -363,7 +346,6 @@
   <div class="modal-content acc-modal-content acc-modal-wide" onclick="event.stopPropagation()">
     <div class="modal-header">
       <div class="acc-detail-header-left">
-        <span id="accDetailCatBadge" class="category-badge badge-other"></span>
         <div class="modal-title font-bold" id="accDetailTitle">案件詳細</div>
       </div>
       <button type="button" class="modal-close" onclick="closeModalById('accOrderDetailModal')">&times;</button>
@@ -428,7 +410,7 @@
           </div>
           <div class="form-group mb-0 flex-1">
             <label class="form-label" for="accItemPaidDateInput">支払日</label>
-            <input type="date" id="accItemPaidDateInput" class="form-input">
+            <input type="text" id="accItemPaidDateInput" class="form-input" placeholder="YYYY/MM/DD" onfocus="openAccDatePicker(this)" onblur="restoreAccDatePlaceholder(this)">
           </div>
         </div>
 
@@ -442,7 +424,7 @@
           </div>
           <div class="form-group mb-0 flex-1">
             <label class="form-label" for="accItemDelDateInput">受渡日</label>
-            <input type="date" id="accItemDelDateInput" class="form-input">
+            <input type="text" id="accItemDelDateInput" class="form-input" placeholder="YYYY/MM/DD" onfocus="openAccDatePicker(this)" onblur="restoreAccDatePlaceholder(this)">
           </div>
         </div>
 

@@ -85,6 +85,35 @@ function toHtmlDateInput(dateStr) {
   return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
 }
 
+function openAccDatePicker(el) {
+  if (!el) return;
+  if (el.type !== 'date') {
+    const normalized = toHtmlDateInput(el.value);
+    el.type = 'date';
+    if (normalized) el.value = normalized;
+  }
+  if (typeof el.showPicker === 'function') {
+    try { el.showPicker(); } catch (e) {}
+  }
+}
+
+function restoreAccDatePlaceholder(el) {
+  if (!el) return;
+  if (!el.value) el.type = 'text';
+}
+
+function setAccDateInputValue(el, dateStr) {
+  if (!el) return;
+  const htmlDate = toHtmlDateInput(dateStr);
+  if (htmlDate) {
+    el.type = 'date';
+    el.value = htmlDate;
+  } else {
+    el.type = 'text';
+    el.value = '';
+  }
+}
+
 function initAccountingView(forceRefresh) {
   const container = document.getElementById('tab-accounting');
   if (!container) return;
@@ -172,8 +201,8 @@ function renderAccountingUI() {
   const adminHint = document.getElementById('accAnnualAdminHint');
   if (adminHint) adminHint.classList.toggle('hidden', !isAdmin);
 
-  const btnCreateOrder = document.getElementById('btnCreateAccountingOrder');
-  if (btnCreateOrder) btnCreateOrder.classList.toggle('hidden', !isAdmin);
+  const ordersActionRow = document.getElementById('accOrdersActionRow');
+  if (ordersActionRow) ordersActionRow.classList.toggle('hidden', !isAdmin);
 
   populateAccountingYearSelect();
   renderAccountingRateHeader();
@@ -218,7 +247,12 @@ function renderAccountingRateHeader() {
     } else {
       const unitMonthly = rawLump < 15000 ? rawLump : Math.round(rawLump / 12);
       const annualTotal = rawLump < 15000 ? rawLump * 12 : rawLump;
-      elL.textContent = `${annualTotal.toLocaleString()}円（途中加入の場合は残り月×${unitMonthly.toLocaleString()}円）`;
+      elL.replaceChildren();
+      elL.appendChild(document.createTextNode(`${annualTotal.toLocaleString()}円`));
+      const sub = document.createElement('span');
+      sub.className = 'acc-rate-sub';
+      sub.textContent = `（途中加入の場合は残り月×${unitMonthly.toLocaleString()}円）`;
+      elL.appendChild(sub);
     }
   }
   if (elLg) elLg.textContent = formatYen(s.league_fee_amount);
@@ -836,28 +870,18 @@ function handleSaveAnnualMemberDetail() {
 }
 
 // =========================================
-// 2. 臨時集金・物販タブ
+// 2. 臨時集金タブ
 // =========================================
 function renderAccountingOrdersList() {
   const container = document.getElementById('accOrdersList');
   const emptyEl = document.getElementById('accOrdersEmptyState');
   if (!container) return;
 
-  const filterVal = document.getElementById('accOrdersFilterSelect')?.value || 'active';
-  const query = (document.getElementById('accOrdersSearchInput')?.value || '').trim().toLowerCase();
   const myId = getAccountingActorMemberId();
 
-  const orders = (window.accountingState.orders || []).filter(ord => {
-    if (filterVal === 'active' && ord.is_closed) return false;
-    if (filterVal === 'closed' && !ord.is_closed) return false;
-    if (query) {
-      const t = String(ord.title || '').toLowerCase();
-      const n = String(ord.notes || '').toLowerCase();
-      const c = String(ord.category || '').toLowerCase();
-      if (!t.includes(query) && !n.includes(query) && !c.includes(query)) return false;
-    }
-    return true;
-  });
+  const orders = (window.accountingState.orders || [])
+    .slice()
+    .sort((a, b) => Number(Boolean(a.is_closed)) - Number(Boolean(b.is_closed)));
 
   container.replaceChildren();
   if (orders.length === 0) {
@@ -883,11 +907,6 @@ function renderAccountingOrdersList() {
 
     const titleWrap = document.createElement('div');
     titleWrap.className = 'acc-order-title-wrap';
-
-    const catBadge = document.createElement('span');
-    catBadge.className = 'category-badge ' + (ord.category === 'ユニフォーム' ? 'badge-official' : ord.category === '物販' ? 'badge-trm' : ord.category === '大会・イベント' ? 'badge-tr' : 'badge-other');
-    catBadge.textContent = ord.category || 'その他';
-    titleWrap.appendChild(catBadge);
 
     if (ord.is_closed) {
       const closedBadge = document.createElement('span');
@@ -955,11 +974,10 @@ function openAccountingOrderEditModal(orderId) {
 
   document.getElementById('accOrderEditModalTitle').textContent = isEdit ? '支払い依頼を編集' : '支払い依頼の作成';
   document.getElementById('accOrderIdInput').value = ord ? ord.order_id : '';
-  document.getElementById('accOrderCategoryInput').value = ord ? (ord.category || '') : '';
   document.getElementById('accOrderAmountInput').value = ord ? String(ord.default_amount || 0) : '';
   document.getElementById('accOrderTitleInput').value = ord ? (ord.title || '') : '';
-  document.getElementById('accOrderDueDateInput').value = ord && ord.due_date ? toHtmlDateInput(ord.due_date) : '';
-  document.getElementById('accOrderTrackDeliveryCheck').checked = ord ? Boolean(ord.track_delivery) : false;
+  setAccDateInputValue(document.getElementById('accOrderDueDateInput'), ord ? ord.due_date : '');
+  document.getElementById('accOrderTrackDeliverySelect').value = (ord && ord.track_delivery) ? '1' : '0';
   document.getElementById('accOrderNotesInput').value = ord ? (ord.notes || '') : '';
   document.getElementById('accOrderClosedCheck').checked = ord ? Boolean(ord.is_closed) : false;
 
@@ -989,7 +1007,7 @@ function openAccountingOrderEditModal(orderId) {
     cb.type = 'checkbox';
     cb.value = m.memberId;
     cb.dataset.isActive = (!m.isPast && !m.isSuspended) ? '1' : '0';
-    cb.checked = isEdit ? existingMemberIds.has(m.memberId) : (!m.isPast && !m.isSuspended);
+    cb.checked = isEdit ? existingMemberIds.has(m.memberId) : false;
     const span = document.createElement('span');
     span.textContent = (m.number != null && Number(m.number) !== 999 ? '#' + m.number + ' ' : '') + m.name;
     label.appendChild(cb);
@@ -1010,11 +1028,12 @@ function selectAccountingOrderMembers(mode) {
 function handleSaveAccountingOrder() {
   if (!isAccountingAdminUser()) return;
   const orderId = document.getElementById('accOrderIdInput').value.trim();
-  const category = document.getElementById('accOrderCategoryInput').value;
+  const existingOrd = orderId ? (window.accountingState.orders || []).find(o => o.order_id === orderId) : null;
+  const category = (existingOrd && existingOrd.category) ? existingOrd.category : '臨時集金';
   const defaultAmountRaw = document.getElementById('accOrderAmountInput').value;
   const title = document.getElementById('accOrderTitleInput').value.trim();
   const dueDate = document.getElementById('accOrderDueDateInput').value;
-  const trackDelivery = document.getElementById('accOrderTrackDeliveryCheck').checked;
+  const trackDelivery = document.getElementById('accOrderTrackDeliverySelect').value === '1';
   const notes = document.getElementById('accOrderNotesInput').value.trim();
   const isClosed = document.getElementById('accOrderClosedCheck').checked;
 
@@ -1026,16 +1045,12 @@ function handleSaveAccountingOrder() {
     }
   };
 
-  if (!category) {
-    showErr('種別を選択してください。');
-    return;
-  }
   if (!title) {
     showErr('件名を入力してください。');
     return;
   }
   if (defaultAmountRaw === '' || Number(defaultAmountRaw) < 0) {
-    showErr('基本金額を入力してください（0円以上）。');
+    showErr('金額を入力してください（0円以上）。');
     return;
   }
 
@@ -1158,11 +1173,6 @@ function renderAccountingOrderDetailModal(orderId) {
   if (!ord) return;
 
   const isAdmin = isAccountingAdminUser();
-  const catBadge = document.getElementById('accDetailCatBadge');
-  if (catBadge) {
-    catBadge.textContent = ord.category || 'その他';
-    catBadge.className = 'category-badge ' + (ord.category === 'ユニフォーム' ? 'badge-official' : ord.category === '物販' ? 'badge-trm' : ord.category === '大会・イベント' ? 'badge-tr' : 'badge-other');
-  }
   document.getElementById('accDetailTitle').textContent = ord.title || '';
 
   const metaEl = document.getElementById('accDetailMeta');
@@ -1172,7 +1182,7 @@ function renderAccountingOrderDetailModal(orderId) {
     s.textContent = text;
     metaEl.appendChild(s);
   };
-  addMeta('基本金額: ' + (ord.default_amount > 0 ? ord.default_amount.toLocaleString() + '円' : '個別'));
+  addMeta('金額: ' + (ord.default_amount > 0 ? ord.default_amount.toLocaleString() + '円' : '個別'));
   if (ord.due_date) addMeta('支払期限: ' + ord.due_date);
   addMeta(ord.track_delivery ? '受渡管理あり' : '支払いのみ管理');
   if (ord.is_closed) addMeta('ステータス: 完了');
@@ -1356,9 +1366,9 @@ function openOrderItemDetailEditModal(ord, item, member) {
   document.getElementById('accItemDetailInput').value = item.item_detail || '';
   document.getElementById('accItemAmountInput').value = String(item.amount || 0);
   document.getElementById('accItemPayStatusSelect').value = item.payment_status || 'UNPAID';
-  document.getElementById('accItemPaidDateInput').value = toHtmlDateInput(item.paid_date);
+  setAccDateInputValue(document.getElementById('accItemPaidDateInput'), item.paid_date);
   document.getElementById('accItemDelStatusSelect').value = item.delivery_status === 'DELIVERED' ? 'DELIVERED' : 'PENDING';
-  document.getElementById('accItemDelDateInput').value = toHtmlDateInput(item.delivered_date);
+  setAccDateInputValue(document.getElementById('accItemDelDateInput'), item.delivered_date);
   document.getElementById('accItemNotesInput').value = item.notes || '';
 
   const delRow = document.getElementById('accItemDeliveryRow');
@@ -1492,3 +1502,5 @@ window.handleSaveOrderItemDetail = handleSaveOrderItemDetail;
 window.closeAccModalOnBackdrop = closeAccModalOnBackdrop;
 window.copyAccountingPaymentText = copyAccountingPaymentText;
 window.updateAccLumpMonthlyHint = updateAccLumpMonthlyHint;
+window.openAccDatePicker = openAccDatePicker;
+window.restoreAccDatePlaceholder = restoreAccDatePlaceholder;

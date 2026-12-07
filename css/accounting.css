@@ -97,17 +97,41 @@
   font-size: 16px;
 }
 
-.accounting-rate-pills {
+/* 年度設定料金（囲いなしのすっきり表示） */
+.acc-rate-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 0;
 }
 
-.accounting-rate-pills .stat-pill {
+.acc-rate-row {
+  display: flex;
+  align-items: baseline;
   flex-wrap: wrap;
-  max-width: 100%;
-  border-radius: 12px;
+  gap: 2px 12px;
+  line-height: 1.45;
+}
+
+.acc-rate-label {
+  min-width: 108px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.acc-rate-val {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--text-heading);
+}
+
+.acc-rate-sub {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-normal);
+  color: var(--text-muted);
+  margin-left: 2px;
 }
 
 .acc-deadline-notes {
@@ -122,10 +146,11 @@
   line-height: 1.5;
 }
 
-/* 支払い先案内（期限案内の直下に配置） */
+/* 支払い先案内（期限案内の直下に配置・囲いなし） */
 .acc-payment-inline-section {
-  margin-top: 8px;
+  margin-top: 10px;
   padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
 }
 
 .acc-payment-info-title {
@@ -138,18 +163,15 @@
 .acc-payment-info-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: stretch;
+  gap: 10px 28px;
+  align-items: flex-start;
 }
 
 .acc-payment-method-item {
   flex: 0 1 auto;
-  min-width: 215px;
+  min-width: 0;
   max-width: 100%;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  padding: 7px 12px;
+  padding: 0;
 }
 
 .acc-payment-method-label {
@@ -470,13 +492,11 @@
   color: #94a3b8 !important;
 }
 
-/* 臨時集金・物販パネル */
-.acc-orders-toolbar {
+/* 臨時集金パネル */
+.acc-orders-action-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
+  justify-content: flex-end;
 }
 
 .acc-create-order-btn {
