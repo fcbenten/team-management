@@ -10,7 +10,7 @@
       <div class="accounting-subtabs">
         <button type="button" id="accSubTabAnnual" class="sub-tab active" onclick="switchAccountingSubTab('annual')">
           <span class="material-symbols-outlined">calendar_month</span>
-          <span>年間費（活動費・リーグ費）</span>
+          <span>活動費・リーグ参加費</span>
         </button>
         <button type="button" id="accSubTabOrders" class="sub-tab" onclick="switchAccountingSubTab('orders')">
           <span class="material-symbols-outlined">shopping_bag</span>
@@ -54,11 +54,10 @@
         <div class="acc-legend-items">
           <span class="acc-legend-item"><span class="acc-legend-box acc-status-paid">●</span>支払済</span>
           <span class="acc-legend-item"><span class="acc-legend-box acc-status-unpaid">-</span>未払</span>
-          <span class="acc-legend-item"><span class="acc-legend-box acc-status-exempt">免</span>免除</span>
           <span class="acc-legend-item"><span class="acc-legend-box acc-status-na"></span>対象外</span>
         </div>
         <div id="accAnnualAdminHint" class="acc-admin-hint-inline hidden">
-          ※マスをタップで「支払済 ⇄ 未払」切替、鉛筆で詳細編集
+          ※マスをタップで「未払 → 支払済 → 対象外」切替、鉛筆で一括・メモ編集
         </div>
       </div>
 
@@ -74,6 +73,19 @@
       <div id="accAnnualEmptyState" class="card-box text-center p-24 text-muted hidden">
         <span class="material-symbols-outlined text-4xl mb-8 text-gray-400">payments</span>
         <div class="font-bold">メンバーデータがありません</div>
+      </div>
+
+      <!-- 休部中メンバー（別枠表示） -->
+      <div id="accSuspendedSection" class="hidden mt-16">
+        <div class="acc-section-subhead mb-8">休部中メンバー</div>
+        <div class="card-box acc-matrix-card">
+          <div class="acc-matrix-scroll-wrap">
+            <table class="acc-matrix-table" id="accSuspendedMatrixTable">
+              <thead id="accSuspendedMatrixHead"></thead>
+              <tbody id="accSuspendedMatrixBody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
 

@@ -230,12 +230,12 @@ function buildMemberPaymentMap(memberId) {
 
 function getEffectiveStatus(record) {
   if (!record || !record.status) return 'UNPAID';
+  if (record.status === 'EXEMPT') return 'UNPAID';
   return record.status;
 }
 
 function getStatusMeta(status, isGridCell) {
   if (status === 'PAID') return { cls: 'acc-status-paid', label: isGridCell ? '●' : '支払済' };
-  if (status === 'EXEMPT') return { cls: 'acc-status-exempt', label: isGridCell ? '免' : '免除' };
   if (status === 'NA') return { cls: 'acc-status-na', label: isGridCell ? '' : '対象外' };
   return { cls: 'acc-status-unpaid', label: isGridCell ? '-' : '未払' };
 }
@@ -276,23 +276,8 @@ function getOrderedAccountingMembers() {
   });
 }
 
-function renderAccountingAnnualList() {
-  const matrixCard = document.getElementById('accAnnualMatrixCard');
-  const thead = document.getElementById('accAnnualMatrixHead');
-  const tbody = document.getElementById('accAnnualMatrixBody');
-  const emptyEl = document.getElementById('accAnnualEmptyState');
-  if (!thead || !tbody) return;
-
-  const isAdmin = isAccountingAdminUser();
-
-  const allMembers = getOrderedAccountingMembers().filter(m => {
-    // 現役メンバー中心。休部・OBでも該当年度の記録があれば表示
-    if (!m.isPast && !m.isSuspended) return true;
-    const pMap = buildMemberPaymentMap(m.memberId);
-    return Object.keys(pMap.months).length > 0 || !!pMap.league;
-  });
-
-  const filtered = allMembers.map(m => {
+function buildAnnualMemberRows(members) {
+  return members.map(m => {
     const pMap = buildMemberPaymentMap(m.memberId);
     let hasUnpaidMonth = false;
     let hasLumpFlag = false;
@@ -305,18 +290,14 @@ function renderAccountingAnnualList() {
     const isLumpCompleted = hasLumpFlag && !hasUnpaidMonth;
     return { member: m, pMap, isLumpCompleted };
   });
+}
 
+function renderAnnualMatrixSection(thead, tbody, rows, isAdmin) {
+  if (!thead || !tbody) return;
   thead.replaceChildren();
   tbody.replaceChildren();
-  if (filtered.length === 0) {
-    if (matrixCard) matrixCard.classList.add('hidden');
-    if (emptyEl) emptyEl.classList.remove('hidden');
-    return;
-  }
-  if (matrixCard) matrixCard.classList.remove('hidden');
-  if (emptyEl) emptyEl.classList.add('hidden');
+  if (rows.length === 0) return;
 
-  // ヘッダー行（1回のみ）
   const headTr = document.createElement('tr');
   const thMember = document.createElement('th');
   thMember.className = 'acc-col-member';
@@ -357,7 +338,7 @@ function renderAccountingAnnualList() {
     cellEl.textContent = meta.label;
     const itemLabel = feeType === 'LEAGUE' ? 'リーグ参加費' : `${feeMonth}月`;
     if (isAdmin) {
-      cellEl.title = `${member.name} ${itemLabel}（タップで支払済 ⇄ 未払 切替）`;
+      cellEl.title = `${member.name} ${itemLabel}（タップで 未払 → 支払済 → 対象外 切替）`;
       cellEl.onclick = () => toggleSingleFeeStatus(member.memberId, feeType, feeMonth, status);
     } else {
       const fullLabel = getStatusMeta(status, false).label;
@@ -367,7 +348,7 @@ function renderAccountingAnnualList() {
     return td;
   };
 
-  filtered.forEach(row => {
+  rows.forEach(row => {
     const { member, pMap, isLumpCompleted } = row;
     const tr = document.createElement('tr');
 
@@ -384,9 +365,9 @@ function renderAccountingAnnualList() {
     tdMember.className = 'acc-col-member';
     const memWrap = document.createElement('div');
     memWrap.className = 'acc-matrix-member-wrap';
-    if (noteSamples.length > 0) {
-      memWrap.title = 'メモ: ' + noteSamples.join(' / ');
-    }
+    memWrap.title = noteSamples.length > 0
+      ? `${member.name}（メモ: ${noteSamples.join(' / ')}）`
+      : member.name;
     if (member.number != null && Number(member.number) !== 999) {
       const numEl = document.createElement('span');
       numEl.className = 'acc-matrix-num';
@@ -427,7 +408,7 @@ function renderAccountingAnnualList() {
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'acc-btn-edit-icon';
-      editBtn.title = '詳細編集（免除・対象外・メモ）';
+      editBtn.title = '詳細編集（対象外・メモ）';
       editBtn.innerHTML = '<span class="material-symbols-outlined">edit</span>';
       editBtn.onclick = () => openAnnualMemberEditModal(member);
       tdEdit.appendChild(editBtn);
@@ -438,10 +419,40 @@ function renderAccountingAnnualList() {
   });
 }
 
+function renderAccountingAnnualList() {
+  const matrixCard = document.getElementById('accAnnualMatrixCard');
+  const thead = document.getElementById('accAnnualMatrixHead');
+  const tbody = document.getElementById('accAnnualMatrixBody');
+  const emptyEl = document.getElementById('accAnnualEmptyState');
+  const suspendedSection = document.getElementById('accSuspendedSection');
+  const suspendedHead = document.getElementById('accSuspendedMatrixHead');
+  const suspendedBody = document.getElementById('accSuspendedMatrixBody');
+  if (!thead || !tbody) return;
+
+  const isAdmin = isAccountingAdminUser();
+  const ordered = getOrderedAccountingMembers();
+  const activeMembers = ordered.filter(m => !m.isPast && !m.isSuspended);
+  const suspendedMembers = ordered.filter(m => m.isSuspended && !m.isPast);
+
+  const activeRows = buildAnnualMemberRows(activeMembers);
+  const suspendedRows = buildAnnualMemberRows(suspendedMembers);
+
+  renderAnnualMatrixSection(thead, tbody, activeRows, isAdmin);
+  if (matrixCard) matrixCard.classList.toggle('hidden', activeRows.length === 0);
+  if (emptyEl) emptyEl.classList.toggle('hidden', activeRows.length > 0 || suspendedRows.length > 0);
+
+  if (suspendedSection && suspendedHead && suspendedBody) {
+    renderAnnualMatrixSection(suspendedHead, suspendedBody, suspendedRows, isAdmin);
+    suspendedSection.classList.toggle('hidden', suspendedRows.length === 0);
+  }
+}
+
 function toggleSingleFeeStatus(memberId, feeType, feeMonth, currentStatus) {
   if (!isAccountingAdminUser()) return;
   setAccStatusMsg('');
-  const nextStatus = currentStatus === 'PAID' ? 'UNPAID' : 'PAID';
+  const nextStatus = currentStatus === 'UNPAID'
+    ? 'PAID'
+    : (currentStatus === 'PAID' ? 'NA' : 'UNPAID');
   const fiscalYear = window.accountingState.fiscalYear;
   const actorId = getAccountingActorMemberId();
 
@@ -501,7 +512,14 @@ function handleToggleAnnualLumpSum(member, isCurrentlyLump) {
 
   const prevSnapshot = JSON.parse(JSON.stringify(window.accountingState.feePayments || []));
   const list = window.accountingState.feePayments;
+  const nonNaMonths = [];
   for (let mo = 1; mo <= 12; mo++) {
+    const rec = list.find(p => p.member_id === member.memberId && p.fee_type === 'MONTHLY' && Number(p.fee_month) === mo);
+    if (getEffectiveStatus(rec) !== 'NA') nonNaMonths.push(mo);
+  }
+  const monthsToUpdate = nonNaMonths.length > 0 ? nonNaMonths : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+  monthsToUpdate.forEach(mo => {
     let rec = list.find(p => p.member_id === member.memberId && p.fee_type === 'MONTHLY' && Number(p.fee_month) === mo);
     if (rec) {
       rec.status = nextStatus;
@@ -521,13 +539,13 @@ function handleToggleAnnualLumpSum(member, isCurrentlyLump) {
         notes: nextNotes
       });
     }
-  }
+  });
   renderAccountingAnnualList();
 
   window.SupabaseService.saveAnnualLumpSumPayments({
     fiscalYear,
     memberId: member.memberId,
-    months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    months: monthsToUpdate,
     status: nextStatus,
     isLumpSum: nextLump,
     notes: nextNotes
@@ -614,7 +632,6 @@ function openAnnualMemberEditModal(member) {
   const options = [
     { v: 'PAID', l: '支払済' },
     { v: 'UNPAID', l: '未払' },
-    { v: 'EXEMPT', l: '免除（休部等）' },
     { v: 'NA', l: '対象外（加入前等）' }
   ];
 
