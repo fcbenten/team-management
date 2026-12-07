@@ -1380,6 +1380,24 @@ function closeAccModalOnBackdrop(e, modalId) {
   }
 }
 
+function copyAccountingPaymentText(text, btn) {
+  if (!text) return;
+  const markCopied = () => {
+    if (!btn) return;
+    const labelEl = btn.querySelector('span:last-child');
+    btn.classList.add('is-copied');
+    if (labelEl) labelEl.textContent = 'コピー済';
+    setTimeout(() => {
+      btn.classList.remove('is-copied');
+      if (labelEl) labelEl.textContent = 'コピー';
+    }, 1500);
+  };
+
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(text).then(markCopied).catch(() => {});
+  }
+}
+
 function resetAccountingState() {
   window.accountingState.subTab = 'annual';
   window.accountingState.fiscalYear = new Date().getFullYear();
@@ -1416,3 +1434,4 @@ window.openAccountingOrderDetailModal = openAccountingOrderDetailModal;
 window.openEditOrderFromDetail = openEditOrderFromDetail;
 window.handleSaveOrderItemDetail = handleSaveOrderItemDetail;
 window.closeAccModalOnBackdrop = closeAccModalOnBackdrop;
+window.copyAccountingPaymentText = copyAccountingPaymentText;

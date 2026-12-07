@@ -22,6 +22,40 @@
     <!-- インライン状態・エラー表示領域 -->
     <div id="accStatusMsg" class="form-status-msg hidden mb-12" role="alert"></div>
 
+    <!-- 支払い先情報（PayPay / 銀行振込） -->
+    <div class="card-box acc-payment-info-card mb-12">
+      <div class="acc-payment-info-title">◆支払い方法</div>
+      <div class="acc-payment-info-grid">
+        <div class="acc-payment-method-item">
+          <div class="acc-payment-method-label">①PayPay</div>
+          <div class="acc-payment-method-lines">
+            <div class="acc-payment-copy-row">
+              <span>ID:shotakusuhara</span>
+              <button type="button" class="acc-copy-btn" onclick="copyAccountingPaymentText('shotakusuhara', this)" title="PayPay IDをコピー">
+                <span class="material-symbols-outlined">content_copy</span>
+                <span>コピー</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="acc-payment-method-item">
+          <div class="acc-payment-method-label">②銀行振込</div>
+          <div class="acc-payment-method-lines">
+            <div>三井住友銀行</div>
+            <div>広尾支店</div>
+            <div class="acc-payment-copy-row">
+              <span>0129831</span>
+              <button type="button" class="acc-copy-btn" onclick="copyAccountingPaymentText('0129831', this)" title="口座番号をコピー">
+                <span class="material-symbols-outlined">content_copy</span>
+                <span>コピー</span>
+              </button>
+            </div>
+            <div>クスハラ ショウタ</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- =========================================
          1. 年間費パネル（活動費 1〜12月 ＋ リーグ参加費）
          ========================================= -->
