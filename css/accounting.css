@@ -87,9 +87,9 @@
   gap: 5px;
   padding: 6px 12px;
   border-radius: 6px;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
-  line-height: 1.2;
+  line-height: 1.25;
   cursor: pointer;
 }
 
@@ -101,7 +101,7 @@
 .acc-rate-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   margin-bottom: 0;
 }
 
@@ -114,8 +114,8 @@
 }
 
 .acc-rate-label {
-  min-width: 108px;
-  font-size: var(--fs-xs);
+  min-width: 118px;
+  font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   color: var(--text-muted);
   flex-shrink: 0;
@@ -154,7 +154,7 @@
 }
 
 .acc-payment-info-title {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: var(--fw-bold);
   color: var(--text-heading);
   margin-bottom: 6px;
@@ -175,7 +175,7 @@
 }
 
 .acc-payment-method-label {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: var(--fw-bold);
   color: var(--text-heading);
   margin-bottom: 4px;
@@ -185,9 +185,9 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--text-main);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .acc-payment-copy-row {
@@ -201,13 +201,13 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  height: 20px;
-  padding: 0 6px;
+  height: 22px;
+  padding: 0 7px;
   border-radius: 4px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
   color: var(--text-main);
-  font-size: 0.68rem;
+  font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -288,7 +288,7 @@
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
 }
 
 @media (min-width: 769px) {
@@ -306,7 +306,7 @@
   font-weight: var(--fw-bold);
   border-bottom: 1px solid #cbd5e1;
   border-right: 1px solid #e2e8f0;
-  height: 34px;
+  height: 36px;
   padding: 0 4px;
   text-align: center;
   white-space: nowrap;
@@ -319,9 +319,9 @@
   background: #f8fafc;
   text-align: left;
   padding: 0 12px;
-  width: 245px;
-  min-width: 225px;
-  max-width: 270px;
+  width: 260px;
+  min-width: 240px;
+  max-width: 285px;
   border-right: 2px solid #cbd5e1;
 }
 
@@ -332,9 +332,9 @@
   background: #ffffff;
   text-align: left;
   padding: 0 12px;
-  width: 245px;
-  min-width: 225px;
-  max-width: 270px;
+  width: 260px;
+  min-width: 240px;
+  max-width: 285px;
   border-right: 2px solid #cbd5e1;
 }
 
@@ -346,7 +346,7 @@
   border-bottom: 1px solid #e2e8f0;
   border-right: 1px solid #e2e8f0;
   padding: 0;
-  height: 36px;
+  height: 38px;
   text-align: center;
   vertical-align: middle;
   background: #ffffff;
@@ -366,14 +366,14 @@
 }
 
 .acc-matrix-num {
-  font-size: 0.7rem;
-  font-weight: var(--fw-bold);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--text-muted);
   flex-shrink: 0;
 }
 
 .acc-matrix-name {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: var(--fw-bold);
   color: var(--text-heading);
   overflow: hidden;
@@ -386,8 +386,8 @@
 }
 
 .acc-col-league {
-  width: 92px;
-  min-width: 88px;
+  width: 104px;
+  min-width: 98px;
 }
 
 .acc-col-lump,
@@ -410,10 +410,10 @@
   width: 100%;
   height: 100%;
   min-width: 34px;
-  min-height: 36px;
+  min-height: 38px;
   border: none;
   padding: 0;
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
   font-weight: var(--fw-bold);
   line-height: 1;
   cursor: default;
@@ -621,10 +621,14 @@
 }
 
 .acc-section-subhead {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-weight: var(--fw-bold);
   color: var(--text-heading);
   padding-left: 2px;
+}
+
+.acc-modal-content .text-danger {
+  color: #ef4444;
 }
 
 #tab-accounting .p-24 {
@@ -765,7 +769,7 @@
 }
 
 .acc-lump-action-title {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: var(--fw-bold);
   color: var(--text-heading);
   margin-bottom: 8px;
@@ -780,8 +784,8 @@
 .acc-btn-sm {
   width: auto !important;
   height: auto !important;
-  padding: 6px 11px !important;
-  font-size: var(--fs-xs) !important;
+  padding: 6px 12px !important;
+  font-size: var(--fs-sm) !important;
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -789,14 +793,14 @@
 }
 
 .acc-btn-sm .material-symbols-outlined {
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .acc-btn-xs {
   width: auto !important;
   height: auto !important;
-  padding: 4px 9px !important;
-  font-size: 0.72rem !important;
+  padding: 4px 10px !important;
+  font-size: var(--fs-xs) !important;
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -812,10 +816,10 @@
 
 .acc-month-start-select {
   width: auto !important;
-  height: 30px !important;
-  min-width: 72px !important;
+  height: 32px !important;
+  min-width: 76px !important;
   padding: 3px 8px !important;
-  font-size: 0.74rem !important;
+  font-size: var(--fs-sm) !important;
 }
 
 .acc-mem-grid {
@@ -831,14 +835,14 @@
 }
 
 .acc-mem-cell-edit label {
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
   color: var(--text-muted);
 }
 
 .acc-mem-cell-edit select {
   padding: 5px 6px;
-  font-size: 0.76rem;
+  font-size: var(--fs-sm);
 }
 
 .acc-checkbox-align {
@@ -875,11 +879,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 8px;
+  padding: 6px 8px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -895,7 +899,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--text-muted);
   margin-bottom: 8px;
 }
@@ -905,7 +909,7 @@
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   padding: 8px 10px;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--text-main);
   margin-bottom: 10px;
 }
@@ -950,7 +954,7 @@
 }
 
 .acc-detail-item-sub {
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -967,10 +971,10 @@
 .acc-status-badge-btn {
   display: inline-flex;
   align-items: center;
-  height: 22px;
+  height: 24px;
   padding: 0 8px;
   border-radius: 4px;
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
   border: 1px solid transparent;
   white-space: nowrap;
@@ -994,19 +998,19 @@
   .acc-matrix-table th.acc-col-member,
   .acc-matrix-table td.acc-col-member {
     width: auto;
-    min-width: 155px;
-    max-width: 215px;
+    min-width: 165px;
+    max-width: 225px;
     padding: 0 8px;
   }
 
   .acc-col-month {
-    min-width: 32px;
-    width: 34px;
+    min-width: 34px;
+    width: 36px;
   }
 
   .acc-col-league {
-    min-width: 80px;
-    width: 84px;
+    min-width: 88px;
+    width: 94px;
   }
 
   .acc-col-lump,

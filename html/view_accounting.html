@@ -275,13 +275,13 @@
         <input type="hidden" id="accOrderIdInput" value="">
 
         <div class="form-group mb-12">
-          <label class="form-label" for="accOrderTitleInput">件名 <span class="badge-required">必須</span></label>
+          <label class="form-label" for="accOrderTitleInput">件名 <span class="text-danger">*</span></label>
           <input type="text" id="accOrderTitleInput" class="form-input" placeholder="例: 2026 長袖ユニフォーム追加発注" maxlength="100" required>
         </div>
 
         <div class="form-row mb-12">
           <div class="form-group mb-0 flex-1">
-            <label class="form-label" for="accOrderAmountInput">金額（円） <span class="badge-required">必須</span></label>
+            <label class="form-label" for="accOrderAmountInput">金額（円） <span class="text-danger">*</span></label>
             <input type="number" id="accOrderAmountInput" class="form-input" min="0" step="100" placeholder="例: 5500" required>
           </div>
           <div class="form-group mb-0 flex-1">
@@ -312,7 +312,7 @@
 
         <div class="form-group mb-0">
           <div class="acc-target-members-header">
-            <label class="form-label mb-0">対象メンバー <span class="badge-required">必須</span></label>
+            <label class="form-label mb-0">対象メンバー <span class="text-danger">*</span></label>
             <div class="acc-target-quick-btns">
               <button type="button" class="btn-outline acc-btn-xs" onclick="selectAccountingOrderMembers('active')">現役全員</button>
               <button type="button" class="btn-outline acc-btn-xs" onclick="selectAccountingOrderMembers('none')">全解除</button>
