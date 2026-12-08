@@ -270,7 +270,12 @@
       <div class="acc-detail-header-left">
         <div class="modal-title font-bold" id="accDetailTitle">案件詳細</div>
       </div>
-      <button type="button" class="modal-close" onclick="closeModalById('accOrderDetailModal')">&times;</button>
+      <div class="acc-detail-header-actions">
+        <button type="button" id="btnEditOrderFromDetail" class="btn-event-icon-action hidden" onclick="openEditOrderFromDetail()" title="編集" aria-label="編集">
+          <span class="material-symbols-outlined">edit</span>
+        </button>
+        <button type="button" class="modal-close" onclick="closeModalById('accOrderDetailModal')">&times;</button>
+      </div>
     </div>
     <div class="modal-body">
       <div class="acc-detail-meta" id="accDetailMeta"></div>
@@ -280,17 +285,6 @@
       <div id="accOrderDetailStatusMsg" class="form-status-msg hidden mb-12" role="alert"></div>
 
       <div id="accDetailItemsList" class="acc-detail-items-list"></div>
-    </div>
-    <div class="modal-footer acc-modal-footer-split">
-      <div>
-        <button type="button" id="btnEditOrderFromDetail" class="btn-outline hidden" onclick="openEditOrderFromDetail()">
-          <span class="material-symbols-outlined">edit</span>
-          <span>編集</span>
-        </button>
-      </div>
-      <div class="acc-modal-footer-right">
-        <button type="button" class="btn-cancel-action" onclick="closeModalById('accOrderDetailModal')">閉じる</button>
-      </div>
     </div>
   </div>
 </div>
@@ -321,11 +315,10 @@
           </div>
         </div>
 
-        <div class="form-row mb-12">
-          <div class="form-group mb-0 flex-1">
-            <label class="form-label" id="accOrderAmountLabel" for="accOrderAmountInput">金額（円） <span class="text-danger">*</span></label>
-            <input type="number" id="accOrderAmountInput" class="form-input" min="0" step="1" placeholder="例: 5500" oninput="syncAccOrderDefaultAmountToMembers()" required>
-            <div id="accOrderAmountHelp" class="form-help hidden">入力すると未編集メンバーの初期金額に反映されます</div>
+        <div class="form-row mb-12" id="accOrderAmountRow">
+          <div class="form-group mb-0 flex-1" id="accOrderAmountGroup">
+            <label class="form-label" for="accOrderAmountInput">金額（円） <span class="text-danger">*</span></label>
+            <input type="number" id="accOrderAmountInput" class="form-input" min="0" step="1" placeholder="例: 5500" required>
           </div>
           <div class="form-group mb-0 flex-1">
             <label class="form-label" for="accOrderDueDateInput">支払期限 <span class="text-xs text-muted font-normal">（任意）</span></label>

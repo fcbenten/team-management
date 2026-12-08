@@ -687,6 +687,17 @@
   align-items: start;
 }
 
+.acc-modal-content .form-row.is-single-col {
+  grid-template-columns: 1fr;
+}
+
+.acc-detail-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .acc-modal-content .form-input {
   width: 100%;
   box-sizing: border-box;
