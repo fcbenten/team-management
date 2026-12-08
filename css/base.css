@@ -76,6 +76,25 @@ input[type="radio"] {
   min-height: 100vh;
 }
 
+.sidebar-logo-link {
+  display: inline-block;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.15s ease;
+}
+
+.sidebar-logo-link:hover,
+.sidebar-logo-link:focus-visible {
+  opacity: 0.8;
+  text-decoration: none;
+  outline: none;
+}
+
+.sidebar-logo-link:active {
+  opacity: 0.65;
+}
+
 /* =========================================
    📱 スマホレイアウト (画面幅767px以下)
    ========================================= */

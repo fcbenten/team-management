@@ -53,10 +53,12 @@
          ========================================= -->
     <aside class="sidebar">
       <div class="sidebar-header">
-        <div class="sidebar-logo">
+        <a href="#home" class="sidebar-logo sidebar-logo-link"
+          onclick="event.preventDefault(); if (typeof switchTab === 'function') switchTab('home'); window.scrollTo({ top: 0, behavior: 'smooth' });"
+          aria-label="ホーム画面へ移動" title="ホーム画面へ">
           <div class="header-title">FC Benten</div>
           <div class="header-subtitle text-muted">Team Management</div>
-        </div>
+        </a>
 
         <div class="sidebar-header-actions">
           <!-- お知らせベルボタン（PC・スマホ共通、未読バッジ付き） -->
