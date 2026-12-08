@@ -495,7 +495,7 @@ TABLES_DATA = [
             ("希望通知種別", "notification_type", "VARCHAR(50)", "通知種別", "-", "NULL", "なし", "-", "LINE, Push, Email 等の優先通知方法。"),
             ("LINEユーザーID", "line_user_id", "VARCHAR(100)", "LINE ID", "-", "NULL", "なし", "-", "LINE Messaging APIによる通知配信先の一意識別子。"),
             ("Push通知購読情報", "push_subscription", "TEXT", "Web Push情報", "-", "NULL", "なし", "-", "ブラウザWeb Push通知購読情報オブジェクト (JSON文字列)。"),
-            ("通知項目設定", "notify_settings", "TEXT", "通知項目別ON/OFF", "-", "NULL", "なし", "-", "出欠リマインド、試合前日などの通知可否設定 (JSON文字列)。"),
+            ("通知項目設定", "notify_settings", "TEXT", "通知項目別ON/OFF", "-", "NULL", "なし", "-", "action別通知項目ON/OFF（rulesマップ）およびLINE連携コード等を格納するJSON文字列。"),
             ("過去メンバーフラグ", "is_past", "BOOLEAN", "OBフラグ", "-", "NOT NULL", "FALSE", "-", "TRUE: 退団・OB（通常の一覧や出欠対象から除外、過去戦績は保持）。"),
             ("休部中フラグ", "is_suspended", "BOOLEAN", "休部フラグ", "-", "NOT NULL", "FALSE", "-", "TRUE: 休部中（在籍・現役のくくりだが、怪我や多忙により一時活動休止中。出欠催促・全体アナウンス通知の配信対象から一時除外）。"),
             ("会員種別", "member_type", "VARCHAR(20)", "種別区分", "-", "NOT NULL", "'REGULAR'", "-", "'REGULAR' (通常選手・役員), 'PAST' (退団・OB), 'SPECIAL' (助っ人・OG等のシステム予約枠)。ランキングや出欠、未読集計等で除外判定に使用。"),
@@ -805,11 +805,11 @@ TABLES_DATA = [
         "summary": "代表専用の通知管理画面で制御するアプリ内お知らせ・外部通知（LINE/Web Push）ON/OFFおよびリマインド時刻ルール",
         "pk": "rule_key",
         "fk": "なし",
-        "volume": "固定16ルール（数件/カテゴリ）",
+        "volume": "固定18ルール（数件/カテゴリ）",
         "old_source": "新規（通知ルール一元管理）",
         "columns": [
-            ("ルール識別キー", "rule_key", "VARCHAR(60)", "ルールキー", "PK", "NOT NULL", "なし", "-", "例: schedule_create, reminder_equipment_duty, system_error_alert。"),
-            ("機能カテゴリ", "category", "VARCHAR(30)", "カテゴリ", "-", "NOT NULL", "なし", "-", "'schedule' | 'bulletin' | 'bulletin_comment' | 'results' | 'equipment' | 'reminder' | 'system'。"),
+            ("ルール識別キー", "rule_key", "VARCHAR(60)", "ルールキー", "PK", "NOT NULL", "なし", "-", "例: schedule_create, reminder_equipment_duty, reminder_fee_unpaid, system_error_alert。"),
+            ("機能カテゴリ", "category", "VARCHAR(30)", "カテゴリ", "-", "NOT NULL", "なし", "-", "'schedule' | 'bulletin' | 'bulletin_comment' | 'results' | 'equipment' | 'accounting' | 'reminder' | 'system'。"),
             ("操作・種別ラベル", "action_label", "VARCHAR(100)", "操作ラベル", "-", "NOT NULL", "なし", "-", "例: 新規作成, 編集・更新, 備品当番リマインド。"),
             ("ルール説明", "description", "TEXT", "説明文", "-", "NULL", "なし", "-", "管理画面および仕様上のトリガー説明文。"),
             ("お知らせ機能対応可否", "supports_announcement", "BOOLEAN", "お知らせ対応フラグ", "-", "NOT NULL", "TRUE", "-", "FALSEの場合はアプリ内お知らせ列を持たず外部通知のみを表示する制御用。"),
@@ -825,7 +825,7 @@ TABLES_DATA = [
             ("Allow anon full access", "anon, authenticated", "ALL", "true", "全ブラウザからのルール参照および代表画面からのルール更新用。")
         ],
         "migration": [
-            ("新規構築 (通知管理画面)", "-", "-", "notification_rulesテーブル", "お知らせ包含モデルおよび外部通知・リマインド時刻制御用のルールマスターとして新規作成（初期16件シード）。")
+            ("新規構築 (通知管理画面)", "-", "-", "notification_rulesテーブル", "お知らせ包含モデルおよび外部通知・リマインド時刻制御用のルールマスターとして新規作成（全18件シード）。")
         ]
     },
     {
@@ -885,15 +885,15 @@ TABLES_DATA = [
     {
         "phys_name": "reminder_dispatch_logs",
         "logic_name": "リマインド送信履歴",
-        "summary": "毎時起動するsend-daily-reminders Edge Functionが出欠未回答・備品当番リマインドを同日二重送信しないための送信済みロック履歴",
+        "summary": "毎時起動するsend-daily-reminders Edge Functionが出欠未回答・備品当番・活動費/臨時集金未払いリマインドを同日二重送信しないための送信済みロック履歴",
         "pk": "dispatch_id",
         "fk": "member_id ➔ members",
         "volume": "少（リマインド送信対象件数分）",
         "old_source": "新規（pg_cron毎時実行デデュープ）",
         "columns": [
             ("送信履歴ID", "dispatch_id", "VARCHAR(160)", "送信一意ID", "PK", "NOT NULL", "なし", "-", "'{rule_key}__{event_id}__{member_id}__{target_date}' 形式の識別子。"),
-            ("トリガールールキー", "rule_key", "VARCHAR(60)", "ルールキー", "-", "NOT NULL", "なし", "-", "'reminder_attendance' または 'reminder_equipment_duty'。"),
-            ("対象予定ID", "event_id", "VARCHAR(255)", "イベントID", "-", "NOT NULL", "なし", "-", "attendance / equipment_event_logs 等に対応するカレンダー予定ID。"),
+            ("トリガールールキー", "rule_key", "VARCHAR(60)", "ルールキー", "-", "NOT NULL", "なし", "-", "'reminder_attendance' / 'reminder_equipment_duty' / 'reminder_fee_unpaid'。"),
+            ("対象予定ID", "event_id", "VARCHAR(255)", "イベントID", "-", "NOT NULL", "なし", "-", "カレンダー予定IDまたは会計リマインド識別キー（'FEE-DAILY'）。"),
             ("対象メンバーID", "member_id", "VARCHAR(50)", "メンバーID", "-", "NOT NULL", "なし", "members(member_id)", "リマインド通知送信先の現役部員ID。ON DELETE CASCADE。"),
             ("対象活動日", "target_date", "VARCHAR(20)", "活動開催日", "-", "NOT NULL", "なし", "-", "YYYY-MM-DD 形式の対象予定開催日（JST）。"),
             ("送信日時", "sent_at", "TIMESTAMPTZ", "送信日時", "-", "NULL", "NOW()", "-", "Edge Function による送信記録日時。")
@@ -968,7 +968,7 @@ TABLES_DATA = [
             ("メンバーID", "member_id", "VARCHAR(50)", "部員ID", "FK/UNIQUE", "NOT NULL", "なし", "-", "対象部員のID。"),
             ("費目種別", "fee_type", "VARCHAR(20)", "費目", "UNIQUE", "NOT NULL", "なし", "-", "'MONTHLY' (活動費) または 'LEAGUE' (リーグ参加費)。"),
             ("対象月", "fee_month", "INTEGER", "対象月", "UNIQUE", "NOT NULL", "0", "-", "1〜12（リーグ参加費は0）。"),
-            ("支払ステータス", "status", "VARCHAR(20)", "状態", "-", "NOT NULL", "'UNPAID'", "-", "'PAID'(支払済) / 'UNPAID'(未払) / 'EXEMPT'(免除) / 'NA'(対象外)。"),
+            ("支払ステータス", "status", "VARCHAR(20)", "状態", "-", "NOT NULL", "'UNPAID'", "-", "'PAID'(支払済) / 'UNPAID'(未払) / 'REFUND'(休部時要返金) / 'EXEMPT'(免除) / 'NA'(対象外)。"),
             ("年間一括フラグ", "is_lump_sum", "BOOLEAN", "一括払", "-", "NOT NULL", "FALSE", "-", "TRUE: 年間一括払い操作で支払済登録。"),
             ("支払日", "paid_date", "VARCHAR(20)", "支払日", "-", "NULL", "NULL", "-", "YYYY/MM/DD形式。"),
             ("備考メモ", "notes", "TEXT", "備考", "-", "NULL", "NULL", "-", "一括払いや免除理由等のメモ。"),
@@ -987,50 +987,50 @@ TABLES_DATA = [
     },
     {
         "phys_name": "merchandise_orders",
-        "logic_name": "臨時集金・物販案件",
+        "logic_name": "臨時集金案件",
         "summary": "ユニフォーム購入や大会参加費など突発的な支払い依頼の親案件テーブル",
         "pk": "order_id",
         "fk": "created_by_member_id -> members(member_id)",
         "volume": "小（年間数件〜十数件）",
-        "old_source": "新規（臨時集金・物販機能）",
+        "old_source": "新規（臨時集金機能）",
         "columns": [
             ("案件ID", "order_id", "VARCHAR(60)", "案件ID", "PK", "NOT NULL", "なし", "-", "ORD-{timestamp}形式。"),
             ("件名", "title", "VARCHAR(200)", "件名", "-", "NOT NULL", "なし", "-", "例: 2026 長袖ユニフォーム追加発注。"),
-            ("種別カテゴリ", "category", "VARCHAR(40)", "種別", "-", "NOT NULL", "'物販'", "-", "'ユニフォーム' / '物販' / '大会・イベント' / 'その他'。"),
-            ("基本金額", "default_amount", "INTEGER", "基本金額", "-", "NOT NULL", "0", "-", "対象メンバー初期請求額（円）。"),
-            ("支払期限", "due_date", "VARCHAR(20)", "期限", "-", "NULL", "NULL", "-", "YYYY/MM/DD形式（任意）。"),
+            ("種別カテゴリ", "category", "VARCHAR(40)", "種別", "-", "NOT NULL", "'臨時集金'", "-", "内部区分（現行UIは「臨時集金」統一、編集UI非表示）。"),
+            ("一律金額", "default_amount", "INTEGER", "金額", "-", "NOT NULL", "0", "-", "一律設定時の請求額（円）。個別金額設定時に金額差がある場合は0を格納。"),
+            ("支払期限", "due_date", "VARCHAR(20)", "期限", "-", "NULL", "NULL", "-", "YYYY/MM/DD形式（任意）。前日・毎週月曜リマインド判定に使用。"),
             ("受渡管理フラグ", "track_delivery", "BOOLEAN", "受渡管理", "-", "NOT NULL", "FALSE", "-", "TRUE: 支払状況と受渡（受取済）状況を分けて管理。"),
-            ("説明・メモ", "notes", "TEXT", "備考", "-", "NULL", "NULL", "-", "振込先やサイズ指定案内等。"),
-            ("完了フラグ", "is_closed", "BOOLEAN", "完了", "-", "NOT NULL", "FALSE", "-", "TRUE: クローズ済み案件。"),
+            ("説明・メモ", "notes", "TEXT", "備考", "-", "NULL", "NULL", "-", "サイズ指定や連絡事項（3行固定入力）。"),
+            ("完了フラグ", "is_closed", "BOOLEAN", "完了", "-", "NOT NULL", "FALSE", "-", "TRUE: クローズ済み案件（未払いアラート・リマインド対象外）。"),
             ("作成・更新日時", "created_at / updated_at", "TIMESTAMPTZ", "日時", "-", "NOT NULL", "NOW()", "-", "作成および更新日時。")
         ],
         "indexes": [],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "全員閲覧可（作成・更新は代表・副代表のみ）。")
+            ("Allow anon full access", "anon, authenticated", "ALL", "true", "全員閲覧可（作成・更新・削除は代表・副代表のみ）。")
         ],
         "migration": [
-            ("新規構築 (臨時集金・物販)", "-", "-", "merchandise_ordersテーブル", "突発支払い・ユニ代発注などの案件および受渡管理有無を一元管理。")
+            ("新規構築 (臨時集金)", "-", "-", "merchandise_ordersテーブル", "突発支払い・ユニ代発注などの案件および受渡管理有無を一元管理。")
         ]
     },
     {
         "phys_name": "merchandise_order_items",
-        "logic_name": "臨時集金・物販個人明細",
-        "summary": "臨時集金・物販案件における対象メンバーごとの請求額・支払状況・受渡状況を管理する明細テーブル",
+        "logic_name": "臨時集金個人明細",
+        "summary": "臨時集金案件における対象メンバーごとの請求額（個別調整可）・支払状況・受渡状況を管理する明細テーブル",
         "pk": "item_id",
         "fk": "order_id -> merchandise_orders, member_id -> members",
         "volume": "中（案件数×対象人数）",
-        "old_source": "新規（臨時集金・物販機能）",
+        "old_source": "新規（臨時集金機能）",
         "columns": [
             ("明細ID", "item_id", "VARCHAR(80)", "明細ID", "PK", "NOT NULL", "なし", "-", "ORDI-{order_id}-{member_id}。"),
             ("案件ID", "order_id", "VARCHAR(60)", "案件ID", "FK/UNIQUE", "NOT NULL", "なし", "-", "親案件ID（CASCADE削除）。"),
             ("メンバーID", "member_id", "VARCHAR(50)", "部員ID", "FK/UNIQUE", "NOT NULL", "なし", "-", "対象部員ID。"),
-            ("品目詳細", "item_detail", "VARCHAR(200)", "詳細", "-", "NULL", "NULL", "-", "サイズ・背番号プリント等の個別詳細。"),
-            ("請求金額", "amount", "INTEGER", "金額(円)", "-", "NOT NULL", "0", "-", "個別調整可能な請求額。"),
+            ("品目詳細", "item_detail", "VARCHAR(200)", "詳細", "-", "NULL", "NULL", "-", "互換用詳細フィールド。"),
+            ("請求金額", "amount", "INTEGER", "金額(円)", "-", "NOT NULL", "0", "-", "対象メンバーごとの請求額（一律／個別モードで設定）。"),
             ("支払ステータス", "payment_status", "VARCHAR(20)", "支払状況", "-", "NOT NULL", "'UNPAID'", "-", "'UNPAID'(未払) / 'PAID'(支払済) / 'EXEMPT'(免除)。"),
             ("支払日", "paid_date", "VARCHAR(20)", "支払日", "-", "NULL", "NULL", "-", "YYYY/MM/DD形式。"),
             ("受渡ステータス", "delivery_status", "VARCHAR(20)", "受渡状況", "-", "NOT NULL", "'PENDING'", "-", "'PENDING'(未受取) / 'DELIVERED'(受渡済) / 'NA'(受渡管理なし)。"),
             ("受渡日", "delivered_date", "VARCHAR(20)", "受渡日", "-", "NULL", "NULL", "-", "YYYY/MM/DD形式。"),
-            ("備考", "notes", "TEXT", "備考", "-", "NULL", "NULL", "-", "受領方法や特記事項。")
+            ("備考", "notes", "TEXT", "備考", "-", "NULL", "NULL", "-", "互換用備考フィールド。")
         ],
         "indexes": [
             ("idx_merch_order_items_order", "order_id", "B-Tree", "No", "案件別明細一覧取得用"),
@@ -1040,7 +1040,7 @@ TABLES_DATA = [
             ("Allow anon full access", "anon, authenticated", "ALL", "true", "全員閲覧可（更新は代表・副代表のみ）。")
         ],
         "migration": [
-            ("新規構築 (臨時集金・物販明細)", "-", "-", "merchandise_order_itemsテーブル", "支払い状況と現物受渡状況を分離して追跡可能にするため新規作成。")
+            ("新規構築 (臨時集金明細)", "-", "-", "merchandise_order_itemsテーブル", "支払い状況と現物受渡状況を分離して追跡可能にするため新規作成。")
         ]
     }
 ]

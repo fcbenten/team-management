@@ -668,7 +668,7 @@ FLOW_DEFINITIONS = {
                 "func_name": "SupabaseService.saveNotificationSettings(settings)",
                 "storage_type": "db",
                 "storage_name": "Supabase: members.notify_settings",
-                "storage_detail": "出欠未回答リマインド・備品当番リマインド・その他チーム通知の受信設定を即座に更新",
+                "storage_detail": "notification_rules各アクション単位（予定作成/変更/削除、投稿、コメント、試合、備品、会計、各種リマインド等）の受信設定(rulesマップ)を更新",
                 "next_screen": "保存完了フィードバックを表示"
             },
             {
@@ -716,7 +716,7 @@ FLOW_DEFINITIONS = {
                 "func_name": "initNotificationAdminView()",
                 "storage_type": "db",
                 "storage_name": "Supabase: notification_rules テーブル",
-                "storage_detail": "スケジュール・掲示板・結果・備品・リマインド・システムエラーの全16ルールを描画",
+                "storage_detail": "スケジュール・掲示板・結果・備品・会計・リマインド・システムエラーの全18ルールを描画",
                 "next_screen": "カテゴリ別カードとスイッチ群を描画"
             },
             {

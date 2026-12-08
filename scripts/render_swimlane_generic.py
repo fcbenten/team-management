@@ -1154,8 +1154,8 @@ SWIMLANE_SPECS = {
                         "targets": [{"type": "other", "to": "o-evmodal", "label": "予定詳細モーダル起動"}]
                     },
                     {
-                        "t": {"badge": "代理解決", "title": "備品不在「持参する」ボタン押下", "desc": "#homeTopAlertArea 内 備品持参アラート解除"},
-                        "j": {"file": "js/equipment.js → supabase.js", "func": "executeEquipmentResolve() → SupabaseService.resolveEquipmentAlert()", "desc": "Direct: 代理持参ログ即時INSERT ＆ トップ警告バナー解除"},
+                        "t": {"badge": "代理解決", "title": "統合アラート（未対応 / 備品不在）操作", "desc": "#homeTopAlertArea 内の遷移リンクまたは「解決」押下"},
+                        "j": {"file": "js/home.js / equipment.js", "func": "switchTab() / executeEquipmentResolve()", "desc": "未対応タスクへの遷移、または備品代理持参ログ登録でアラート解消"},
                         "targets": [{"type": "direct_db", "to": "d-eqlog", "label": "Direct代理記録INSERT (0.1s)"}]
                     },
                     {
@@ -1169,7 +1169,7 @@ SWIMLANE_SPECS = {
                         "targets": [{"type": "other", "to": "o-bmod", "label": "掲示板詳細モーダル起動"}]
                     },
                     {
-                        "t": {"badge": "リンク押下", "title": "「ランキング →」「スケジュール →」「試合結果 →」「投稿 →」押下", "desc": "各カードおよび汎用警告エリア内遷移リンク"},
+                        "t": {"badge": "リンク押下", "title": "ヘッダーロゴ / 各セクションリンク押下", "desc": "「FC Benten」ロゴでホーム遷移、各リンクで対象機能へ遷移"},
                         "j": {"file": "js/main.js", "func": "switchTab(tabId)", "desc": "対象機能タブ切替 ＆ サブビュー初期化実行"},
                         "targets": [{"type": "other", "to": "o-tabs", "label": "各機能タブへSPA遷移"}]
                     }
@@ -1177,7 +1177,7 @@ SWIMLANE_SPECS = {
             }
         ],
         "lane4_nodes": [
-            {"kind": "db", "id": "d-core", "logical": "チーム主要データ一式", "physical": "members, matches, score_logs, attendance, equipment_*, bulletin_*", "anchor_rows": [0]},
+            {"kind": "db", "id": "d-core", "logical": "チーム主要データ一式", "physical": "members, matches, attendance, equipment_*, bulletin_*, accounting", "anchor_rows": [0]},
             {"kind": "ext", "id": "d-gcal", "badge": "Google API", "title": "Google カレンダー API v3", "desc": "活動予定一覧・出席レスポンス原本取得", "anchor_rows": [0]},
             {"kind": "db", "id": "d-eqlog", "logical": "備品代理持参ログ", "physical": "equipment_event_logs", "anchor_rows": [2]}
         ],
@@ -1185,7 +1185,7 @@ SWIMLANE_SPECS = {
             {"id": "o-evmodal", "badge": "共通モーダル (SCR07)", "title": "予定詳細モーダル", "desc": "#eventDetailModal（出欠回答 ○/△/×・掲示板起票）", "anchor_rows": [1]},
             {"id": "o-mmodal", "badge": "共通モーダル (SCR03)", "title": "試合詳細モーダル", "desc": "#matchDetailModal（タイムライン・SCR04編集連携）", "anchor_rows": [3]},
             {"id": "o-bmod", "badge": "共通モーダル (SCR09)", "title": "掲示板詳細モーダル", "desc": "#bulletinDetailModal（本文・コメント・既読一覧）", "anchor_rows": [4]},
-            {"id": "o-tabs", "badge": "SPAタブ遷移", "title": "SCR03〜SCR09 各画面", "desc": "結果 / ランキング / 予定 / 備品 / 掲示板へ直接移動", "anchor_rows": [5]}
+            {"id": "o-tabs", "badge": "SPAタブ遷移", "title": "SCR03〜SCR13 各画面", "desc": "結果 / ランキング / 予定 / 備品 / 掲示板 / 会計へ直接移動", "anchor_rows": [5]}
         ]
     },
     "SCR03": {
@@ -1634,8 +1634,8 @@ SWIMLANE_SPECS = {
                 "title": "設定メニュー ➔ 通知設定 / パスワード変更 (#userSettingsModal 等)",
                 "rows": [
                     {
-                        "t": {"badge": "通知設定", "title": "「通知設定」選択 ➔ 「通知設定を保存」", "desc": "#userNotificationSettingsModal で LINE/Push・受信項目を更新"},
-                        "j": {"file": "js/main.js → supabase.js", "func": "openUserNotificationSettingsModal() → saveNotificationSettings()", "desc": "Direct: 通知設定読込 ＆ members.notify_settings 直接更新 (0.1s)"},
+                        "t": {"badge": "通知設定", "title": "「通知設定」選択 ➔ 「通知設定を保存」", "desc": "#userNotificationSettingsModal で LINE/Push・ルール別受信項目を更新"},
+                        "j": {"file": "js/main.js → supabase.js", "func": "openUserNotificationSettingsModal() → saveNotificationSettings()", "desc": "Direct: notification_rules同期 ＆ members.notify_settings (rulesマップ) 直接更新"},
                         "targets": [{"type": "direct_db", "to": "d-members", "label": "Direct通知設定取得・更新", "bidir": True}]
                     },
                     {
@@ -1664,7 +1664,7 @@ SWIMLANE_SPECS = {
                 "rows": [
                     {
                         "t": {"badge": "タブ初期表示", "title": "代表ユーザーで「通知管理」表示", "desc": "switchTab('notifications') 権限判定（role === '代表'）", "is_init": True},
-                        "j": {"file": "js/notifications.js → supabase.js", "func": "initNotificationAdminView() → getNotificationRules(true)", "desc": "notification_rules 16件を取得しカテゴリ別カードへ描画"},
+                        "j": {"file": "js/notifications.js → supabase.js", "func": "initNotificationAdminView() → getNotificationRules(true)", "desc": "notification_rules 18件を取得しカテゴリ別カードへ描画"},
                         "targets": [{"type": "direct_db", "to": "d-rules", "label": "ルール一覧SELECT", "bidir": True}]
                     },
                     {
@@ -1695,7 +1695,7 @@ SWIMLANE_SPECS = {
         ],
         "lane4_nodes": [
             {"kind": "db", "id": "d-rules", "logical": "通知ルール設定", "physical": "notification_rules (announcement_enabled / external_enabled / notify_hour)", "anchor_rows": [0, 1, 2]},
-            {"kind": "ext", "id": "d-edge", "badge": "Supabase Edge Function", "title": "send-daily-reminders", "desc": "pg_cron (0 * * * *) およびテスト配信で出欠・備品当番を配信", "anchor_rows": [3]},
+            {"kind": "ext", "id": "d-edge", "badge": "Supabase Edge Function", "title": "send-daily-reminders", "desc": "pg_cron (0 * * * *) で出欠・備品当番・活動費(7日前/1月24日)・臨時集金(前日)・月曜滞納を配信", "anchor_rows": [3]},
             {"kind": "db", "id": "d-ann", "logical": "アプリ内お知らせ・履歴", "physical": "announcements / reminder_dispatch_logs", "anchor_rows": [3]}
         ],
         "lane5_nodes": []
@@ -1710,7 +1710,7 @@ SWIMLANE_SPECS = {
                 "rows": [
                     {
                         "t": {"badge": "初期・年度切替", "title": "画面表示 / 対象年度変更", "desc": "initAccountingView() → refreshAccountingData()", "is_init": True},
-                        "j": {"file": "js/accounting.js → supabase.js", "func": "SupabaseService.getAccountingData(year)", "desc": "Direct: 年度料金・年間費・物販案件一括取得（全員閲覧可）"},
+                        "j": {"file": "js/accounting.js → supabase.js", "func": "SupabaseService.getAccountingData(year)", "desc": "Direct: 年度料金・年間費・臨時集金案件一括取得（全員閲覧可）"},
                         "targets": [
                             {"type": "direct_db", "to": "d-annual", "label": "Direct台帳取得", "bidir": True},
                             {"type": "direct_db", "to": "d-orders", "label": "Direct案件取得", "bidir": True}
@@ -1724,19 +1724,19 @@ SWIMLANE_SPECS = {
                 ]
             },
             {
-                "title": "臨時集金・物販（支払・受渡分離管理）(#accPanelOrders)",
+                "title": "臨時集金（一律/個別金額 ＆ 支払/受渡管理）(#accPanelOrders)",
                 "rows": [
                     {
-                        "t": {"badge": "案件作成/編集", "title": "「支払い依頼を作成」保存", "desc": "金額・期限・受渡管理有無・対象メンバー指定"},
-                        "j": {"file": "js/accounting.js → supabase.js", "func": "handleSaveAccountingOrder() → saveMerchandiseOrder()", "desc": "Direct: 案件＆対象明細保存 ＋ 新規対象者へお知らせ配信"},
+                        "t": {"badge": "案件作成/編集/削除", "title": "「支払い依頼を作成」/ 詳細右上編集", "desc": "金額設定（一律/個別）・期限・受渡有無・対象者保存/削除"},
+                        "j": {"file": "js/accounting.js → supabase.js", "func": "handleSaveAccountingOrder() / handleDeleteAccountingOrder()", "desc": "Direct: 案件＆対象明細保存/削除 ＋ 新規対象者へお知らせ配信"},
                         "targets": [
-                            {"type": "direct_db", "to": "d-orders", "label": "Direct案件・明細UPSERT"},
+                            {"type": "direct_db", "to": "d-orders", "label": "Direct案件・明細UPSERT/DEL"},
                             {"type": "direct_db", "to": "d-ann", "label": "支払い依頼通知 (ルール連動)"}
                         ]
                     },
                     {
-                        "t": {"badge": "支払・受渡更新", "title": "支払済 / 受渡済 ステータス更新", "desc": "入金状況と現物受渡状況を個別にワンタップ/詳細編集"},
-                        "j": {"file": "js/accounting.js → supabase.js", "func": "quickToggleOrderItemStatus() / saveMerchandiseOrderItem()", "desc": "Direct: 個人明細ステータス・日付・備考を即時保存"},
+                        "t": {"badge": "支払・受渡更新", "title": "詳細モーダル内 支払済 / 受渡済 切替", "desc": "入金状況と現物受渡状況をワンタップ切替（×で閉じる）"},
+                        "j": {"file": "js/accounting.js → supabase.js", "func": "quickToggleOrderItemStatus() → saveMerchandiseOrderItem()", "desc": "Direct: 個人明細ステータス・日付を即時保存"},
                         "targets": [{"type": "direct_db", "to": "d-orders", "label": "Direct明細UPDATE (0.1s)"}]
                     }
                 ]
@@ -1744,7 +1744,7 @@ SWIMLANE_SPECS = {
         ],
         "lane4_nodes": [
             {"kind": "db", "id": "d-annual", "logical": "年度料金・年間費台帳", "physical": "annual_fee_settings / team_fee_payments", "anchor_rows": [0, 1]},
-            {"kind": "db", "id": "d-orders", "logical": "臨時集金・物販案件", "physical": "merchandise_orders / merchandise_order_items", "anchor_rows": [0, 2, 3]},
+            {"kind": "db", "id": "d-orders", "logical": "臨時集金案件・明細", "physical": "merchandise_orders / merchandise_order_items", "anchor_rows": [0, 2, 3]},
             {"kind": "db", "id": "d-ann", "logical": "アプリ内お知らせ", "physical": "announcements (accounting_request_create)", "anchor_rows": [2]}
         ],
         "lane5_nodes": []
