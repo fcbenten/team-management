@@ -550,16 +550,25 @@
   cursor: not-allowed;
 }
 
-/* 4. ホーム画面の備品アラート表示コンテナ（1イベント1バナー） */
+/* 4. ホーム画面の備品アラート表示コンテナ（統合カード） */
 .home-equipment-notice-container {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
+}
+
+.home-equipment-notice-container:empty {
+  display: none;
+  margin-bottom: 0;
 }
 
 .equipment-notice-banner {
   margin-bottom: 0 !important;
+}
+
+.equipment-todo-row .notice-gear-badges-wrap {
+  margin-top: 6px;
 }
 
 .notice-gear-badges-wrap {

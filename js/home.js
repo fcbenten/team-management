@@ -420,9 +420,7 @@ function renderHomeNoticeArea(data) {
 }
 
 /**
- * 備品不在・持参警告バナーエリアを描画（出欠アラートと同等のカードデザイン）
-/**
- * 備品不在・持参警告バナーエリアを描画（1イベントにつき1件のアラートカードを表示）
+ * 備品不在・持参警告カードを描画（1週間以内の全対象イベントを1枚のカードに統合表示）
  * @param {Object} [data]
  */
 function renderHomeEquipmentNotice(data) {
@@ -452,30 +450,57 @@ function renderHomeEquipmentNotice(data) {
   // 直近開催日順（昇順）にソート
   alertEvents.sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
 
+  const anyRed = alertEvents.some(ev =>
+    (ev.equipmentStatus || []).some(st => st.isAlert && st.alertLevel === 'RED')
+  );
+
+  const card = document.createElement('div');
+  card.className = 'app-notice-banner home-todo-alert-card equipment-notice-banner ' + (anyRed ? 'notice-urgent' : '');
+  card.setAttribute('role', 'alert');
+
+  // ヘッダー行
+  const header = document.createElement('div');
+  header.className = 'home-todo-header';
+
+  const headerLeft = document.createElement('div');
+  headerLeft.className = 'home-todo-header-left';
+
+  const iconSpan = document.createElement('span');
+  iconSpan.className = 'material-symbols-outlined notice-banner-icon' + (anyRed ? '' : ' text-muted');
+  iconSpan.textContent = anyRed ? 'priority_high' : 'notifications';
+  headerLeft.appendChild(iconSpan);
+
+  const headerTitle = document.createElement('span');
+  headerTitle.className = 'notice-banner-text';
+  headerTitle.textContent = `備品の担当者不在（${alertEvents.length}件）`;
+  headerLeft.appendChild(headerTitle);
+
+  const headerNote = document.createElement('span');
+  headerNote.className = 'home-todo-header-note';
+  headerNote.textContent = '解決すると消えます';
+
+  header.appendChild(headerLeft);
+  header.appendChild(headerNote);
+  card.appendChild(header);
+
+  // 各日程の行
+  const listWrap = document.createElement('div');
+  listWrap.className = 'home-todo-list';
+
   alertEvents.forEach(ev => {
     const alertItems = (ev.equipmentStatus || []).filter(st => st.isAlert);
     if (alertItems.length === 0) return;
 
     const hasRed = alertItems.some(st => st.alertLevel === 'RED');
 
-    const banner = document.createElement('div');
-    banner.className = 'app-notice-banner equipment-notice-banner ' + (hasRed ? 'notice-urgent' : '');
-    banner.setAttribute('role', 'alert');
+    const row = document.createElement('div');
+    row.className = 'home-todo-row equipment-todo-row' + (hasRed ? ' is-row-urgent' : '');
 
-    // 左側コンテナ
-    const leftWrap = document.createElement('div');
-    leftWrap.className = 'notice-banner-left';
-
-    const iconSpan = document.createElement('span');
-    iconSpan.className = 'material-symbols-outlined notice-banner-icon' + (hasRed ? '' : ' text-muted');
-    iconSpan.textContent = hasRed ? 'priority_high' : 'notifications';
-    leftWrap.appendChild(iconSpan);
-
-    const textWrap = document.createElement('div');
-    textWrap.className = 'notice-banner-text-wrap';
+    const rowMain = document.createElement('div');
+    rowMain.className = 'home-todo-row-main';
 
     const titleEl = document.createElement('div');
-    titleEl.className = 'notice-banner-text';
+    titleEl.className = 'home-todo-title';
 
     const formattedDate = (typeof formatDisplayDateWithDay === 'function')
       ? formatDisplayDateWithDay(ev.eventDate)
@@ -483,10 +508,9 @@ function renderHomeEquipmentNotice(data) {
     const catText = ev.eventCategory || '';
     const evTitle = ev.eventTitle ? `（${ev.eventTitle}）` : '';
 
-    titleEl.textContent = `${hasRed ? '【要対応】' : '【確認】'}${formattedDate} ${catText}${evTitle} 備品の担当者不在`;
-    textWrap.appendChild(titleEl);
+    titleEl.textContent = `${formattedDate} ${catText}${evTitle}`.trim();
+    rowMain.appendChild(titleEl);
 
-    // 備品項目と解決ボタンの行
     const badgesWrap = document.createElement('div');
     badgesWrap.className = 'notice-gear-badges-wrap';
 
@@ -520,12 +544,13 @@ function renderHomeEquipmentNotice(data) {
       badgesWrap.appendChild(pill);
     });
 
-    textWrap.appendChild(badgesWrap);
-    leftWrap.appendChild(textWrap);
-    banner.appendChild(leftWrap);
-
-    container.appendChild(banner);
+    rowMain.appendChild(badgesWrap);
+    row.appendChild(rowMain);
+    listWrap.appendChild(row);
   });
+
+  card.appendChild(listWrap);
+  container.appendChild(card);
 }
 
 window.updateHomeEquipmentNotice = function() {
