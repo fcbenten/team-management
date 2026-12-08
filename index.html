@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261208-135414";</script>
+  <script>window.APP_BUILD_VERSION = "20261208-173208";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -12140,7 +12140,7 @@ a.btn-member-modal-save:hover {
 }
 
 .acc-members-checklist {
-  max-height: 220px;
+  max-height: 240px;
   overflow-y: auto;
   border: 1px solid var(--border-color);
   border-radius: 8px;
@@ -12154,13 +12154,62 @@ a.btn-member-modal-save:hover {
 .acc-member-check-item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 8px;
   padding: 6px 8px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   font-size: var(--fs-sm);
+  min-width: 0;
+}
+
+.acc-member-check-item.is-checked {
+  border-color: #93c5fd;
+  background: #f8fbff;
+}
+
+.acc-member-check-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
   cursor: pointer;
+  margin: 0;
+}
+
+.acc-member-check-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.acc-member-amount-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.acc-member-amount-input {
+  width: 78px !important;
+  height: 30px !important;
+  padding: 3px 6px !important;
+  font-size: var(--fs-xs) !important;
+  text-align: right;
+}
+
+.acc-member-amount-input:disabled {
+  background-color: #f1f5f9 !important;
+  color: var(--text-subtle) !important;
+  cursor: not-allowed;
+}
+
+.acc-member-amount-unit {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .acc-detail-header-left {
@@ -16960,8 +17009,9 @@ textarea.comment-textarea:active {
 
         <div class="form-row mb-12">
           <div class="form-group mb-0 flex-1">
-            <label class="form-label" for="accOrderAmountInput">金額（円） <span class="text-danger">*</span></label>
-            <input type="number" id="accOrderAmountInput" class="form-input" min="0" step="100" placeholder="例: 5500" required>
+            <label class="form-label" for="accOrderAmountInput">金額（基準・円） <span class="text-danger">*</span></label>
+            <input type="number" id="accOrderAmountInput" class="form-input" min="0" step="1" placeholder="例: 5500" oninput="syncAccOrderDefaultAmountToMembers()" required>
+            <div class="form-help">下のメンバーごとに金額を個別に変更できます</div>
           </div>
           <div class="form-group mb-0 flex-1">
             <label class="form-label" for="accOrderDueDateInput">支払期限 <span class="text-xs text-muted font-normal">（任意）</span></label>
@@ -20973,11 +21023,14 @@ textarea.comment-textarea:active {
 
       // 新規作成・追加対象メンバーへ支払い依頼お知らせを送信（ルール制御あり）
       if (newlyAddedMemberIds.length > 0 && window.SupabaseNotificationService && typeof window.SupabaseNotificationService.emitAppEvent === 'function') {
-        const amtText = defaultAmount > 0 ? `（${defaultAmount.toLocaleString()}円）` : '';
         const dueText = dueDate ? ` 期限: ${dueDate}` : '';
+        const itemAmountByMember = {};
+        upsertItems.forEach(it => { itemAmountByMember[it.member_id] = it.amount; });
         Promise.allSettled(
-          newlyAddedMemberIds.map(mId =>
-            window.SupabaseNotificationService.emitAppEvent({
+          newlyAddedMemberIds.map(mId => {
+            const mAmt = Number(itemAmountByMember[mId] ?? defaultAmount ?? 0);
+            const amtText = mAmt > 0 ? `（${mAmt.toLocaleString()}円）` : '';
+            return window.SupabaseNotificationService.emitAppEvent({
               ruleKey: 'accounting_request_create',
               title: `支払い依頼: ${title}${amtText}`,
               body: `会計画面より支払い状況を確認してください。${dueText}`.trim(),
@@ -20985,8 +21038,8 @@ textarea.comment-textarea:active {
               targetId: orderId,
               targetMemberId: mId,
               actorMemberId: actorMemberId || null
-            })
-          )
+            });
+          })
         ).catch(() => {});
       }
 
@@ -37152,9 +37205,16 @@ function renderAccountingOrdersList() {
     titleEl.textContent = ord.title;
     titleWrap.appendChild(titleEl);
 
+    const distinctAmounts = Array.from(new Set(items.map(it => Number(it.amount || 0)))).sort((a, b) => a - b);
     const amtEl = document.createElement('span');
     amtEl.className = 'acc-order-amount';
-    amtEl.textContent = ord.default_amount > 0 ? ord.default_amount.toLocaleString() + '円' : '個別金額';
+    if (distinctAmounts.length > 1) {
+      amtEl.textContent = `${distinctAmounts[0].toLocaleString()}〜${distinctAmounts[distinctAmounts.length - 1].toLocaleString()}円`;
+    } else if (distinctAmounts.length === 1) {
+      amtEl.textContent = distinctAmounts[0].toLocaleString() + '円';
+    } else {
+      amtEl.textContent = ord.default_amount > 0 ? ord.default_amount.toLocaleString() + '円' : '個別金額';
+    }
 
     top.appendChild(titleWrap);
     top.appendChild(amtEl);
@@ -37222,38 +37282,118 @@ function openAccountingOrderEditModal(orderId) {
   const statusEl = document.getElementById('accOrderEditStatus');
   if (statusEl) statusEl.className = 'form-status-msg hidden';
 
-  const existingMemberIds = new Set();
+  const existingItemByMember = {};
   if (ord) {
     (window.accountingState.orderItems || [])
       .filter(it => it.order_id === ord.order_id)
-      .forEach(it => existingMemberIds.add(it.member_id));
+      .forEach(it => { existingItemByMember[it.member_id] = it; });
   }
 
   const checklist = document.getElementById('accOrderMembersChecklist');
   checklist.replaceChildren();
-  const members = getOrderedAccountingMembers().filter(m => !m.isPast || existingMemberIds.has(m.memberId));
+  const members = getOrderedAccountingMembers().filter(m => !m.isPast || Boolean(existingItemByMember[m.memberId]));
+  const baseAmtStr = ord ? String(ord.default_amount ?? '') : '';
+
   members.forEach(m => {
+    const existingItem = existingItemByMember[m.memberId] || null;
+    const isChecked = isEdit ? Boolean(existingItem) : false;
+
+    const itemWrap = document.createElement('div');
+    itemWrap.className = 'acc-member-check-item' + (isChecked ? ' is-checked' : '');
+    itemWrap.dataset.memberId = m.memberId;
+
     const label = document.createElement('label');
-    label.className = 'acc-member-check-item';
+    label.className = 'acc-member-check-label';
     const cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.value = m.memberId;
     cb.dataset.isActive = (!m.isPast && !m.isSuspended) ? '1' : '0';
-    cb.checked = isEdit ? existingMemberIds.has(m.memberId) : false;
+    cb.checked = isChecked;
+
     const span = document.createElement('span');
+    span.className = 'acc-member-check-name';
     span.textContent = (m.number != null && Number(m.number) !== 999 ? '#' + m.number + ' ' : '') + m.name;
     label.appendChild(cb);
     label.appendChild(span);
-    checklist.appendChild(label);
+
+    const amtWrap = document.createElement('div');
+    amtWrap.className = 'acc-member-amount-wrap';
+
+    const amtInput = document.createElement('input');
+    amtInput.type = 'number';
+    amtInput.min = '0';
+    amtInput.step = '1';
+    amtInput.className = 'form-input acc-member-amount-input';
+    amtInput.placeholder = '0';
+    amtInput.disabled = !isChecked;
+    amtInput.setAttribute('aria-label', `${m.name}の金額`);
+
+    if (existingItem) {
+      const savedAmt = Number(existingItem.amount ?? 0);
+      amtInput.value = String(savedAmt);
+      amtInput.dataset.customized = (savedAmt !== Number(ord.default_amount || 0)) ? '1' : '0';
+    } else {
+      amtInput.value = isChecked ? baseAmtStr : '';
+      amtInput.dataset.customized = '0';
+    }
+
+    cb.onchange = () => {
+      itemWrap.classList.toggle('is-checked', cb.checked);
+      amtInput.disabled = !cb.checked;
+      if (cb.checked) {
+        if (amtInput.value === '') {
+          const defVal = document.getElementById('accOrderAmountInput').value;
+          amtInput.value = defVal !== '' ? defVal : '0';
+          amtInput.dataset.customized = '0';
+        }
+      }
+    };
+
+    amtInput.oninput = () => {
+      const defVal = document.getElementById('accOrderAmountInput').value;
+      amtInput.dataset.customized = (amtInput.value !== '' && amtInput.value !== defVal) ? '1' : '0';
+    };
+
+    const unitSpan = document.createElement('span');
+    unitSpan.className = 'acc-member-amount-unit';
+    unitSpan.textContent = '円';
+
+    amtWrap.appendChild(amtInput);
+    amtWrap.appendChild(unitSpan);
+    itemWrap.appendChild(label);
+    itemWrap.appendChild(amtWrap);
+    checklist.appendChild(itemWrap);
   });
 
   openModalById('accOrderEditModal');
 }
 
+function syncAccOrderDefaultAmountToMembers() {
+  const defVal = document.getElementById('accOrderAmountInput').value;
+  document.querySelectorAll('#accOrderMembersChecklist .acc-member-check-item').forEach(row => {
+    const cb = row.querySelector('input[type="checkbox"]');
+    const amtInput = row.querySelector('.acc-member-amount-input');
+    if (cb && cb.checked && amtInput && amtInput.dataset.customized !== '1') {
+      amtInput.value = defVal;
+    }
+  });
+}
+
 function selectAccountingOrderMembers(mode) {
-  document.querySelectorAll('#accOrderMembersChecklist input[type="checkbox"]').forEach(cb => {
-    if (mode === 'active') cb.checked = cb.dataset.isActive === '1';
-    else cb.checked = false;
+  const defVal = document.getElementById('accOrderAmountInput').value;
+  document.querySelectorAll('#accOrderMembersChecklist .acc-member-check-item').forEach(row => {
+    const cb = row.querySelector('input[type="checkbox"]');
+    const amtInput = row.querySelector('.acc-member-amount-input');
+    if (!cb) return;
+    cb.checked = (mode === 'active') ? (cb.dataset.isActive === '1') : false;
+    row.classList.toggle('is-checked', cb.checked);
+    if (amtInput) {
+      amtInput.disabled = !cb.checked;
+      if (cb.checked && amtInput.value === '') {
+        amtInput.value = defVal !== '' ? defVal : '0';
+        amtInput.dataset.customized = '0';
+      }
+    }
   });
 }
 
@@ -37282,13 +37422,30 @@ function handleSaveAccountingOrder() {
     return;
   }
   if (defaultAmountRaw === '' || Number(defaultAmountRaw) < 0) {
-    showErr('金額を入力してください（0円以上）。');
+    showErr('基準金額を入力してください（0円以上）。');
     return;
   }
 
-  const memberIds = Array.from(document.querySelectorAll('#accOrderMembersChecklist input[type="checkbox"]:checked'))
-    .map(cb => cb.value)
-    .filter(Boolean);
+  const memberIds = [];
+  const memberDetailsMap = {};
+  let hasInvalidMemberAmt = false;
+  document.querySelectorAll('#accOrderMembersChecklist .acc-member-check-item').forEach(row => {
+    const cb = row.querySelector('input[type="checkbox"]');
+    const amtInput = row.querySelector('.acc-member-amount-input');
+    if (!cb || !cb.checked || !cb.value) return;
+    const rawAmt = amtInput ? amtInput.value.trim() : defaultAmountRaw;
+    if (rawAmt === '' || isNaN(Number(rawAmt)) || Number(rawAmt) < 0) {
+      hasInvalidMemberAmt = true;
+      return;
+    }
+    memberIds.push(cb.value);
+    memberDetailsMap[cb.value] = { amount: Math.max(0, Number(rawAmt)) };
+  });
+
+  if (hasInvalidMemberAmt) {
+    showErr('選択したメンバーの金額を正しく入力してください（0円以上）。');
+    return;
+  }
 
   if (memberIds.length === 0) {
     showErr('対象メンバーを1名以上選択してください。');
@@ -37310,7 +37467,8 @@ function handleSaveAccountingOrder() {
     trackDelivery,
     notes,
     isClosed,
-    memberIds
+    memberIds,
+    memberDetailsMap
   }, getAccountingActorMemberId())
     .then(res => {
       if (btn) {
@@ -37409,6 +37567,9 @@ function renderAccountingOrderDetailModal(orderId) {
   const isAdmin = isAccountingAdminUser();
   document.getElementById('accDetailTitle').textContent = ord.title || '';
 
+  const metaItems = (window.accountingState.orderItems || []).filter(it => it.order_id === orderId);
+  const metaAmounts = Array.from(new Set(metaItems.map(it => Number(it.amount || 0)))).sort((a, b) => a - b);
+
   const metaEl = document.getElementById('accDetailMeta');
   metaEl.replaceChildren();
   const addMeta = (text) => {
@@ -37416,7 +37577,13 @@ function renderAccountingOrderDetailModal(orderId) {
     s.textContent = text;
     metaEl.appendChild(s);
   };
-  addMeta('金額: ' + (ord.default_amount > 0 ? ord.default_amount.toLocaleString() + '円' : '個別'));
+  if (metaAmounts.length > 1) {
+    addMeta(`金額: ${metaAmounts[0].toLocaleString()}〜${metaAmounts[metaAmounts.length - 1].toLocaleString()}円`);
+  } else if (metaAmounts.length === 1) {
+    addMeta(`金額: ${metaAmounts[0].toLocaleString()}円`);
+  } else {
+    addMeta('金額: ' + (ord.default_amount > 0 ? ord.default_amount.toLocaleString() + '円' : '個別'));
+  }
   if (ord.due_date) addMeta('支払期限: ' + ord.due_date);
   addMeta(ord.track_delivery ? '受渡管理あり' : '支払いのみ管理');
   if (ord.is_closed) addMeta('ステータス: 完了');
@@ -37720,6 +37887,7 @@ window.applyModalClearAllUnpaid = applyModalClearAllUnpaid;
 window.handleSaveAnnualMemberDetail = handleSaveAnnualMemberDetail;
 window.openAccountingOrderEditModal = openAccountingOrderEditModal;
 window.selectAccountingOrderMembers = selectAccountingOrderMembers;
+window.syncAccOrderDefaultAmountToMembers = syncAccOrderDefaultAmountToMembers;
 window.handleSaveAccountingOrder = handleSaveAccountingOrder;
 window.handleDeleteAccountingOrder = handleDeleteAccountingOrder;
 window.openAccountingOrderDetailModal = openAccountingOrderDetailModal;
