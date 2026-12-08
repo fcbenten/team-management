@@ -1056,6 +1056,15 @@ function openAccountingOrderEditModal(orderId) {
       .forEach(it => { existingItemByMember[it.member_id] = it; });
   }
 
+  const existingItemsArr = Object.values(existingItemByMember);
+  const distinctSavedAmts = Array.from(new Set(existingItemsArr.map(it => Number(it.amount ?? 0))));
+  const isIndividualInit = Boolean(
+    ord && (
+      distinctSavedAmts.length > 1 ||
+      existingItemsArr.some(it => Number(it.amount ?? 0) !== Number(ord.default_amount || 0))
+    )
+  );
+
   const checklist = document.getElementById('accOrderMembersChecklist');
   checklist.replaceChildren();
   const members = getOrderedAccountingMembers().filter(m => !m.isPast || Boolean(existingItemByMember[m.memberId]));
@@ -1132,7 +1141,36 @@ function openAccountingOrderEditModal(orderId) {
     checklist.appendChild(itemWrap);
   });
 
+  setAccOrderAmountMode(isIndividualInit ? 'individual' : 'flat');
   openModalById('accOrderEditModal');
+}
+
+function setAccOrderAmountMode(mode) {
+  const nextMode = mode === 'individual' ? 'individual' : 'flat';
+  window.accountingState.orderEditAmountMode = nextMode;
+
+  const btnFlat = document.getElementById('btnAccOrderModeFlat');
+  const btnInd = document.getElementById('btnAccOrderModeIndividual');
+  if (btnFlat) btnFlat.classList.toggle('active', nextMode === 'flat');
+  if (btnInd) btnInd.classList.toggle('active', nextMode === 'individual');
+
+  const checklist = document.getElementById('accOrderMembersChecklist');
+  if (checklist) checklist.classList.toggle('is-individual-mode', nextMode === 'individual');
+
+  const amtLabel = document.getElementById('accOrderAmountLabel');
+  const amtInput = document.getElementById('accOrderAmountInput');
+  const amtHelp = document.getElementById('accOrderAmountHelp');
+  if (amtLabel) {
+    amtLabel.innerHTML = nextMode === 'individual'
+      ? '基準金額（円） <span class="text-xs text-muted font-normal">（任意）</span>'
+      : '金額（円） <span class="text-danger">*</span>';
+  }
+  if (amtInput) {
+    amtInput.required = (nextMode === 'flat');
+  }
+  if (amtHelp) {
+    amtHelp.classList.toggle('hidden', nextMode !== 'individual');
+  }
 }
 
 function syncAccOrderDefaultAmountToMembers() {
@@ -1184,15 +1222,23 @@ function handleSaveAccountingOrder() {
     }
   };
 
+  const amountMode = window.accountingState.orderEditAmountMode === 'individual' ? 'individual' : 'flat';
+
   if (!title) {
     showErr('件名を入力してください。');
     return;
   }
-  if (defaultAmountRaw === '' || Number(defaultAmountRaw) < 0) {
-    showErr('基準金額を入力してください（0円以上）。');
+  if (amountMode === 'flat') {
+    if (defaultAmountRaw === '' || isNaN(Number(defaultAmountRaw)) || Number(defaultAmountRaw) < 0) {
+      showErr('金額を入力してください（0円以上）。');
+      return;
+    }
+  } else if (defaultAmountRaw !== '' && (isNaN(Number(defaultAmountRaw)) || Number(defaultAmountRaw) < 0)) {
+    showErr('基準金額を正しく入力してください（0円以上）。');
     return;
   }
 
+  const flatAmount = Math.max(0, Number(defaultAmountRaw) || 0);
   const memberIds = [];
   const memberDetailsMap = {};
   let hasInvalidMemberAmt = false;
@@ -1200,6 +1246,13 @@ function handleSaveAccountingOrder() {
     const cb = row.querySelector('input[type="checkbox"]');
     const amtInput = row.querySelector('.acc-member-amount-input');
     if (!cb || !cb.checked || !cb.value) return;
+
+    if (amountMode === 'flat') {
+      memberIds.push(cb.value);
+      memberDetailsMap[cb.value] = { amount: flatAmount };
+      return;
+    }
+
     const rawAmt = amtInput ? amtInput.value.trim() : defaultAmountRaw;
     if (rawAmt === '' || isNaN(Number(rawAmt)) || Number(rawAmt) < 0) {
       hasInvalidMemberAmt = true;
@@ -1219,6 +1272,10 @@ function handleSaveAccountingOrder() {
     return;
   }
 
+  const resolvedDefaultAmount = amountMode === 'flat'
+    ? flatAmount
+    : (defaultAmountRaw !== '' ? flatAmount : Math.max(0, Number(memberDetailsMap[memberIds[0]].amount) || 0));
+
   const btn = document.getElementById('btnSaveAccOrder');
   if (btn) {
     btn.disabled = true;
@@ -1229,7 +1286,7 @@ function handleSaveAccountingOrder() {
     orderId,
     category,
     title,
-    defaultAmount: Number(defaultAmountRaw) || 0,
+    defaultAmount: resolvedDefaultAmount,
     dueDate,
     trackDelivery,
     notes,
@@ -1655,6 +1712,7 @@ window.handleSaveAnnualMemberDetail = handleSaveAnnualMemberDetail;
 window.openAccountingOrderEditModal = openAccountingOrderEditModal;
 window.selectAccountingOrderMembers = selectAccountingOrderMembers;
 window.syncAccOrderDefaultAmountToMembers = syncAccOrderDefaultAmountToMembers;
+window.setAccOrderAmountMode = setAccOrderAmountMode;
 window.handleSaveAccountingOrder = handleSaveAccountingOrder;
 window.handleDeleteAccountingOrder = handleDeleteAccountingOrder;
 window.openAccountingOrderDetailModal = openAccountingOrderDetailModal;
