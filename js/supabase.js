@@ -950,7 +950,7 @@
       const items = rawItems.map(it => {
         const hMem = idToMember[it.member_id];
         const mName = hMem ? hMem.name : (it.member_id ? '不明な部員' : '未割当');
-        const mNum = hMem ? hMem.number : null;
+        const mNum = (hMem && hMem.number != null && hMem.number !== '' && Number(hMem.number) !== 999) ? hMem.number : null;
         const mAvatar = hMem ? (hMem.avatarUrl || '') : '';
         return {
           id: it.item_id,
@@ -2031,7 +2031,7 @@
       const items = rawItems.map(it => {
         const hMem = idToMember[it.member_id];
         const mName = hMem ? hMem.name : (it.member_id ? '不明な部員' : '未割当');
-        const mNum = hMem ? hMem.number : null;
+        const mNum = (hMem && hMem.number != null && hMem.number !== '' && Number(hMem.number) !== 999) ? hMem.number : null;
         const mAvatar = hMem ? (hMem.avatarUrl || '') : '';
         return {
           id: it.item_id,

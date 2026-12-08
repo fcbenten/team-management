@@ -56,8 +56,8 @@ function sortEquipmentItems(items) {
     if (oA !== oB) return oA - oB;
 
     // 2. 保管者の背番号（昇順、未割当・番号なしは末尾）
-    const numA = (a.memberNumber != null && a.memberNumber !== '' && !isNaN(Number(a.memberNumber))) ? Number(a.memberNumber) : 9999;
-    const numB = (b.memberNumber != null && b.memberNumber !== '' && !isNaN(Number(b.memberNumber))) ? Number(b.memberNumber) : 9999;
+    const numA = (a.memberNumber != null && a.memberNumber !== '' && !isNaN(Number(a.memberNumber)) && Number(a.memberNumber) !== 999) ? Number(a.memberNumber) : 9999;
+    const numB = (b.memberNumber != null && b.memberNumber !== '' && !isNaN(Number(b.memberNumber)) && Number(b.memberNumber) !== 999) ? Number(b.memberNumber) : 9999;
     if (numA !== numB) return numA - numB;
 
     // 3. 備考（セット番号 1〜10番、11〜20番など）
@@ -682,7 +682,7 @@ function createEquipmentHolderElement(holderData, isAssigned) {
   const infoGroup = document.createElement('div');
   infoGroup.className = 'holder-info-group';
 
-  if (isAssigned && holderData.memberNumber != null && holderData.memberNumber !== '') {
+  if (isAssigned && holderData.memberNumber != null && holderData.memberNumber !== '' && Number(holderData.memberNumber) !== 999) {
     const numText = document.createElement('span');
     numText.className = 'holder-number-text';
     numText.textContent = '#' + holderData.memberNumber;
@@ -914,6 +914,7 @@ function handleSaveEquipmentSubmit(e) {
     const mId = m.memberId || ('MBR-' + ('000' + m.number).slice(-3));
     return mId === memberId;
   }) || null;
+  const resolvedMemberNumber = (mInfo && mInfo.number != null && mInfo.number !== '' && Number(mInfo.number) !== 999) ? mInfo.number : null;
 
   // 1. 楽観的UI更新（モーダルを即時閉じ、画面を0秒で即座に反映）
   const previousItems = JSON.parse(JSON.stringify(window.equipmentState.itemsList || []));
@@ -926,7 +927,7 @@ function handleSaveEquipmentSubmit(e) {
       targetItem.itemCode = itemCode;
       targetItem.memberId = memberId;
       targetItem.memberName = mInfo ? mInfo.name : (memberId ? '不明な部員' : '未割当');
-      targetItem.memberNumber = mInfo ? mInfo.number : null;
+      targetItem.memberNumber = resolvedMemberNumber;
       targetItem.memberAvatarUrl = mInfo ? (mInfo.avatarUrl || '') : '';
       targetItem.notes = notes;
     }
@@ -936,7 +937,7 @@ function handleSaveEquipmentSubmit(e) {
       itemCode: itemCode,
       memberId: memberId,
       memberName: mInfo ? mInfo.name : (memberId ? '不明な部員' : '未割当'),
-      memberNumber: mInfo ? mInfo.number : null,
+      memberNumber: resolvedMemberNumber,
       memberAvatarUrl: mInfo ? (mInfo.avatarUrl || '') : '',
       notes: notes,
       updatedAt: 'たった今'
