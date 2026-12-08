@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261207-191302";</script>
+  <script>window.APP_BUILD_VERSION = "20261208-092753";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -10054,6 +10054,20 @@ a.btn-member-modal-save:hover {
   color: var(--text-main);
 }
 
+.member-status-hint-box.hint-ob-blocked {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.member-status-hint-box .status-hint-text {
+  white-space: pre-line;
+}
+
+.delete-guard-alert span {
+  white-space: pre-line;
+}
+
 .member-status-hint-box .status-hint-icon {
   font-size: 16px;
   flex-shrink: 0;
@@ -16197,10 +16211,10 @@ textarea.comment-textarea:active {
             ※記録に名前を残したい場合は、削除ではなく在籍ステータスを「OB」に変更してください。
           </span>
         </div>
-        <!-- 備品所持など注意事項がある場合の表示領域 -->
+        <!-- 備品所持・未返金残月などのブロック警告表示領域 -->
         <div id="memberDeleteGuardAlert" class="delete-guard-alert hidden mt-12">
-          <span class="material-symbols-outlined text-sm">info</span>
-          <span id="memberDeleteGuardAlertText">※このメンバーが現在保管している備品がある場合、所持者は「未割当」に変更されます。</span>
+          <span class="material-symbols-outlined text-sm">block</span>
+          <span id="memberDeleteGuardAlertText">備品または未返金の活動費があるため削除（退団）できません。</span>
         </div>
         <div id="memberDeleteStatus" class="form-status-msg hidden mt-12"></div>
       </div>
@@ -19684,8 +19698,9 @@ textarea.comment-textarea:active {
           }
         }
       } else {
-        // 既存メンバー更新（休部切替検知のため変更前ステータスも取得）
+        // 既存メンバー更新（休部・退団切替検知のため変更前ステータスも取得）
         let prevIsSuspended = false;
+        let prevIsPast = false;
         if (!memberId) {
           const { data: foundMem } = await sb
             .from('members')
@@ -19694,8 +19709,8 @@ textarea.comment-textarea:active {
             .limit(1);
           if (foundMem && foundMem.length > 0) {
             memberId = foundMem[0].member_id;
-            const prevPast = !!foundMem[0].is_past || foundMem[0].member_type === 'PAST';
-            prevIsSuspended = !prevPast && (!!foundMem[0].is_suspended || foundMem[0].member_type === 'SUSPENDED');
+            prevIsPast = !!foundMem[0].is_past || foundMem[0].member_type === 'PAST';
+            prevIsSuspended = !prevIsPast && (!!foundMem[0].is_suspended || foundMem[0].member_type === 'SUSPENDED');
           }
         } else {
           const { data: foundMem } = await sb
@@ -19704,8 +19719,21 @@ textarea.comment-textarea:active {
             .eq('member_id', memberId)
             .limit(1);
           if (foundMem && foundMem.length > 0) {
-            const prevPast = !!foundMem[0].is_past || foundMem[0].member_type === 'PAST';
-            prevIsSuspended = !prevPast && (!!foundMem[0].is_suspended || foundMem[0].member_type === 'SUSPENDED');
+            prevIsPast = !!foundMem[0].is_past || foundMem[0].member_type === 'PAST';
+            prevIsSuspended = !prevIsPast && (!!foundMem[0].is_suspended || foundMem[0].member_type === 'SUSPENDED');
+          }
+        }
+
+        // 退団 (OB) への変更時: 未返金の活動費または所持備品がある場合はブロック
+        if (!prevIsPast && isPast && memberId) {
+          const blockers = await this.checkMemberRetirementBlockers(memberId);
+          if (blockers.hasBlocker) {
+            return {
+              success: false,
+              blocked: true,
+              blockers,
+              error: blockers.errorMessage
+            };
           }
         }
 
@@ -19810,6 +19838,50 @@ textarea.comment-textarea:active {
             }
           }
         }
+
+        // 退団 (OB) 確定時: 当年の未払残月を自動で「対象外 (NA)」へ整理
+        if (!prevIsPast && isPast && memberId) {
+          const now = new Date();
+          const curYear = now.getFullYear();
+          const curMonth = now.getMonth() + 1;
+          const { data: existingPays, error: payReadErr } = await sb
+            .from('team_fee_payments')
+            .select('*')
+            .eq('fiscal_year', curYear)
+            .eq('member_id', memberId)
+            .eq('fee_type', 'MONTHLY');
+
+          if (!payReadErr) {
+            const payMap = {};
+            (existingPays || []).forEach(p => { payMap[Number(p.fee_month)] = p; });
+            const naRecords = [];
+            const nowIso = new Date().toISOString();
+            for (let mo = curMonth; mo <= 12; mo++) {
+              const rec = payMap[mo];
+              const st = (rec && rec.status) ? rec.status : 'UNPAID';
+              if (st === 'UNPAID' || st === 'EXEMPT') {
+                naRecords.push({
+                  payment_id: `FEE-${curYear}-${memberId}-M${String(mo).padStart(2, '0')}`,
+                  fiscal_year: curYear,
+                  member_id: memberId,
+                  fee_type: 'MONTHLY',
+                  fee_month: mo,
+                  status: 'NA',
+                  is_lump_sum: false,
+                  paid_date: null,
+                  notes: (rec && rec.notes) ? String(rec.notes).trim() : '退団により対象外',
+                  updated_by_member_id: null,
+                  updated_at: nowIso
+                });
+              }
+            }
+            if (naRecords.length > 0) {
+              await sb
+                .from('team_fee_payments')
+                .upsert(naRecords, { onConflict: 'fiscal_year,member_id,fee_type,fee_month' });
+            }
+          }
+        }
       }
 
       // 最新の管理者名簿を取得して即返却
@@ -19863,6 +19935,74 @@ textarea.comment-textarea:active {
     },
 
     /**
+     * 退団（OB化・削除）前のブロック条件チェック
+     * - 未返金の活動費（要返金ステータス、または当年残月の支払済み）
+     * - 紐づいている備品（equipment_items.member_id）
+     */
+    async checkMemberRetirementBlockers(memberNameOrId) {
+      const sb = getClient();
+      const empty = { hasBlocker: false, unrefundedLabels: [], heldEquipment: [], errorMessage: '' };
+      if (!sb || !memberNameOrId) return empty;
+
+      let memberId = String(memberNameOrId).trim();
+      if (!memberId.startsWith('MBR-')) {
+        const { data: foundMem } = await sb
+          .from('members')
+          .select('member_id')
+          .eq('name', memberId)
+          .limit(1);
+        memberId = (foundMem && foundMem[0]) ? foundMem[0].member_id : '';
+      }
+      if (!memberId) return empty;
+
+      const now = new Date();
+      const curYear = now.getFullYear();
+      const curMonth = now.getMonth() + 1;
+
+      const [resEq, resPay] = await Promise.all([
+        sb.from('equipment_items').select('item_id, item_name, equipment_code').eq('member_id', memberId),
+        sb.from('team_fee_payments').select('fiscal_year, fee_type, fee_month, status').eq('member_id', memberId).in('status', ['PAID', 'REFUND'])
+      ]);
+
+      const heldEquipment = (resEq.data || []).map(r => ({
+        itemId: r.item_id,
+        name: String(r.item_name || r.equipment_code || r.item_id).trim()
+      }));
+
+      const seenFeeKeys = new Set();
+      const unrefundedLabels = [];
+      (resPay.data || []).forEach(r => {
+        const y = Number(r.fiscal_year);
+        const m = Number(r.fee_month);
+        const isRefundStatus = r.status === 'REFUND';
+        const isPaidRemainingThisYear = (r.status === 'PAID' && y === curYear && r.fee_type === 'MONTHLY' && m >= curMonth);
+        if (!isRefundStatus && !isPaidRemainingThisYear) return;
+
+        const key = `${y}-${r.fee_type}-${m}`;
+        if (seenFeeKeys.has(key)) return;
+        seenFeeKeys.add(key);
+        const periodLabel = r.fee_type === 'LEAGUE' ? `${y}年 リーグ参加費` : `${y}年${m}月`;
+        unrefundedLabels.push(periodLabel);
+      });
+
+      const messages = [];
+      if (unrefundedLabels.length > 0) {
+        messages.push(`未返金の活動費等（${unrefundedLabels.join('・')}）があるため退団処理できません。先に会計画面で返金対応のうえ「対象外」へ更新してください。`);
+      }
+      if (heldEquipment.length > 0) {
+        const eqNames = heldEquipment.map(e => e.name).join('・');
+        messages.push(`備品（${eqNames}）が紐づいているため退団処理できません。先に備品画面で紐づけを解除または別メンバーへ変更してください。`);
+      }
+
+      return {
+        hasBlocker: messages.length > 0,
+        unrefundedLabels,
+        heldEquipment,
+        errorMessage: messages.join('\n')
+      };
+    },
+
+    /**
      * メンバー削除 (OB・退団化) (Supabase Direct: 0.1秒)
      */
     async deleteMember(target, actorEmail, actorName) {
@@ -19872,6 +20012,18 @@ textarea.comment-textarea:active {
       const targetName = String(target.name || '').trim();
       const targetEmail = String(target.email || '').trim().toLowerCase();
       let targetId = target.memberId || target.id || null;
+
+      if (!targetId && targetName) {
+        const { data: mRows } = await sb.from('members').select('member_id').eq('name', targetName).limit(1);
+        if (mRows && mRows.length > 0) targetId = mRows[0].member_id;
+      }
+
+      if (targetId) {
+        const blockers = await this.checkMemberRetirementBlockers(targetId);
+        if (blockers.hasBlocker) {
+          return { success: false, blocked: true, blockers, error: blockers.errorMessage };
+        }
+      }
 
       // member_id を特定して is_past = true, member_type = 'PAST', is_suspended = false に更新
       if (targetId) {
@@ -19920,12 +20072,15 @@ textarea.comment-textarea:active {
         if (mRows && mRows.length > 0) targetId = mRows[0].member_id;
       }
 
-      // 所持している備品がある場合、所持者を「未割当(NULL)」に安全リセット
       if (targetId) {
-        try {
-          await sb.from('equipment_items').update({ member_id: null }).eq('member_id', targetId);
-        } catch (e) {
-          console.warn('[deleteMemberPermanently] equipment unassign error:', e);
+        const blockers = await this.checkMemberRetirementBlockers(targetId);
+        if (blockers.hasBlocker) {
+          return {
+            success: false,
+            blocked: true,
+            blockers,
+            error: blockers.errorMessage
+          };
         }
       }
 
@@ -32607,7 +32762,9 @@ function handleMemberStatusSelectChange() {
   const hintBox = document.getElementById('memberStatusHintBox');
   const hintText = document.getElementById('memberStatusHintText');
   const hintIcon = document.getElementById('memberStatusHintIcon');
+  const submitBtn = document.getElementById('btnSaveMemberSubmit');
 
+  if (submitBtn) submitBtn.disabled = false;
   if (!hintBox || !hintText) return;
 
   if (val === 'SUSPENDED') {
@@ -32634,6 +32791,22 @@ function handleMemberStatusSelectChange() {
     if (hintIcon) hintIcon.textContent = 'history';
     hintText.textContent = '退団者として記録されます。過去の試合戦績や個人スタッツは維持され、いつでも現役に復帰できます。';
     hintBox.classList.remove('hidden');
+
+    const isNew = document.getElementById('memberEditIsNew')?.value === 'true';
+    const curMem = window.currentEditingMember;
+    const wasAlreadyOb = curMem && (!!curMem.isPast || curMem.memberType === 'PAST');
+    if (!isNew && curMem && !wasAlreadyOb && window.SupabaseService && typeof window.SupabaseService.checkMemberRetirementBlockers === 'function') {
+      const targetKey = curMem.memberId || curMem.name;
+      window.SupabaseService.checkMemberRetirementBlockers(targetKey).then(blockers => {
+        const latestVal = document.getElementById('memberEditStatusSelect')?.value;
+        if (latestVal === 'OB' && blockers && blockers.hasBlocker) {
+          hintBox.className = 'member-status-hint-box hint-ob-blocked mb-12';
+          if (hintIcon) hintIcon.textContent = 'block';
+          hintText.textContent = blockers.errorMessage;
+          if (submitBtn) submitBtn.disabled = true;
+        }
+      }).catch(() => {});
+    }
   } else {
     hintBox.classList.add('hidden');
   }
@@ -33871,7 +34044,9 @@ function handleSaveMemberSubmit(e) {
           openAdminOAuthGuidanceModal(res.savedName, res.savedEmail);
         }
       } else {
-        if (res && res.error && (res.error.includes('メール') || res.error.includes('Google認証'))) {
+        if (res && res.blocked && res.error) {
+          setMemberFormStatus(res.error, 'error');
+        } else if (res && res.error && (res.error.includes('メール') || res.error.includes('Google認証'))) {
           setFieldError('memberEditEmail', res.error);
           setMemberFormStatus('', '');
           document.getElementById('memberEditEmail')?.focus();
@@ -34057,32 +34232,49 @@ function openMemberDeleteConfirmFromModal() {
     }
   }
 
-  // 備品を所持しているかチェック（所持している場合は「未割当」になる注意を表示）
+  // 備品所持・未返金残月の事前ブロックチェック
   const eqItems = (window.equipmentState && window.equipmentState.itemsList) || (window.initialFullData && window.initialFullData.equipmentData && window.initialFullData.equipmentData.itemsList) || [];
   const mId = member.memberId || member.id || '';
   const mName = member.name || '';
-  const isHoldingEquipment = eqItems.some(it => (mId && (it.memberId === mId || it.holderId === mId)) || (mName && (it.memberName === mName || it.holderName === mName)));
+  const heldLocalEq = eqItems.filter(it => (mId && (it.memberId === mId || it.holderId === mId)) || (mName && (it.memberName === mName || it.holderName === mName)));
 
   const guardAlert = document.getElementById('memberDeleteGuardAlert');
-  if (guardAlert) {
-    if (isHoldingEquipment) {
-      guardAlert.classList.remove('hidden');
-    } else {
-      guardAlert.classList.add('hidden');
-    }
-  }
-
+  const guardAlertText = document.getElementById('memberDeleteGuardAlertText');
   const deleteDesc = document.getElementById('memberDeleteDesc');
   if (deleteDesc) deleteDesc.classList.remove('hidden');
 
   const deleteBtn = document.getElementById('btnConfirmDeleteMember');
   if (deleteBtn) {
-    deleteBtn.disabled = false;
     deleteBtn.classList.remove('hidden');
+    if (heldLocalEq.length > 0) {
+      deleteBtn.disabled = true;
+      if (guardAlert) guardAlert.classList.remove('hidden');
+      if (guardAlertText) {
+        const eqNames = heldLocalEq.map(e => e.itemName || e.code || e.equipmentName || '備品').join('・');
+        guardAlertText.textContent = `備品（${eqNames}）が紐づいているため退団処理できません。先に備品画面で紐づけを解除または別メンバーへ変更してください。`;
+      }
+    } else {
+      deleteBtn.disabled = false;
+      if (guardAlert) guardAlert.classList.add('hidden');
+    }
   }
 
   setDeleteFormStatus('', '');
   openModalById('memberDeleteModal');
+
+  if (window.SupabaseService && typeof window.SupabaseService.checkMemberRetirementBlockers === 'function') {
+    window.SupabaseService.checkMemberRetirementBlockers(mId || mName).then(blockers => {
+      if (window.currentDeletingMember !== member) return;
+      if (blockers && blockers.hasBlocker) {
+        if (deleteBtn) deleteBtn.disabled = true;
+        if (guardAlert) guardAlert.classList.remove('hidden');
+        if (guardAlertText) guardAlertText.textContent = blockers.errorMessage;
+      } else {
+        if (deleteBtn) deleteBtn.disabled = false;
+        if (guardAlert) guardAlert.classList.add('hidden');
+      }
+    }).catch(() => {});
+  }
 }
 
 /**
@@ -34135,6 +34327,8 @@ function executeMemberDeletePermanently() {
           window.currentDeletingMember = null;
           window.currentEditingMember = null;
         }, 500);
+      } else if (res && res.blocked && res.error) {
+        setDeleteFormStatus(res.error, 'error');
       } else {
         console.error('deleteMemberPermanently error:', res);
         setDeleteFormStatus(getSafeErrorMessage(res, '削除処理に失敗しました。しばらく経ってから再度お試しください。'), 'error');
