@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261208-102610";</script>
+  <script>window.APP_BUILD_VERSION = "20261208-125516";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -2976,17 +2976,43 @@ html.no-scroll {
 .notif-target-items {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
+}
+.notif-target-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+}
+.notif-target-group:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+.notif-target-group-title {
+  font-size: 0.72rem;
+  font-weight: var(--fw-bold);
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+.notif-target-group-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
 }
 .notif-checkbox-label {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: var(--fs-sm);
+  gap: 6px;
+  font-size: var(--fs-xs);
   color: var(--text-heading);
   cursor: pointer;
   margin-bottom: 0;
   user-select: none;
+}
+.notif-checkbox-note {
+  font-size: 0.68rem;
+  color: var(--text-subtle);
 }
 .notif-checkbox-label input[type="checkbox"] {
   width: auto !important;
@@ -3554,6 +3580,131 @@ html.no-scroll {
   font-size: var(--fs-sm);
   color: var(--text-muted);
   line-height: 1.4;
+}
+
+/* 7. ホーム最上部「あなたの未対応」統合アラートカード */
+.app-notice-banner.home-todo-alert-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+}
+
+.home-todo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(217, 119, 6, 0.22);
+}
+
+.app-notice-banner.notice-urgent .home-todo-header {
+  border-bottom-color: rgba(220, 38, 38, 0.22);
+}
+
+.home-todo-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.home-todo-header-left .notice-banner-text {
+  font-weight: var(--fw-bold);
+}
+
+.home-todo-header-note {
+  font-size: 0.72rem;
+  opacity: 0.85;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.home-todo-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-todo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(217, 119, 6, 0.16);
+}
+
+.home-todo-row:last-child {
+  padding-bottom: 2px;
+  border-bottom: none;
+}
+
+.app-notice-banner.notice-urgent .home-todo-row {
+  border-bottom-color: rgba(220, 38, 38, 0.16);
+}
+
+.home-todo-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.home-todo-title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  line-height: 1.4;
+  word-break: break-word;
+  color: inherit;
+}
+
+.home-todo-row.is-row-urgent .home-todo-title {
+  color: #b91c1c;
+}
+
+.home-todo-subtext {
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  opacity: 0.9;
+  color: inherit;
+}
+
+.home-todo-action {
+  flex-shrink: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.home-todo-row.is-row-urgent .home-todo-action {
+  color: #b91c1c;
+}
+
+.home-todo-action:hover {
+  opacity: 0.78;
+}
+
+@media (max-width: 639px) {
+  .app-notice-banner.home-todo-alert-card {
+    padding: 10px 12px;
+  }
+
+  .home-todo-row {
+    gap: 10px;
+    padding: 8px 0;
+  }
+
+  .home-todo-title {
+    font-size: 0.84rem;
+  }
 }
 
 </style>
@@ -14031,23 +14182,10 @@ textarea.comment-textarea:active {
           </label>
         </div>
 
-        <!-- 通知対象項目のチェックボックス -->
+        <!-- 通知対象項目のチェックボックス（機能・アクション別に個別設定） -->
         <div class="notif-target-box mb-12" id="notifTargetBox">
-          <div class="notif-target-title">受け取る通知項目</div>
-          <div class="notif-target-items">
-            <label class="notif-checkbox-label">
-              <input type="checkbox" id="notifItemAttendance" checked>
-              <span>出欠未回答リマインド</span>
-            </label>
-            <label class="notif-checkbox-label">
-              <input type="checkbox" id="notifItemEquipment" checked>
-              <span>備品当番（持参）リマインド</span>
-            </label>
-            <label class="notif-checkbox-label">
-              <input type="checkbox" id="notifItemGeneral" checked>
-              <span>その他のチーム通知（予定・投稿・試合・備品変更など）</span>
-            </label>
-          </div>
+          <div class="notif-target-title">受け取る通知項目（LINE・プッシュ通知）</div>
+          <div class="notif-target-items" id="notifTargetRulesContainer"></div>
         </div>
 
         <button type="button" id="btnSaveNotificationSettings" class="btn btn-primary-action w-full mb-8" onclick="handleSaveNotificationSettings()">
@@ -14548,16 +14686,16 @@ textarea.comment-textarea:active {
       <!-- 汎用システム/運営警告コンテナ（#homeNoticeArea / #homeEquipmentNoticeArea と共通デザインで種別問わず警告を表示） -->
       <div id="homeGenericAlertArea" class="home-generic-alert-container"></div>
 
-      <!-- 出欠未入力等のスケジュール警告バナー（普段は非表示、未回答予定がある場合のみ表示） -->
-      <div id="homeNoticeArea" class="app-notice-banner hidden" role="alert">
-        <div class="notice-banner-left">
-          <span id="homeNoticeIcon" class="material-symbols-outlined notice-banner-icon text-muted">notifications</span>
-          <div class="notice-banner-text-wrap">
-            <span id="homeNoticeText" class="notice-banner-text"></span>
-            <span id="homeNoticeSubtext" class="notice-banner-subtext hidden"></span>
+      <!-- 自分の未対応アラート（出欠未回答・活動費未払・臨時集金未払を統合表示、対応完了で自動非表示） -->
+      <div id="homeNoticeArea" class="app-notice-banner home-todo-alert-card hidden" role="alert">
+        <div class="home-todo-header">
+          <div class="home-todo-header-left">
+            <span id="homeNoticeIcon" class="material-symbols-outlined notice-banner-icon text-muted">notifications</span>
+            <span id="homeNoticeText" class="notice-banner-text">あなたの未対応</span>
           </div>
+          <span id="homeNoticeSubtext" class="home-todo-header-note">完了すると消えます</span>
         </div>
-        <a id="homeNoticeAction" class="notice-banner-action-link" onclick="switchTab('schedule')">スケジュール &rarr;</a>
+        <div id="homeTodoAlertList" class="home-todo-list"></div>
       </div>
 
       <!-- 備品不在・持参警告バナーコンテナ（1イベントにつき1件アラートカードを表示） -->
@@ -17890,7 +18028,9 @@ textarea.comment-textarea:active {
         if (cachedAtt) initialCalAttendance = JSON.parse(cachedAtt);
       } catch (e) { }
 
-      // 10テーブル＋ビューを並列一括フェッチ (Supabase のみ: 0.15〜0.25秒で即時完了)
+      const curYear = new Date().getFullYear();
+
+      // 14テーブル＋ビューを並列一括フェッチ (Supabase のみ: 0.15〜0.25秒で即時完了)
       const [
         resMembers,
         resMatches,
@@ -17902,7 +18042,11 @@ textarea.comment-textarea:active {
         resBulletin,
         resComments,
         resReads,
-        resAttStats
+        resAttStats,
+        resFeeSettings,
+        resFeePayments,
+        resOpenOrders,
+        resOrderItems
       ] = await Promise.all([
         sb.from('members').select('*').order('member_id'),
         sb.from('matches').select('*').order('match_date', { ascending: false }),
@@ -17914,7 +18058,11 @@ textarea.comment-textarea:active {
         sb.from('view_bulletin_summary').select('*').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
         sb.from('bulletin_comments').select('*').eq('is_deleted', false).order('created_at', { ascending: true }),
         sb.from('bulletin_reads').select('*'),
-        sb.from('view_player_attendance_stats').select('*')
+        sb.from('view_player_attendance_stats').select('*'),
+        sb.from('annual_fee_settings').select('*').eq('fiscal_year', curYear).limit(1),
+        sb.from('team_fee_payments').select('fiscal_year, member_id, fee_type, fee_month, status, is_lump_sum').eq('fiscal_year', curYear),
+        sb.from('merchandise_orders').select('order_id, title, category, due_date, is_closed').eq('is_closed', false).order('created_at', { ascending: false }),
+        sb.from('merchandise_order_items').select('item_id, order_id, member_id, amount, payment_status')
       ]);
 
       const t1 = performance.now();
@@ -18153,6 +18301,14 @@ textarea.comment-textarea:active {
         localStorage.setItem('fcb_cached_admin_roster', JSON.stringify(adminRoster));
       } catch (e) { }
 
+      const accountingAlertsData = {
+        fiscalYear: curYear,
+        yearSettings: (resFeeSettings && resFeeSettings.data && resFeeSettings.data[0]) || null,
+        feePayments: (resFeePayments && resFeePayments.data) || [],
+        orders: (resOpenOrders && resOpenOrders.data) || [],
+        orderItems: (resOrderItems && resOrderItems.data) || []
+      };
+
       // 最終返却ペイロード (既存フロントエンドがそのまま受け取れる完全互換構造)
       return {
         success: true,
@@ -18167,6 +18323,7 @@ textarea.comment-textarea:active {
         stats: stats,
         equipmentData: equipmentData,
         bulletinData: bulletinData,
+        accountingAlertsData: accountingAlertsData,
         calendarAttendance: calendarAttendancePayload,
         events: mergedEvents
       };
@@ -19017,7 +19174,8 @@ textarea.comment-textarea:active {
           notifySettings: {
             attendance: parsed.attendance !== false,
             equipment: parsed.equipment !== false,
-            general: parsed.general !== false
+            general: parsed.general !== false,
+            rules: (parsed.rules && typeof parsed.rules === 'object') ? parsed.rules : {}
           }
         }
       };
@@ -21497,9 +21655,14 @@ textarea.comment-textarea:active {
     }
   }
 
-  function getMemberCategoryPrefKey(ruleCategory) {
-    if (ruleCategory === 'reminder') return 'attendance';
-    return 'general';
+  function isMemberRulePrefEnabled(prefs, ruleKey, ruleCategory) {
+    if (!prefs || typeof prefs !== 'object') return true;
+    if (prefs.rules && typeof prefs.rules === 'object' && Object.prototype.hasOwnProperty.call(prefs.rules, ruleKey)) {
+      return prefs.rules[ruleKey] !== false;
+    }
+    if (ruleKey === 'reminder_attendance') return prefs.attendance !== false;
+    if (ruleKey === 'reminder_equipment_duty') return prefs.equipment !== false;
+    return prefs.general !== false;
   }
 
   async function dispatchExternalNotification({ ruleKey, ruleCategory, title, body, targetTab, targetId, targetMemberId, actorMemberId }) {
@@ -21522,7 +21685,6 @@ textarea.comment-textarea:active {
     const { data: members, error } = await query;
     if (error || !Array.isArray(members)) return { lineSent: 0, pushSent: 0 };
 
-    const prefKey = ruleKey === 'reminder_equipment_duty' ? 'equipment' : getMemberCategoryPrefKey(ruleCategory);
     const lineTargets = [];
     const pushTargets = [];
 
@@ -21535,7 +21697,7 @@ textarea.comment-textarea:active {
       if (m.notify_settings) {
         try { prefs = typeof m.notify_settings === 'string' ? JSON.parse(m.notify_settings) : m.notify_settings; } catch (e) { }
       }
-      if (prefs[prefKey] === false) return;
+      if (!isMemberRulePrefEnabled(prefs, ruleKey, ruleCategory)) return;
 
       if ((nType === 'line' || nType === 'both') && m.line_user_id) {
         lineTargets.push(m.member_id);
@@ -23239,25 +23401,28 @@ window.formatLocationFullString = formatLocationFullString;
     const wrap = document.createElement('div');
     wrap.className = 'notif-rule-timing';
 
-    const daySel = document.createElement('select');
-    daySel.className = 'notif-timing-select';
-    daySel.setAttribute('aria-label', rule.action_label + 'の対象日');
-    const dayOptions = [
-      { value: 0, label: '当日' },
-      { value: 1, label: '前日（1日前）' },
-      { value: 2, label: '2日前' },
-      { value: 3, label: '3日前' },
-      { value: 7, label: '7日前' }
-    ];
-    const currentDay = Number(rule.days_before !== null && rule.days_before !== undefined ? rule.days_before : 1);
-    dayOptions.forEach(opt => {
-      const o = document.createElement('option');
-      o.value = String(opt.value);
-      o.textContent = opt.label;
-      if (opt.value === currentDay) o.selected = true;
-      daySel.appendChild(o);
-    });
-    daySel.onchange = () => handleRulePatch(rule.rule_key, { days_before: Number(daySel.value) });
+    if (rule.rule_key !== 'reminder_fee_unpaid') {
+      const daySel = document.createElement('select');
+      daySel.className = 'notif-timing-select';
+      daySel.setAttribute('aria-label', rule.action_label + 'の対象日');
+      const dayOptions = [
+        { value: 0, label: '当日' },
+        { value: 1, label: '前日（1日前）' },
+        { value: 2, label: '2日前' },
+        { value: 3, label: '3日前' },
+        { value: 7, label: '7日前' }
+      ];
+      const currentDay = Number(rule.days_before !== null && rule.days_before !== undefined ? rule.days_before : 1);
+      dayOptions.forEach(opt => {
+        const o = document.createElement('option');
+        o.value = String(opt.value);
+        o.textContent = opt.label;
+        if (opt.value === currentDay) o.selected = true;
+        daySel.appendChild(o);
+      });
+      daySel.onchange = () => handleRulePatch(rule.rule_key, { days_before: Number(daySel.value) });
+      wrap.appendChild(daySel);
+    }
 
     const hourSel = document.createElement('select');
     hourSel.className = 'notif-timing-select';
@@ -23272,7 +23437,6 @@ window.formatLocationFullString = formatLocationFullString;
     }
     hourSel.onchange = () => handleRulePatch(rule.rule_key, { notify_hour: Number(hourSel.value) });
 
-    wrap.appendChild(daySel);
     wrap.appendChild(hourSel);
     return wrap;
   }
@@ -24628,13 +24792,113 @@ window.formatLocationFullString = formatLocationFullString;
       });
   }
 
+  const DEFAULT_USER_NOTIF_RULES = [
+    { rule_key: 'schedule_create', category: 'schedule', action_label: '新規作成', external_enabled: true },
+    { rule_key: 'schedule_update', category: 'schedule', action_label: '変更・更新', external_enabled: true },
+    { rule_key: 'schedule_delete', category: 'schedule', action_label: '削除', external_enabled: true },
+    { rule_key: 'bulletin_create', category: 'bulletin', action_label: '新規投稿', external_enabled: true },
+    { rule_key: 'bulletin_update', category: 'bulletin', action_label: '編集・更新', external_enabled: true },
+    { rule_key: 'bulletin_delete', category: 'bulletin', action_label: '削除', external_enabled: true },
+    { rule_key: 'bulletin_comment_create', category: 'bulletin_comment', action_label: '新規コメント', external_enabled: true },
+    { rule_key: 'bulletin_comment_delete', category: 'bulletin_comment', action_label: 'コメント削除', external_enabled: true },
+    { rule_key: 'match_create', category: 'results', action_label: '新規登録', external_enabled: true },
+    { rule_key: 'match_update', category: 'results', action_label: '編集・更新', external_enabled: true },
+    { rule_key: 'equipment_create', category: 'equipment', action_label: '備品追加', external_enabled: true },
+    { rule_key: 'equipment_assign', category: 'equipment', action_label: '保管担当アサイン', external_enabled: true },
+    { rule_key: 'equipment_delete', category: 'equipment', action_label: '備品削除', external_enabled: true },
+    { rule_key: 'accounting_request_create', category: 'accounting', action_label: '新規支払い依頼', external_enabled: true },
+    { rule_key: 'reminder_attendance', category: 'reminder', action_label: '出欠未回答リマインド', external_enabled: true },
+    { rule_key: 'reminder_equipment_duty', category: 'reminder', action_label: '備品当番リマインド', external_enabled: true },
+    { rule_key: 'reminder_fee_unpaid', category: 'reminder', action_label: '未払いリマインド（活動費・臨時集金）', external_enabled: true }
+  ];
+
+  const USER_NOTIF_CATEGORY_META = [
+    { key: 'schedule', label: 'スケジュール' },
+    { key: 'bulletin', label: '投稿（掲示板）' },
+    { key: 'bulletin_comment', label: '投稿コメント' },
+    { key: 'results', label: '試合記録' },
+    { key: 'equipment', label: '備品管理' },
+    { key: 'accounting', label: '会計・集金' },
+    { key: 'reminder', label: 'リマインド' }
+  ];
+
+  function isUserNotifRuleChecked(notifySettings, ruleKey) {
+    const s = notifySettings || {};
+    if (s.rules && typeof s.rules === 'object' && Object.prototype.hasOwnProperty.call(s.rules, ruleKey)) {
+      return s.rules[ruleKey] !== false;
+    }
+    if (ruleKey === 'reminder_attendance') return s.attendance !== false;
+    if (ruleKey === 'reminder_equipment_duty') return s.equipment !== false;
+    return s.general !== false;
+  }
+
+  function renderProfileNotificationRuleCheckboxes(rulesList, notifySettings) {
+    const container = document.getElementById('notifTargetRulesContainer');
+    if (!container) return;
+    container.replaceChildren();
+
+    const filtered = (Array.isArray(rulesList) && rulesList.length > 0 ? rulesList : DEFAULT_USER_NOTIF_RULES)
+      .filter(r => r && r.rule_key && r.category !== 'system' && r.rule_key !== 'system_error_alert');
+
+    const grouped = {};
+    filtered.forEach(r => {
+      const cat = r.category || 'other';
+      if (!grouped[cat]) grouped[cat] = [];
+      grouped[cat].push(r);
+    });
+
+    USER_NOTIF_CATEGORY_META.forEach(catMeta => {
+      const rules = grouped[catMeta.key];
+      if (!rules || rules.length === 0) return;
+
+      const groupEl = document.createElement('div');
+      groupEl.className = 'notif-target-group';
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'notif-target-group-title';
+      titleEl.textContent = catMeta.label;
+      groupEl.appendChild(titleEl);
+
+      const listEl = document.createElement('div');
+      listEl.className = 'notif-target-group-list';
+
+      rules.forEach(rule => {
+        const labelEl = document.createElement('label');
+        labelEl.className = 'notif-checkbox-label';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.setAttribute('data-notif-rule-key', rule.rule_key);
+        cb.checked = isUserNotifRuleChecked(notifySettings, rule.rule_key);
+        labelEl.appendChild(cb);
+
+        const textSpan = document.createElement('span');
+        textSpan.textContent = rule.action_label || rule.rule_key;
+        labelEl.appendChild(textSpan);
+
+        if (rule.announcement_enabled === false || rule.external_enabled === false) {
+          const noteSpan = document.createElement('span');
+          noteSpan.className = 'notif-checkbox-note';
+          noteSpan.textContent = '（チーム通知停止中）';
+          labelEl.appendChild(noteSpan);
+        }
+
+        listEl.appendChild(labelEl);
+      });
+
+      groupEl.appendChild(listEl);
+      container.appendChild(groupEl);
+    });
+  }
+
   /**
    * 通知設定の初期化・UI反映
    */
   function initProfileNotificationSettings() {
     const u = window.currentUser || {};
     const notifType = u.notificationType || 'none';
-    const notifySettings = u.notifySettings || { attendance: true, equipment: true, general: true };
+    const notifySettings = u.notifySettings || { attendance: true, equipment: true, general: true, rules: {} };
+    let cachedRulesForModal = DEFAULT_USER_NOTIF_RULES;
 
     // ラジオボタンの選択
     const radios = document.querySelectorAll('input[name="profileNotifType"]');
@@ -24647,13 +24911,8 @@ window.formatLocationFullString = formatLocationFullString;
       }
     });
 
-    // チェックボックスの選択
-    const itemAtt = document.getElementById('notifItemAttendance');
-    const itemEq = document.getElementById('notifItemEquipment');
-    const itemGen = document.getElementById('notifItemGeneral');
-    if (itemAtt) itemAtt.checked = notifySettings.attendance !== false;
-    if (itemEq) itemEq.checked = notifySettings.equipment !== false;
-    if (itemGen) itemGen.checked = notifySettings.general !== false;
+    // ルール別チェックボックスを即時描画
+    renderProfileNotificationRuleCheckboxes(cachedRulesForModal, notifySettings);
 
     // ステータスバッジの更新
     updateNotificationBadges();
@@ -24669,6 +24928,18 @@ window.formatLocationFullString = formatLocationFullString;
     }
     setProfileLineMsg('');
 
+    // 代表が管理する最新ルール一覧を取得してラベル・稼働状態を同期
+    if (window.SupabaseNotificationService && typeof window.SupabaseNotificationService.getNotificationRules === 'function') {
+      window.SupabaseNotificationService.getNotificationRules(false)
+        .then(rules => {
+          if (Array.isArray(rules) && rules.length > 0) {
+            cachedRulesForModal = rules;
+            renderProfileNotificationRuleCheckboxes(cachedRulesForModal, u.notifySettings || notifySettings);
+          }
+        })
+        .catch(() => {});
+    }
+
     // Supabaseから最新設定を取得（非同期で同期）
     if (window.SupabaseService && typeof window.SupabaseService.getNotificationSettings === 'function' && (u.name || u.email)) {
       window.SupabaseService.getNotificationSettings(u.name, u.email)
@@ -24679,7 +24950,7 @@ window.formatLocationFullString = formatLocationFullString;
             u.lineLinked = !!s.lineLinked;
             u.pushLinked = !!s.pushLinked;
             u.lineLinkCode = s.linkCode || '';
-            u.notifySettings = s.notifySettings || { attendance: true, equipment: true, general: true };
+            u.notifySettings = s.notifySettings || { attendance: true, equipment: true, general: true, rules: {} };
             try { localStorage.setItem('fcb_auth_user', JSON.stringify(u)); } catch(e) {}
             
             radios.forEach(r => {
@@ -24690,9 +24961,7 @@ window.formatLocationFullString = formatLocationFullString;
                 else card.classList.remove('selected');
               }
             });
-            if (itemAtt) itemAtt.checked = u.notifySettings.attendance !== false;
-            if (itemEq) itemEq.checked = u.notifySettings.equipment !== false;
-            if (itemGen) itemGen.checked = u.notifySettings.general !== false;
+            renderProfileNotificationRuleCheckboxes(cachedRulesForModal, u.notifySettings);
             updateNotificationBadges();
             handleNotifTypeChange(u.notificationType);
             syncProfileLineUi();
@@ -25038,14 +25307,19 @@ window.formatLocationFullString = formatLocationFullString;
     const checkedRadio = document.querySelector('input[name="profileNotifType"]:checked');
     const notifType = checkedRadio ? checkedRadio.value : 'none';
 
-    const itemAtt = document.getElementById('notifItemAttendance');
-    const itemEq = document.getElementById('notifItemEquipment');
-    const itemGen = document.getElementById('notifItemGeneral');
+    const rulesMap = {};
+    const ruleBoxes = document.querySelectorAll('#notifTargetRulesContainer input[data-notif-rule-key]');
+    ruleBoxes.forEach(cb => {
+      const k = cb.getAttribute('data-notif-rule-key');
+      if (k) rulesMap[k] = cb.checked;
+    });
 
+    const hasOtherRuleEnabled = Object.keys(rulesMap).some(k => k !== 'reminder_attendance' && k !== 'reminder_equipment_duty' && rulesMap[k] !== false);
     const notifySettings = {
-      attendance: itemAtt ? itemAtt.checked : true,
-      equipment: itemEq ? itemEq.checked : true,
-      general: itemGen ? itemGen.checked : true
+      attendance: rulesMap.reminder_attendance !== false,
+      equipment: rulesMap.reminder_equipment_duty !== false,
+      general: ruleBoxes.length > 0 ? hasOtherRuleEnabled : true,
+      rules: rulesMap
     };
 
     const payload = {
@@ -27238,18 +27512,20 @@ window.clearHomeAlerts = clearHomeAlerts;
 window.renderHomeGenericAlerts = renderHomeGenericAlerts;
 
 /**
- * 1. 重要なお知らせエリアを描画
- * - 開催まで1週間以内の未入力予定がある場合は赤色アラートで緊急通知し、即座に出欠登録へ誘導
- * - 1週間より先の未入力予定のみの場合は通常通知
- * - 未入力がない場合は非表示
+ * 1. 自分の未対応アラート統合カードを描画（A案・ラベルなし）
+ * - 出欠未回答 / 活動費未払 / 臨時集金未払 を1枚にまとめて表示し、完了すると自動非表示
  * @param {Object} [data]
  */
 function renderHomeNoticeArea(data) {
   const events = (data && data.events) || window.eventsData || [];
   const now = new Date();
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const todayStr = (typeof normalizeDateStr === 'function')
     ? normalizeDateStr(now)
     : `${now.getFullYear()}/${('0' + (now.getMonth() + 1)).slice(-2)}/${('0' + now.getDate()).slice(-2)}`;
+
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const tomorrowStr = `${tomorrow.getFullYear()}/${('0' + (tomorrow.getMonth() + 1)).slice(-2)}/${('0' + tomorrow.getDate()).slice(-2)}`;
 
   const oneWeekLater = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
   const oneWeekLaterStr = (typeof normalizeDateStr === 'function')
@@ -27273,33 +27549,16 @@ function renderHomeNoticeArea(data) {
     }
   });
 
-  // 直近開催日順（昇順）にソート
   urgentUnansweredEvents.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   normalUnansweredEvents.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
   window.homeUrgentUnansweredEvents = urgentUnansweredEvents;
   window.homeNormalUnansweredEvents = normalUnansweredEvents;
 
-  const noticeEl = document.getElementById('homeNoticeArea');
-  const textEl = document.getElementById('homeNoticeText');
-  const subtextEl = document.getElementById('homeNoticeSubtext');
-  const iconEl = document.getElementById('homeNoticeIcon');
-  const actionLink = document.getElementById('homeNoticeAction');
-
-  if (!noticeEl || !textEl) return;
-
+  const todoRows = [];
   const totalUnanswered = urgentUnansweredEvents.length + normalUnansweredEvents.length;
 
   if (urgentUnansweredEvents.length > 0) {
-    // 1週間以内の未入力予定がある場合: 赤色アラート表示
-    noticeEl.classList.remove('hidden', 'notice-info');
-    noticeEl.classList.add('notice-urgent');
-
-    if (iconEl) {
-      iconEl.textContent = 'priority_high';
-      iconEl.classList.remove('text-muted');
-    }
-
     const nearestEv = urgentUnansweredEvents[0];
     const dateFormatted = (typeof formatDisplayDateWithDay === 'function')
       ? formatDisplayDateWithDay(nearestEv.date)
@@ -27309,53 +27568,232 @@ function renderHomeNoticeArea(data) {
       : (nearestEv.title || '活動');
 
     if (urgentUnansweredEvents.length === 1) {
-      textEl.textContent = `【至急回答】1週間以内の予定（${dateFormatted} ${cat}）の出欠が未入力です！`;
-      if (subtextEl) {
-        subtextEl.textContent = (normalUnansweredEvents.length > 0)
-          ? `※その他に未回答の予定が ${normalUnansweredEvents.length}件 あります。`
-          : '開催直前です。直ちに出欠の登録をお願いします。';
-        subtextEl.classList.remove('hidden');
-      }
+      todoRows.push({
+        isUrgent: true,
+        title: `1週間以内の予定（${dateFormatted} ${cat}）の出欠が未回答です`,
+        subtext: normalUnansweredEvents.length > 0
+          ? `その他の未回答予定が ${normalUnansweredEvents.length}件 あります`
+          : '開催直前です。出欠の登録をお願いします',
+        actionLabel: '回答する →',
+        onAction: () => { if (typeof switchTab === 'function') switchTab('schedule'); }
+      });
     } else {
-      textEl.textContent = `【至急回答】1週間以内の予定で未入力が ${urgentUnansweredEvents.length}件 あります！`;
-      if (subtextEl) {
-        subtextEl.textContent = `直近: ${dateFormatted}（全未回答: ${totalUnanswered}件）直ちに出欠の登録をお願いします。`;
-        subtextEl.classList.remove('hidden');
+      todoRows.push({
+        isUrgent: true,
+        title: `1週間以内の予定で出欠未回答が ${urgentUnansweredEvents.length}件 あります`,
+        subtext: `直近: ${dateFormatted}（全未回答 ${totalUnanswered}件）`,
+        actionLabel: '回答する →',
+        onAction: () => { if (typeof switchTab === 'function') switchTab('schedule'); }
+      });
+    }
+  } else if (normalUnansweredEvents.length > 0) {
+    const nearestEv = normalUnansweredEvents[0];
+    const dateFormatted = (typeof formatDisplayDateWithDay === 'function')
+      ? formatDisplayDateWithDay(nearestEv.date)
+      : nearestEv.date;
+    todoRows.push({
+      isUrgent: false,
+      title: `出欠未回答の予定が ${normalUnansweredEvents.length}件 あります`,
+      subtext: `直近: ${dateFormatted}`,
+      actionLabel: '回答する →',
+      onAction: () => { if (typeof switchTab === 'function') switchTab('schedule'); }
+    });
+  }
+
+  // 会計未払いアラート（活動費・臨時集金）※現役かつ休部中でないレギュラー部員のみ
+  const u = window.currentUser || {};
+  const myMemberId = String(u.memberId || u.id || '').trim();
+  const isRegularActive = myMemberId && !u.isPast && !u.isSuspended && u.memberType !== 'PAST' && u.memberType !== 'SPECIAL' && u.memberType !== 'SUSPENDED';
+
+  const curYear = now.getFullYear();
+  const curMonth = now.getMonth() + 1;
+  const curDay = now.getDate();
+
+  const accSource = (window.accountingState && window.accountingState.isLoaded && Number(window.accountingState.fiscalYear) === curYear)
+    ? window.accountingState
+    : ((data && data.accountingAlertsData) || (window.initialFullData && window.initialFullData.accountingAlertsData) || null);
+
+  if (accSource && isRegularActive) {
+    // 1. 活動費（月額）
+    const monthlyAmt = Number((accSource.yearSettings && accSource.yearSettings.monthly_amount) || 0);
+    if (monthlyAmt > 0) {
+      const monthRecMap = {};
+      (accSource.feePayments || []).forEach(p => {
+        if (p && p.member_id === myMemberId && p.fee_type === 'MONTHLY' && Number(p.fiscal_year || curYear) === curYear) {
+          monthRecMap[Number(p.fee_month)] = p;
+        }
+      });
+      const isMonthUnpaid = (mo) => {
+        const rec = monthRecMap[mo];
+        if (!rec || !rec.status) return true;
+        return rec.status === 'UNPAID' || rec.status === 'EXEMPT';
+      };
+
+      const overdueMonths = [];
+      const currentMonthPending = [];
+      const nextMonthPending = [];
+
+      for (let mo = 1; mo <= curMonth; mo++) {
+        if (!isMonthUnpaid(mo)) continue;
+        if (curMonth === 1) {
+          currentMonthPending.push(mo);
+        } else if (mo < curMonth || (mo === curMonth && curDay >= 2)) {
+          overdueMonths.push(mo);
+        } else {
+          currentMonthPending.push(mo);
+        }
+      }
+
+      // 来月分: 12月は1月リマインドしない。それ以外は1日の7日前から表示
+      if (curMonth >= 1 && curMonth <= 11) {
+        const nextMo = curMonth + 1;
+        const nextFirst = new Date(curYear, nextMo - 1, 1);
+        const sevenDaysBefore = new Date(nextFirst.getFullYear(), nextFirst.getMonth(), nextFirst.getDate() - 7);
+        if (todayMidnight >= sevenDaysBefore && isMonthUnpaid(nextMo)) {
+          nextMonthPending.push(nextMo);
+        }
+      }
+
+      const allUnpaidMonths = [...overdueMonths, ...currentMonthPending, ...nextMonthPending];
+      if (allUnpaidMonths.length > 0) {
+        const monthText = allUnpaidMonths.map(m => `${m}月分`).join('・');
+        let subtext = '毎月1日までにお支払いをお願いします';
+        if (overdueMonths.length > 0) {
+          subtext = '支払い期限を過ぎている月があります';
+        } else if (curMonth === 1 && currentMonthPending.includes(1)) {
+          subtext = '月毎払いは1日まで、年間一括払いは1月中のお支払いとなります';
+        } else if (nextMonthPending.length > 0 && currentMonthPending.length === 0) {
+          subtext = `${curMonth + 1}月1日までにお支払いをお願いします`;
+        }
+        todoRows.push({
+          isUrgent: overdueMonths.length > 0,
+          title: `活動費（${monthText}）が未払いです`,
+          subtext,
+          actionLabel: '会計 →',
+          onAction: () => {
+            if (typeof switchTab === 'function') switchTab('accounting');
+            if (typeof switchAccountingSubTab === 'function') switchAccountingSubTab('annual');
+          }
+        });
       }
     }
 
-    if (actionLink) {
-      actionLink.textContent = 'スケジュール →';
-      actionLink.classList.remove('hidden');
-    }
+    // 2. 臨時集金（締切前の案件で未払のもの）
+    const openOrders = (accSource.orders || []).filter(o => o && !o.is_closed);
+    const myItemsByOrder = {};
+    (accSource.orderItems || []).forEach(it => {
+      if (it && it.member_id === myMemberId) {
+        myItemsByOrder[it.order_id] = it;
+      }
+    });
 
-  } else if (normalUnansweredEvents.length > 0) {
-    // 1週間以降の未入力のみ存在する場合: 通常の注意喚起（黄色）
-    noticeEl.classList.remove('hidden', 'notice-urgent', 'notice-info');
+    openOrders.forEach(ord => {
+      const myItem = myItemsByOrder[ord.order_id];
+      if (!myItem) return;
+      const pStatus = myItem.payment_status || 'UNPAID';
+      if (pStatus !== 'UNPAID') return;
 
-    if (iconEl) {
-      iconEl.textContent = 'notifications';
-      iconEl.classList.add('text-muted');
-    }
+      const dueStr = ord.due_date ? String(ord.due_date).replace(/-/g, '/').trim() : '';
+      const isOverdue = Boolean(dueStr && dueStr < todayStr);
+      const isDueSoon = Boolean(dueStr && dueStr <= tomorrowStr);
 
-    textEl.textContent = `未入力の出欠予定が ${normalUnansweredEvents.length}件 あります。`;
-    if (subtextEl) {
-      subtextEl.textContent = '';
-      subtextEl.classList.add('hidden');
-    }
+      let subtext = '';
+      if (dueStr) {
+        if (isOverdue) subtext = `支払期限（${dueStr}）を過ぎています`;
+        else if (dueStr === todayStr) subtext = `支払期限は本日（${dueStr}）です`;
+        else if (dueStr === tomorrowStr) subtext = `支払期限は明日（${dueStr}）です`;
+        else subtext = `支払期限: ${dueStr}`;
+      } else if (Number(myItem.amount || 0) > 0) {
+        subtext = `金額: ${Number(myItem.amount).toLocaleString()}円`;
+      } else {
+        subtext = 'お支払いをお願いします';
+      }
 
-    if (actionLink) {
-      actionLink.textContent = 'スケジュール →';
-      actionLink.classList.remove('hidden');
-    }
+      todoRows.push({
+        isUrgent: isOverdue || isDueSoon,
+        title: `臨時集金「${ord.title || '集金'}」が未払いです`,
+        subtext,
+        actionLabel: '確認 →',
+        onAction: () => {
+          if (typeof switchTab === 'function') switchTab('accounting');
+          if (typeof switchAccountingSubTab === 'function') switchAccountingSubTab('orders');
+          if (typeof openAccountingOrderDetailModal === 'function') {
+            if (window.accountingState && window.accountingState.isLoaded) {
+              openAccountingOrderDetailModal(ord.order_id);
+            } else if (window.accountingState) {
+              window.accountingState.pendingOpenOrderId = ord.order_id;
+            }
+          }
+        }
+      });
+    });
+  }
 
-  } else {
-    // 未入力なし
+  const noticeEl = document.getElementById('homeNoticeArea');
+  const textEl = document.getElementById('homeNoticeText');
+  const subtextEl = document.getElementById('homeNoticeSubtext');
+  const iconEl = document.getElementById('homeNoticeIcon');
+  const listEl = document.getElementById('homeTodoAlertList');
+
+  if (!noticeEl || !listEl) return;
+
+  listEl.replaceChildren();
+
+  if (todoRows.length === 0) {
     noticeEl.classList.add('hidden');
     noticeEl.classList.remove('notice-urgent', 'notice-info');
-    textEl.textContent = '';
-    if (subtextEl) subtextEl.classList.add('hidden');
+    if (textEl) textEl.textContent = '';
+    if (subtextEl) subtextEl.textContent = '';
+    return;
   }
+
+  const anyUrgent = todoRows.some(r => r.isUrgent);
+  noticeEl.classList.remove('hidden', 'notice-info');
+  noticeEl.classList.toggle('notice-urgent', anyUrgent);
+
+  if (iconEl) {
+    iconEl.textContent = anyUrgent ? 'priority_high' : 'notifications';
+    iconEl.classList.toggle('text-muted', !anyUrgent);
+  }
+  if (textEl) {
+    textEl.textContent = `あなたの未対応（${todoRows.length}件）`;
+  }
+  if (subtextEl) {
+    subtextEl.textContent = '完了すると消えます';
+    subtextEl.classList.remove('hidden');
+  }
+
+  todoRows.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'home-todo-row' + (item.isUrgent ? ' is-row-urgent' : '');
+
+    const main = document.createElement('div');
+    main.className = 'home-todo-row-main';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'home-todo-title';
+    titleEl.textContent = item.title;
+    main.appendChild(titleEl);
+
+    if (item.subtext) {
+      const subEl = document.createElement('div');
+      subEl.className = 'home-todo-subtext';
+      subEl.textContent = item.subtext;
+      main.appendChild(subEl);
+    }
+
+    const actionEl = document.createElement('a');
+    actionEl.className = 'home-todo-action';
+    actionEl.textContent = item.actionLabel;
+    actionEl.addEventListener('click', function(e) {
+      e.preventDefault();
+      if (typeof item.onAction === 'function') item.onAction();
+    });
+
+    row.appendChild(main);
+    row.appendChild(actionEl);
+    listEl.appendChild(row);
+  });
 }
 
 /**
@@ -35653,6 +36091,37 @@ function setAccDateInputValue(el, dateStr) {
   }
 }
 
+function syncHomeAccountingAlertsCache() {
+  const curYear = new Date().getFullYear();
+  const base = (window.initialFullData && window.initialFullData.accountingAlertsData) || {
+    fiscalYear: curYear,
+    yearSettings: null,
+    feePayments: [],
+    orders: [],
+    orderItems: []
+  };
+  const next = {
+    fiscalYear: curYear,
+    yearSettings: (Number(window.accountingState.fiscalYear) === curYear)
+      ? (window.accountingState.yearSettings || base.yearSettings)
+      : base.yearSettings,
+    feePayments: (Number(window.accountingState.fiscalYear) === curYear)
+      ? (window.accountingState.feePayments || [])
+      : base.feePayments,
+    orders: (window.accountingState.orders || []).filter(o => !o.is_closed),
+    orderItems: window.accountingState.orderItems || []
+  };
+  if (window.initialFullData) {
+    window.initialFullData.accountingAlertsData = next;
+  }
+  if (window.homeInitialData) {
+    window.homeInitialData.accountingAlertsData = next;
+  }
+  if (typeof renderHomeNoticeArea === 'function') {
+    try { renderHomeNoticeArea(window.homeInitialData || window.initialFullData || {}); } catch (e) {}
+  }
+}
+
 function initAccountingView(forceRefresh) {
   const container = document.getElementById('tab-accounting');
   if (!container) return;
@@ -35697,6 +36166,7 @@ function refreshAccountingData(fiscalYear) {
       if (loadingPlaceholder) loadingPlaceholder.style.display = 'none';
       if (mainContent) mainContent.classList.remove('hidden');
       renderAccountingUI();
+      syncHomeAccountingAlertsCache();
       if (window.accountingState.pendingOpenOrderId) {
         const openId = window.accountingState.pendingOpenOrderId;
         window.accountingState.pendingOpenOrderId = '';
@@ -36082,6 +36552,7 @@ function toggleSingleFeeStatus(memberId, feeType, feeMonth, currentStatus, isSus
     list.push(existing);
   }
   renderAccountingAnnualList();
+  syncHomeAccountingAlertsCache();
 
   window.SupabaseService.saveTeamFeePayment({
     fiscalYear,
@@ -36145,6 +36616,7 @@ function handleToggleAnnualLumpSum(member, isCurrentlyLump) {
     }
   });
   renderAccountingAnnualList();
+  syncHomeAccountingAlertsCache();
 
   window.SupabaseService.saveAnnualLumpSumPayments({
     fiscalYear,
@@ -36227,6 +36699,7 @@ function handleSaveAnnualFeeSettings() {
       if (res && res.settings) {
         window.accountingState.yearSettings = res.settings;
         renderAccountingRateHeader();
+        syncHomeAccountingAlertsCache();
         closeModalById('accFeeSettingsModal');
       }
     })
@@ -36393,6 +36866,7 @@ function handleSaveAnnualMemberDetail() {
         }
       });
       renderAccountingAnnualList();
+      syncHomeAccountingAlertsCache();
       closeModalById('accAnnualMemberModal');
     })
     .catch(err => {
@@ -36634,6 +37108,7 @@ function handleSaveAccountingOrder() {
         (res.items || []).forEach(it => window.accountingState.orderItems.push(it));
 
         renderAccountingOrdersList();
+        syncHomeAccountingAlertsCache();
         closeModalById('accOrderEditModal');
         if (window.accountingState.currentDetailOrderId === ord.order_id) {
           const detailModal = document.getElementById('accOrderDetailModal');
@@ -36664,6 +37139,7 @@ function handleDeleteAccountingOrder() {
         window.accountingState.orders = (window.accountingState.orders || []).filter(o => o.order_id !== orderId);
         window.accountingState.orderItems = (window.accountingState.orderItems || []).filter(it => it.order_id !== orderId);
         renderAccountingOrdersList();
+        syncHomeAccountingAlertsCache();
         closeModalById('accOrderEditModal');
         if (window.accountingState.currentDetailOrderId === orderId) {
           closeModalById('accOrderDetailModal');
@@ -36875,6 +37351,7 @@ function quickToggleOrderItemStatus(ord, item, mode) {
 
   renderAccountingOrderDetailModal(ord.order_id);
   renderAccountingOrdersList();
+  syncHomeAccountingAlertsCache();
 
   window.SupabaseService.saveMerchandiseOrderItem({
     itemId: item.item_id,
@@ -36963,6 +37440,7 @@ function handleSaveOrderItemDetail() {
         else list.push(res.item);
         renderAccountingOrderDetailModal(orderId);
         renderAccountingOrdersList();
+        syncHomeAccountingAlertsCache();
         closeModalById('accOrderItemModal');
       }
     })
