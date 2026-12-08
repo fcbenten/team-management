@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261208-211227";</script>
+  <script>window.APP_BUILD_VERSION = "20261208-211337";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -11399,32 +11399,40 @@ a.btn-member-modal-save:hover {
   line-height: 1.5;
 }
 
-/* 支払い先案内（期限案内の直下に配置・囲いなし） */
+/* 支払い先案内（期限案内の直下に配置・①②を別ボックス表示） */
 .acc-payment-inline-section {
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid #f1f5f9;
 }
 
+.acc-orders-payment-card {
+  padding: 14px 16px;
+}
+
 .acc-payment-info-title {
   font-size: var(--fs-sm);
   font-weight: var(--fw-bold);
   color: var(--text-heading);
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .acc-payment-info-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 28px;
-  align-items: flex-start;
+  gap: 8px 12px;
+  align-items: stretch;
 }
 
 .acc-payment-method-item {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 1 1 230px;
+  min-width: 215px;
   max-width: 100%;
-  padding: 0;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 8px 12px;
+  box-sizing: border-box;
 }
 
 .acc-payment-method-label {
@@ -16896,6 +16904,38 @@ textarea.comment-textarea:active {
           <span class="material-symbols-outlined">add_circle</span>
           <span>支払い依頼を作成</span>
         </button>
+      </div>
+
+      <div class="card-box mb-12 acc-orders-payment-card">
+        <div class="acc-payment-info-title">支払い方法</div>
+        <div class="acc-payment-info-grid">
+          <div class="acc-payment-method-item">
+            <div class="acc-payment-method-label">①PayPay</div>
+            <div class="acc-payment-method-lines">
+              <div class="acc-payment-copy-row">
+                <span>ID:shotakusuhara</span>
+                <button type="button" class="acc-copy-btn" onclick="copyAccountingPaymentText('shotakusuhara', this)" title="PayPay IDをコピー">
+                  <span class="material-symbols-outlined">content_copy</span>
+                  <span>コピー</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="acc-payment-method-item">
+            <div class="acc-payment-method-label">②銀行振込</div>
+            <div class="acc-payment-method-lines">
+              <div>三井住友銀行 広尾支店</div>
+              <div class="acc-payment-copy-row">
+                <span>0129831</span>
+                <button type="button" class="acc-copy-btn" onclick="copyAccountingPaymentText('0129831', this)" title="口座番号をコピー">
+                  <span class="material-symbols-outlined">content_copy</span>
+                  <span>コピー</span>
+                </button>
+                <span>クスハラ ショウタ</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div id="accOrdersList" class="acc-orders-list"></div>
