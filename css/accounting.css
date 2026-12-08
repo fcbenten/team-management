@@ -746,10 +746,33 @@
 }
 
 .acc-modal-content .modal-footer .btn-primary-action,
-.acc-modal-content .modal-footer .btn-cancel-action {
+.acc-modal-content .modal-footer .btn-cancel-action,
+.acc-modal-content .modal-footer .btn-outline {
   width: auto !important;
   min-width: 88px;
+  height: 38px !important;
+  padding: 0 16px !important;
   margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  font-size: var(--fs-sm) !important;
+  line-height: 1 !important;
+}
+
+.acc-modal-content .modal-footer .btn-outline .material-symbols-outlined {
+  font-size: 16px;
+}
+
+#accOrderEditModal,
+#accOrderItemModal {
+  z-index: 10020 !important;
+}
+
+#accOrderNotesInput {
+  resize: none;
+  height: auto;
 }
 
 .acc-modal-content .btn-outline,

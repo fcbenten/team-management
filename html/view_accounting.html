@@ -262,6 +262,40 @@
 </div>
 
 <!-- =========================================
+     モーダル4: 臨時集金・物販 案件詳細（全員閲覧可 / 管理者は支払・受渡更新可）
+     ========================================= -->
+<div id="accOrderDetailModal" class="modal-overlay" onclick="closeAccModalOnBackdrop(event, 'accOrderDetailModal')">
+  <div class="modal-content acc-modal-content acc-modal-wide" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="acc-detail-header-left">
+        <div class="modal-title font-bold" id="accDetailTitle">案件詳細</div>
+      </div>
+      <button type="button" class="modal-close" onclick="closeModalById('accOrderDetailModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="acc-detail-meta" id="accDetailMeta"></div>
+      <div id="accDetailNotes" class="acc-detail-notes hidden"></div>
+
+      <div class="acc-detail-progress-bar" id="accDetailProgress"></div>
+      <div id="accOrderDetailStatusMsg" class="form-status-msg hidden mb-12" role="alert"></div>
+
+      <div id="accDetailItemsList" class="acc-detail-items-list"></div>
+    </div>
+    <div class="modal-footer acc-modal-footer-split">
+      <div>
+        <button type="button" id="btnEditOrderFromDetail" class="btn-outline hidden" onclick="openEditOrderFromDetail()">
+          <span class="material-symbols-outlined">edit</span>
+          <span>編集</span>
+        </button>
+      </div>
+      <div class="acc-modal-footer-right">
+        <button type="button" class="btn-cancel-action" onclick="closeModalById('accOrderDetailModal')">閉じる</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================
      モーダル3: 臨時集金・物販 案件作成・編集（代表・副代表のみ）
      ========================================= -->
 <div id="accOrderEditModal" class="modal-overlay" onclick="closeAccModalOnBackdrop(event, 'accOrderEditModal')">
@@ -309,7 +343,7 @@
 
         <div class="form-group mb-12">
           <label class="form-label" for="accOrderNotesInput">説明・メモ <span class="text-xs text-muted font-normal">（任意）</span></label>
-          <textarea id="accOrderNotesInput" class="form-input" rows="2" placeholder="サイズ指定や振込先などの連絡事項"></textarea>
+          <textarea id="accOrderNotesInput" class="form-input" rows="3" placeholder="サイズ指定や振込先などの連絡事項"></textarea>
         </div>
 
         <div class="form-group mb-12" id="accOrderClosedRow">
@@ -343,40 +377,6 @@
       <div class="acc-modal-footer-right">
         <button type="button" class="btn-cancel-action" onclick="closeModalById('accOrderEditModal')">キャンセル</button>
         <button type="button" id="btnSaveAccOrder" class="btn-primary-action" onclick="handleSaveAccountingOrder()">保存</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- =========================================
-     モーダル4: 臨時集金・物販 案件詳細（全員閲覧可 / 管理者は支払・受渡更新可）
-     ========================================= -->
-<div id="accOrderDetailModal" class="modal-overlay" onclick="closeAccModalOnBackdrop(event, 'accOrderDetailModal')">
-  <div class="modal-content acc-modal-content acc-modal-wide" onclick="event.stopPropagation()">
-    <div class="modal-header">
-      <div class="acc-detail-header-left">
-        <div class="modal-title font-bold" id="accDetailTitle">案件詳細</div>
-      </div>
-      <button type="button" class="modal-close" onclick="closeModalById('accOrderDetailModal')">&times;</button>
-    </div>
-    <div class="modal-body">
-      <div class="acc-detail-meta" id="accDetailMeta"></div>
-      <div id="accDetailNotes" class="acc-detail-notes hidden"></div>
-
-      <div class="acc-detail-progress-bar" id="accDetailProgress"></div>
-      <div id="accOrderDetailStatusMsg" class="form-status-msg hidden mb-12" role="alert"></div>
-
-      <div id="accDetailItemsList" class="acc-detail-items-list"></div>
-    </div>
-    <div class="modal-footer acc-modal-footer-split">
-      <div>
-        <button type="button" id="btnEditOrderFromDetail" class="btn-outline acc-btn-sm hidden" onclick="openEditOrderFromDetail()">
-          <span class="material-symbols-outlined">edit</span>
-          <span>案件設定・対象者を編集</span>
-        </button>
-      </div>
-      <div class="acc-modal-footer-right">
-        <button type="button" class="btn-cancel-action" onclick="closeModalById('accOrderDetailModal')">閉じる</button>
       </div>
     </div>
   </div>

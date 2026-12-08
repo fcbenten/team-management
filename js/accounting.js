@@ -1360,16 +1360,6 @@ function renderAccountingOrderDetailModal(orderId) {
       right.appendChild(delBtn);
     }
 
-    if (isAdmin) {
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'acc-btn-edit-icon';
-      editBtn.title = '金額・サイズ・メモを編集';
-      editBtn.innerHTML = '<span class="material-symbols-outlined">edit</span>';
-      editBtn.onclick = () => openOrderItemDetailEditModal(ord, item, m);
-      right.appendChild(editBtn);
-    }
-
     row.appendChild(right);
     listEl.appendChild(row);
   });
