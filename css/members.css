@@ -1408,6 +1408,20 @@ a.btn-member-modal-save:hover {
   color: var(--text-main);
 }
 
+.member-status-hint-box.hint-ob-blocked {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.member-status-hint-box .status-hint-text {
+  white-space: pre-line;
+}
+
+.delete-guard-alert span {
+  white-space: pre-line;
+}
+
 .member-status-hint-box .status-hint-icon {
   font-size: 16px;
   flex-shrink: 0;

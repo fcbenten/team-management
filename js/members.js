@@ -47,7 +47,9 @@ function handleMemberStatusSelectChange() {
   const hintBox = document.getElementById('memberStatusHintBox');
   const hintText = document.getElementById('memberStatusHintText');
   const hintIcon = document.getElementById('memberStatusHintIcon');
+  const submitBtn = document.getElementById('btnSaveMemberSubmit');
 
+  if (submitBtn) submitBtn.disabled = false;
   if (!hintBox || !hintText) return;
 
   if (val === 'SUSPENDED') {
@@ -74,6 +76,22 @@ function handleMemberStatusSelectChange() {
     if (hintIcon) hintIcon.textContent = 'history';
     hintText.textContent = '退団者として記録されます。過去の試合戦績や個人スタッツは維持され、いつでも現役に復帰できます。';
     hintBox.classList.remove('hidden');
+
+    const isNew = document.getElementById('memberEditIsNew')?.value === 'true';
+    const curMem = window.currentEditingMember;
+    const wasAlreadyOb = curMem && (!!curMem.isPast || curMem.memberType === 'PAST');
+    if (!isNew && curMem && !wasAlreadyOb && window.SupabaseService && typeof window.SupabaseService.checkMemberRetirementBlockers === 'function') {
+      const targetKey = curMem.memberId || curMem.name;
+      window.SupabaseService.checkMemberRetirementBlockers(targetKey).then(blockers => {
+        const latestVal = document.getElementById('memberEditStatusSelect')?.value;
+        if (latestVal === 'OB' && blockers && blockers.hasBlocker) {
+          hintBox.className = 'member-status-hint-box hint-ob-blocked mb-12';
+          if (hintIcon) hintIcon.textContent = 'block';
+          hintText.textContent = blockers.errorMessage;
+          if (submitBtn) submitBtn.disabled = true;
+        }
+      }).catch(() => {});
+    }
   } else {
     hintBox.classList.add('hidden');
   }
@@ -1311,7 +1329,9 @@ function handleSaveMemberSubmit(e) {
           openAdminOAuthGuidanceModal(res.savedName, res.savedEmail);
         }
       } else {
-        if (res && res.error && (res.error.includes('メール') || res.error.includes('Google認証'))) {
+        if (res && res.blocked && res.error) {
+          setMemberFormStatus(res.error, 'error');
+        } else if (res && res.error && (res.error.includes('メール') || res.error.includes('Google認証'))) {
           setFieldError('memberEditEmail', res.error);
           setMemberFormStatus('', '');
           document.getElementById('memberEditEmail')?.focus();
@@ -1497,32 +1517,49 @@ function openMemberDeleteConfirmFromModal() {
     }
   }
 
-  // 備品を所持しているかチェック（所持している場合は「未割当」になる注意を表示）
+  // 備品所持・未返金残月の事前ブロックチェック
   const eqItems = (window.equipmentState && window.equipmentState.itemsList) || (window.initialFullData && window.initialFullData.equipmentData && window.initialFullData.equipmentData.itemsList) || [];
   const mId = member.memberId || member.id || '';
   const mName = member.name || '';
-  const isHoldingEquipment = eqItems.some(it => (mId && (it.memberId === mId || it.holderId === mId)) || (mName && (it.memberName === mName || it.holderName === mName)));
+  const heldLocalEq = eqItems.filter(it => (mId && (it.memberId === mId || it.holderId === mId)) || (mName && (it.memberName === mName || it.holderName === mName)));
 
   const guardAlert = document.getElementById('memberDeleteGuardAlert');
-  if (guardAlert) {
-    if (isHoldingEquipment) {
-      guardAlert.classList.remove('hidden');
-    } else {
-      guardAlert.classList.add('hidden');
-    }
-  }
-
+  const guardAlertText = document.getElementById('memberDeleteGuardAlertText');
   const deleteDesc = document.getElementById('memberDeleteDesc');
   if (deleteDesc) deleteDesc.classList.remove('hidden');
 
   const deleteBtn = document.getElementById('btnConfirmDeleteMember');
   if (deleteBtn) {
-    deleteBtn.disabled = false;
     deleteBtn.classList.remove('hidden');
+    if (heldLocalEq.length > 0) {
+      deleteBtn.disabled = true;
+      if (guardAlert) guardAlert.classList.remove('hidden');
+      if (guardAlertText) {
+        const eqNames = heldLocalEq.map(e => e.itemName || e.code || e.equipmentName || '備品').join('・');
+        guardAlertText.textContent = `備品（${eqNames}）が紐づいているため退団処理できません。先に備品画面で紐づけを解除または別メンバーへ変更してください。`;
+      }
+    } else {
+      deleteBtn.disabled = false;
+      if (guardAlert) guardAlert.classList.add('hidden');
+    }
   }
 
   setDeleteFormStatus('', '');
   openModalById('memberDeleteModal');
+
+  if (window.SupabaseService && typeof window.SupabaseService.checkMemberRetirementBlockers === 'function') {
+    window.SupabaseService.checkMemberRetirementBlockers(mId || mName).then(blockers => {
+      if (window.currentDeletingMember !== member) return;
+      if (blockers && blockers.hasBlocker) {
+        if (deleteBtn) deleteBtn.disabled = true;
+        if (guardAlert) guardAlert.classList.remove('hidden');
+        if (guardAlertText) guardAlertText.textContent = blockers.errorMessage;
+      } else {
+        if (deleteBtn) deleteBtn.disabled = false;
+        if (guardAlert) guardAlert.classList.add('hidden');
+      }
+    }).catch(() => {});
+  }
 }
 
 /**
@@ -1575,6 +1612,8 @@ function executeMemberDeletePermanently() {
           window.currentDeletingMember = null;
           window.currentEditingMember = null;
         }, 500);
+      } else if (res && res.blocked && res.error) {
+        setDeleteFormStatus(res.error, 'error');
       } else {
         console.error('deleteMemberPermanently error:', res);
         setDeleteFormStatus(getSafeErrorMessage(res, '削除処理に失敗しました。しばらく経ってから再度お試しください。'), 'error');
