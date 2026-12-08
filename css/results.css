@@ -54,9 +54,9 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  background-color: #f1f5f9 !important;
+  background-color: var(--bg-muted, #f1f5f9) !important;
   color: var(--text-main) !important;
-  border: 1px solid #e2e8f0 !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
   border-radius: 8px !important;
   font-weight: var(--fw-medium);
   transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
@@ -68,8 +68,8 @@
 
 .btn-load-more:hover,
 .btn-load-more.is-touch-active {
-  background-color: #e2e8f0 !important;
-  border-color: #cbd5e1 !important;
+  background-color: var(--border-color, #e2e8f0) !important;
+  border-color: var(--border-strong, #cbd5e1) !important;
   color: var(--text-main) !important;
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
@@ -152,8 +152,8 @@
 .match-card:hover,
 .result-card.is-touch-active,
 .match-card.is-touch-active {
-  background-color: #eff6ff !important;
-  border-color: #bfdbfe !important;
+  background-color: var(--bg-hover-tint, #eff6ff) !important;
+  border-color: var(--border-hover-tint, #bfdbfe) !important;
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
 }
@@ -650,8 +650,8 @@
   }
   .match-card:hover,
   .match-card.is-touch-active {
-    background-color: #eff6ff !important;
-    border-color: #bfdbfe !important;
+    background-color: var(--bg-hover-tint, #eff6ff) !important;
+    border-color: var(--border-hover-tint, #bfdbfe) !important;
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
   }

@@ -6,13 +6,19 @@
 :root {
   /* モダンでクリーンなライトグレーパレット */
   --bg-body: #f8fafc;        /* 全体の背景（洗練されたスレートグレー） */
+  --bg-layout: #f1f5f9;      /* デスクトップ領域・メイン背景 */
   --bg-header: #ffffff;      /* ヘッダー・トップバー背景（清潔感のある白） */
   --bg-card: #ffffff;        /* カード背景（白） */
+  --bg-subtle: #f8fafc;      /* サブボックス・カード内淡色背景 */
+  --bg-muted: #f1f5f9;       /* ピル・バッジ・区切り淡色背景 */
+  --bg-hover-tint: #eff6ff;  /* ホバー時のハイライト背景 */
   --text-main: #64748b;      /* 基本テキスト（基準スレートグレー統一） */
   --text-heading: #64748b;   /* 基準グレー（標準見出し・ナビゲーション・ラベル・一覧項目名） */
   --text-muted: #64748b;     /* 補助テキスト（説明文など・基準グレーと同系） */
   --text-subtle: #94a3b8;    /* 薄い補助グレー（順位・背番号・プレースホルダー系） */
   --border-color: #e2e8f0;   /* 境界線 */
+  --border-strong: #cbd5e1;  /* 強調境界線・仕切り */
+  --border-hover-tint: #bfdbfe; /* ホバー時の境界線 */
   --primary: #0077c7;        /* アクセントのブルー */
   --primary-hover: #005e9e;  /* ホバー時のブルー */
   --radius: 4px;             /* 角丸 */
@@ -137,7 +143,7 @@ input[type="radio"] {
   }
 
   .header-user-icon-btn {
-    background: #f1f5f9;
+    background: var(--bg-muted, #f1f5f9);
     border: none;
     color: var(--text-heading);
     border-radius: 50%;
@@ -152,7 +158,7 @@ input[type="radio"] {
 
   .header-user-icon-btn:hover,
   .header-user-icon-btn.is-touch-active {
-    background: #eff6ff;
+    background: var(--bg-hover-tint, #eff6ff);
     transform: translateY(-1px);
     box-shadow: 0 3px 8px rgba(0, 119, 199, 0.18);
   }
@@ -289,7 +295,7 @@ input[type="radio"] {
     left: 0 !important;
     width: 100% !important;
     height: 2.5px !important;
-    background: #e2e8f0 !important;
+    background: var(--border-color, #e2e8f0) !important;
     z-index: 998 !important;
     pointer-events: none !important;
     overflow: hidden !important;
@@ -328,7 +334,7 @@ input[type="radio"] {
   }
 
   .nav-item.is-touch-active:not(.active) {
-    background-color: #eff6ff !important;
+    background-color: var(--bg-hover-tint, #eff6ff) !important;
     color: var(--primary) !important;
     border-radius: 8px;
   }
@@ -411,15 +417,15 @@ input[type="radio"] {
   align-items: center;
   margin-bottom: 16px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--bg-muted, #f1f5f9);
 }
 
 .profile-avatar-preview-box {
   width: 84px;
   height: 84px;
   border-radius: 50% !important;
-  background: #f1f5f9;
-  border: 2px solid #e2e8f0;
+  background: var(--bg-muted, #f1f5f9);
+  border: 2px solid var(--border-color, #e2e8f0);
   position: relative;
   cursor: pointer;
   overflow: hidden;
@@ -439,7 +445,7 @@ input[type="radio"] {
 
 .profile-avatar-placeholder {
   font-size: 48px !important;
-  color: #94a3b8;
+  color: var(--text-subtle, #94a3b8);
 }
 
 .profile-avatar-img {
@@ -551,7 +557,7 @@ input[type="radio"] {
 
 .profile-item-row {
   display: flex; justify-content: space-between; align-items: center;
-  padding: 12px 0; border-bottom: 1px solid #f1f5f9;
+  padding: 12px 0; border-bottom: 1px solid var(--bg-muted, #f1f5f9);
 }
 .profile-item-row:last-child { border-bottom: none; }
 .profile-label { font-size: var(--fs-sm); font-weight: var(--fw-normal); color: var(--text-muted); }
@@ -626,7 +632,7 @@ input[type="radio"] {
     height: 100vh;
     border-bottom: none !important;
     border-right: 1px solid var(--border-color) !important;
-    background-color: #f8fafc !important; /* サイドバーは薄いグレー */
+    background-color: var(--bg-header, #f8fafc) !important; /* サイドバー背景 */
     display: flex;
     flex-direction: column;
     z-index: 100;
@@ -728,7 +734,7 @@ input[type="radio"] {
 
   .nav-item:hover:not(.active),
   .nav-item.is-touch-active:not(.active) {
-    background-color: #e2e8f0 !important;
+    background-color: var(--border-color, #e2e8f0) !important;
     color: var(--primary) !important;
     transform: translateX(2px);
   }
@@ -781,7 +787,7 @@ input[type="radio"] {
 
   .sidebar-user-btn:hover,
   .sidebar-user-btn.is-touch-active {
-    background: #e2e8f0;
+    background: var(--border-color, #e2e8f0);
     transform: translateY(-1px);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
   }
@@ -816,7 +822,7 @@ input[type="radio"] {
     flex-direction: row; /* 横並び */
     min-height: 100vh;
     width: 100%;
-    background-color: #f1f5f9 !important;
+    background-color: var(--bg-layout, #f1f5f9) !important;
   }
 
   .main-content {
@@ -825,7 +831,7 @@ input[type="radio"] {
     width: calc(100% - 260px) !important; /* 残りの全幅を確実に確保して右側の余白をなくす */
     flex: 1 1 auto !important; /* フレックスアイテムとして確実に横幅いっぱいに伸長 */
     min-width: 0 !important;
-    background-color: #f1f5f9; /* メインコンテンツ背景 */
+    background-color: var(--bg-layout, #f1f5f9); /* メインコンテンツ背景 */
     min-height: 100vh;
     box-sizing: border-box;
   }

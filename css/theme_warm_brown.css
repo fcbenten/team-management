@@ -1,24 +1,30 @@
 /* =========================================
-   🎨 ウォームグレー＆ブラウン テーマオーバーライド
-   ※ このファイル1つの読み込みを外す（html/index.html の <link> 削除）だけで
-      即座に現行のブルー＆スレート配色へ戻せる構成にしています。
+   🎨 ウォームストーン＆チャコール＋水色ボタン テーマオーバーライド
+   ※ html/index.html のこのCSSの読み込み行を外すだけで
+      css/base.css の既定トークン（スレート＆ブルー配色）へ即座に戻せます。
    ========================================= */
 
 :root {
-  --bg-body: #f4f3ef;        /* 全体の背景（茶色みを帯びたウォームグレー） */
-  --bg-header: #faf9f6;      /* サイドバー・ヘッダー背景（温かみのあるオフホワイト） */
-  --bg-card: #ffffff;        /* カード背景（白） */
-  --text-main: #3f3d39;      /* 基本テキスト（黒を抑えた柔らかいチャコールグレー） */
-  --text-heading: #35332f;   /* 見出しテキスト（やや深めのウォームグレー） */
-  --text-muted: #78746c;     /* 補助テキスト */
-  --text-subtle: #918d84;    /* 薄い補助テキスト */
-  --border-color: #e7e5df;   /* 境界線（ウォームグレー調和） */
-  --primary: #9a5b3c;        /* アクセント（落ち着いたブラウン系） */
-  --primary-hover: #7e492f;  /* ホバー時（濃いブラウン） */
+  --bg-body: #f2f1ec;           /* 全体の背景（標準石色：青みなし） */
+  --bg-layout: #f2f1ec;         /* デスクトップ領域・メイン背景 */
+  --bg-header: #faf9f6;         /* サイドバー・ヘッダー背景（温かみのあるオフホワイト） */
+  --bg-card: #ffffff;           /* カード背景（白） */
+  --bg-subtle: #f6f5f1;         /* サブボックス・カード内淡色背景（石色ニュートラル） */
+  --bg-muted: #efece6;          /* ピル・バッジ・区切り淡色背景（石色ニュートラル） */
+  --bg-hover-tint: #f4f1ea;     /* カード・行ホバー時の淡色ハイライト */
+  --text-main: #3f3d39;         /* 基本テキスト（柔らかいチャコールグレー） */
+  --text-heading: #2e2c29;      /* 見出し・タイトルテキスト（引き締まったチャコール） */
+  --text-muted: #78746c;        /* 補助テキスト */
+  --text-subtle: #918d84;       /* 薄い補助テキスト */
+  --border-color: #e4e1da;      /* 境界線（石色調和） */
+  --border-strong: #d5d1c7;     /* 強調境界線・仕切り */
+  --border-hover-tint: #d5d1c7; /* ホバー時の境界線 */
+  --primary: #0077c7;           /* 主要アクションボタン・強調（元の水色） */
+  --primary-hover: #005e9e;     /* ホバー時の水色 */
 }
 
 /* =========================================
-   全体背景・共通ボタン・フォーム・モーダル調和
+   全体背景・共通ボタン・モーダル調和
    ========================================= */
 html,
 body,
@@ -27,73 +33,19 @@ body,
   background-color: var(--bg-body) !important;
 }
 
-@media (min-width: 768px) {
-  .app-layout,
-  .main-content {
-    background-color: var(--bg-body) !important;
-  }
-}
-
-.auth-container {
-  background-color: var(--bg-body) !important;
-}
-
-.auth-card {
-  border-color: var(--border-color) !important;
-}
-
-.filter-box {
-  background-color: #faf9f6 !important;
-}
-
-.info-preview-box {
-  background-color: #faf9f6 !important;
-  border-color: #ddd8ce !important;
-}
-
-.btn-load-more {
-  background-color: #efece6 !important;
-  border-color: var(--border-color) !important;
-}
-
-.btn-primary-action,
-.btn-submit-action,
-.btn-comment-submit {
-  box-shadow: 0 1px 2px rgba(154, 91, 60, 0.22) !important;
-}
-
-.btn-cancel-action {
-  background-color: #efece6 !important;
-  border-color: #ddd8ce !important;
-  color: var(--text-main) !important;
-}
-
-.btn-cancel-action:hover,
-.btn-cancel-action.is-touch-active {
-  background-color: #e6e2d8 !important;
-  border-color: #c9c2b4 !important;
-  color: var(--text-heading) !important;
-}
-
-.btn-outline:hover,
-.btn-outline.is-touch-active {
-  background-color: #f4eae4 !important;
-  border-color: #dfd0c6 !important;
-  color: var(--primary) !important;
-}
-
 .modal-header {
   background-color: var(--bg-card);
 }
 
-.modal-close:hover,
-.modal-close.is-touch-active {
-  background: #efece6 !important;
-  color: var(--text-heading) !important;
-}
-
 .sticky-filter-header {
   background: var(--bg-body) !important;
+}
+
+.btn-outline:hover,
+.btn-outline.is-touch-active {
+  background-color: var(--bg-hover-tint) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text-heading) !important;
 }
 
 /* =========================================
@@ -106,21 +58,21 @@ body,
 }
 
 .header-title {
-  color: var(--primary) !important;
+  color: var(--text-heading) !important;
 }
 
 .header-bell-btn {
-  background-color: #ffffff;
+  background-color: var(--bg-subtle);
   border-color: var(--border-color);
-  color: var(--text-muted);
+  color: var(--text-heading);
 }
 
 .header-bell-btn:hover,
 .header-bell-btn.is-touch-active {
-  background-color: #f4eae4;
-  border-color: #dfd0c6;
-  color: var(--primary);
-  box-shadow: 0 3px 8px rgba(154, 91, 60, 0.14);
+  background-color: var(--bg-muted);
+  border-color: var(--border-strong);
+  color: var(--text-heading);
+  box-shadow: 0 2px 6px rgba(46, 44, 41, 0.08);
 }
 
 @media (max-width: 767px) {
@@ -134,8 +86,8 @@ body,
   }
 
   .nav-item.is-touch-active:not(.active) {
-    background-color: #f4eae4 !important;
-    color: var(--primary) !important;
+    background-color: #ece9e2 !important;
+    color: var(--text-heading) !important;
   }
 
   .nav-item.active {
@@ -151,23 +103,23 @@ body,
 
 @media (min-width: 768px) {
   .nav-item {
-    color: #6f6c65;
+    color: #6d6962;
   }
 
   .nav-item:hover:not(.active),
   .nav-item.is-touch-active:not(.active) {
-    background-color: #efece6 !important;
-    color: var(--primary) !important;
+    background-color: #f2f1ec !important;
+    color: var(--text-heading) !important;
   }
 
   .nav-item.active {
-    background-color: #f4eae4 !important;
-    color: var(--primary) !important;
+    background-color: #ece9e2 !important;
+    color: var(--text-heading) !important;
     box-shadow: none !important;
   }
 
   .nav-item.active .material-symbols-outlined {
-    color: var(--primary) !important;
+    color: var(--text-heading) !important;
   }
 
   .sidebar-footer {
@@ -180,8 +132,8 @@ body,
 
   .sidebar-user-btn:hover,
   .sidebar-user-btn.is-touch-active {
-    background-color: #efece6;
-    border-color: #dfd0c6;
+    background-color: var(--bg-muted);
+    border-color: var(--border-strong);
     color: var(--text-heading);
   }
 }
@@ -191,14 +143,14 @@ body,
    ========================================= */
 .filter-pill-btn:hover:not(.active),
 .filter-pill-btn.is-touch-active:not(.active) {
-  background: #f4eae4;
-  color: var(--primary);
-  border-color: #dfd0c6;
+  background: var(--bg-hover-tint);
+  color: var(--text-heading);
+  border-color: var(--border-strong);
 }
 
 .filter-pill-btn.active {
-  background: var(--primary) !important;
-  border-color: var(--primary) !important;
+  background: var(--text-heading) !important;
+  border-color: var(--text-heading) !important;
   color: #ffffff !important;
 }
 
@@ -210,67 +162,17 @@ body,
 
 .sub-tab:hover:not(.active),
 .sub-tab.is-touch-active:not(.active) {
-  color: var(--primary) !important;
+  color: var(--text-heading) !important;
   background: rgba(255, 255, 255, 0.85) !important;
 }
 
 .sub-tab.active {
   background: #ffffff !important;
-  color: var(--primary) !important;
-}
-
-.home-recent-bulletin-card:hover,
-.home-recent-bulletin-card.is-touch-active {
-  background: #faf9f5;
-  border-color: #dfd0c6;
-}
-
-.bulletin-linked-event-card {
-  background: #faf9f6;
-  border-color: var(--border-color);
-}
-
-.linked-event-icon {
-  background: #f4eae4;
-  color: var(--primary);
-}
-
-.bulletin-readers-section,
-.reader-chip,
-.reader-chip.unread,
-.comment-item-card {
-  background: #faf9f6;
-  border-color: var(--border-color);
-}
-
-.bulletin-author-avatar-placeholder,
-.comment-avatar-wrap,
-.comment-avatar-placeholder {
-  background: #efece6;
-  border-color: var(--border-color);
-  color: var(--text-subtle);
-}
-
-.comment-avatar-placeholder .material-symbols-outlined {
-  color: var(--text-subtle);
-}
-
-.bulletin-modal-footer .btn-cancel-action,
-.bdm-action-btn.btn-edit-action {
-  background: #efece6 !important;
-  border-color: #ddd8ce !important;
-  color: var(--text-main) !important;
-}
-
-.bulletin-modal-footer .btn-cancel-action:hover,
-.bdm-action-btn.btn-edit-action:hover {
-  background: #e6e2d8 !important;
-  border-color: #c9c2b4 !important;
   color: var(--text-heading) !important;
 }
 
 /* =========================================
-   投稿画面（SCR09）デザイン：下線サブタブ＋一体型リスト＋丸型新規投稿ボタン
+   投稿画面（SCR09）：下線サブタブ＋一体型リスト＋丸型水色新規投稿ボタン
    ========================================= */
 #tab-bulletin .bulletin-action-bar {
   align-items: center;
@@ -312,7 +214,7 @@ body,
   background: transparent !important;
   border-color: transparent !important;
   border-bottom-color: transparent !important;
-  color: var(--primary) !important;
+  color: var(--text-heading) !important;
   transform: none !important;
   box-shadow: none !important;
 }
@@ -320,7 +222,7 @@ body,
 #tab-bulletin .bulletin-filter-pills .filter-pill-btn.active {
   background: transparent !important;
   border: none !important;
-  border-bottom: 2px solid var(--primary) !important;
+  border-bottom: 2px solid var(--text-heading) !important;
   color: var(--text-heading) !important;
   font-weight: var(--fw-bold);
 }
@@ -330,13 +232,13 @@ body,
   background-color: var(--primary);
   color: #ffffff;
   padding: 8px 18px;
-  box-shadow: 0 2px 6px rgba(154, 91, 60, 0.22);
+  box-shadow: 0 2px 6px rgba(0, 119, 199, 0.22);
 }
 
 #tab-bulletin .btn-create-post:hover,
 #tab-bulletin .btn-create-post.is-touch-active {
   background-color: var(--primary-hover);
-  box-shadow: 0 4px 12px rgba(154, 91, 60, 0.28);
+  box-shadow: 0 4px 12px rgba(0, 119, 199, 0.28);
 }
 
 #tab-bulletin .bulletin-timeline-list {
@@ -345,7 +247,7 @@ body,
   border: 1px solid var(--border-color);
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(28, 27, 25, 0.04);
+  box-shadow: 0 1px 3px rgba(46, 44, 41, 0.04);
 }
 
 #tab-bulletin .bulletin-post-card {
@@ -385,14 +287,14 @@ body,
 }
 
 #tab-bulletin .bulletin-card-event-pill {
-  background: #f4f3ef !important;
+  background: var(--bg-subtle) !important;
   border: 1px solid var(--border-color) !important;
   color: var(--text-main) !important;
   border-radius: 9999px;
 }
 
 #tab-bulletin .btn-card-read-summary {
-  background: #f4f3ef;
+  background: var(--bg-subtle);
   border: 1px solid var(--border-color);
   border-radius: 9999px;
   color: var(--text-muted);
@@ -400,9 +302,9 @@ body,
 
 #tab-bulletin .btn-card-read-summary:hover,
 #tab-bulletin .btn-card-read-summary.is-touch-active {
-  background: #f4eae4;
-  border-color: #dfd0c6;
-  color: var(--primary);
+  background: var(--bg-muted);
+  border-color: var(--border-strong);
+  color: var(--text-heading);
   transform: none;
 }
 

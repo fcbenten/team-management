@@ -1888,7 +1888,7 @@
       if (placeholder) placeholder.classList.add('hidden');
       if (btnDelete) btnDelete.classList.remove('hidden');
       if (box) {
-        box.style.border = '2px solid #cbd5e1';
+        box.style.border = '2px solid var(--border-strong, #cbd5e1)';
         box.title = 'タップして写真を拡大';
       }
     } else {
@@ -1899,7 +1899,7 @@
       if (placeholder) placeholder.classList.remove('hidden');
       if (btnDelete) btnDelete.classList.add('hidden');
       if (box) {
-        box.style.border = '2px dashed #cbd5e1';
+        box.style.border = '2px dashed var(--border-strong, #cbd5e1)';
         box.title = '写真を選択';
       }
     }

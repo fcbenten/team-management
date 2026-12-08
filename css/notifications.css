@@ -11,8 +11,8 @@
 
 .header-bell-btn {
   position: relative;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-muted, #f1f5f9);
+  border: 1px solid var(--border-color, #e2e8f0);
   color: var(--text-heading);
   border-radius: 50%;
   width: 36px;
@@ -29,8 +29,8 @@
 
 .header-bell-btn:hover,
 .header-bell-btn.is-touch-active {
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  background: var(--bg-hover-tint, #eff6ff);
+  border-color: var(--border-hover-tint, #bfdbfe);
   color: var(--primary, #0077c7);
   transform: translateY(-1px);
   box-shadow: 0 3px 8px rgba(0, 119, 199, 0.16);
@@ -102,8 +102,8 @@
 }
 
 .btn-mark-all-read {
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-strong, #cbd5e1);
   color: var(--text-main);
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
@@ -114,7 +114,7 @@
 }
 
 .btn-mark-all-read:hover {
-  background: #eff6ff;
+  background: var(--bg-hover-tint, #eff6ff);
   border-color: #93c5fd;
   color: #1d4ed8;
 }
@@ -128,7 +128,7 @@
   padding: 0 !important;
   max-height: 68vh;
   overflow-y: auto;
-  background: #f8fafc;
+  background: var(--bg-subtle, #f8fafc);
 }
 
 .announcement-item {
@@ -136,14 +136,14 @@
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
   background: #ffffff;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
 .announcement-item:hover {
-  background: #f8fafc;
+  background: var(--bg-subtle, #f8fafc);
 }
 
 /* 未読はメールのように薄い青背景で強調し、既読になると白背景に変わる */
@@ -159,7 +159,7 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #f1f5f9;
+  background: var(--bg-muted, #f1f5f9);
   color: var(--text-main);
   display: flex;
   align-items: center;
@@ -322,7 +322,7 @@
   color: var(--text-heading);
   padding-bottom: 10px;
   margin-bottom: 6px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
 }
 
 .notif-admin-group-header .material-symbols-outlined {
@@ -336,7 +336,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px dashed #e2e8f0;
+  border-bottom: 1px dashed var(--border-color, #e2e8f0);
   flex-wrap: wrap;
 }
 
@@ -379,7 +379,7 @@
 .notif-timing-select {
   font-size: var(--fs-xs);
   padding: 4px 8px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-strong, #cbd5e1);
   border-radius: 6px;
   background: #ffffff;
   color: var(--text-main);
@@ -425,7 +425,7 @@
 .notif-toggle-slider {
   position: absolute;
   inset: 0;
-  background-color: #cbd5e1;
+  background-color: var(--border-strong, #cbd5e1);
   border-radius: 999px;
   transition: background-color 0.18s ease;
 }

@@ -8,7 +8,7 @@
   gap: 4px; 
   margin-bottom: 16px; 
   padding: 4px;
-  background: #e2e8f0;
+  background: var(--border-color, #e2e8f0);
   border-radius: 4px; /* 試合結果カードと同じ4px */
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -137,15 +137,15 @@
   background: #fffdf5 !important;
 }
 .rank-card.rank-2 {
-  border: 1px solid #cbd5e1 !important;
-  background: #f8fafc !important;
+  border: 1px solid var(--border-strong, #cbd5e1) !important;
+  background: var(--bg-subtle, #f8fafc) !important;
 }
 .rank-card.rank-3 {
   border: 1px solid #fdba74 !important;
   background: #fffaf5 !important;
 }
 .rank-card.rank-other {
-  border: 1px solid #e2e8f0 !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
   background: #ffffff !important;
 }
 
@@ -181,7 +181,7 @@
   width: 32px;
   height: 32px;
   border-radius: 50% !important;
-  background: #f1f5f9;
+  background: var(--bg-muted, #f1f5f9);
   color: var(--text-subtle);
   display: flex;
   align-items: center;
@@ -290,7 +290,7 @@
 .rank-load-more-container .btn-load-more:hover,
 .rank-load-more-container .btn-load-more.is-touch-active {
   color: var(--primary, #2563eb) !important;
-  background: #eff6ff !important;
+  background: var(--bg-hover-tint, #eff6ff) !important;
   transform: translateY(-1px);
 }
 

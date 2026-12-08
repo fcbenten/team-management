@@ -13,15 +13,15 @@
 
 /* ★ カレンダーから自動取得される情報の箱（プレビュー風） */
 .info-preview-box {
-  background-color: #f8fafc !important; /* さわやかなライトグレー */
-  border: 1px dashed #cbd5e1 !important; /* 点線で「確定情報エリア」を表現 */
+  background-color: var(--bg-subtle, #f8fafc) !important; /* さわやかなライトグレー */
+  border: 1px dashed var(--border-strong, #cbd5e1) !important; /* 点線で「確定情報エリア」を表現 */
   box-shadow: none !important;
 }
 
 /* 日付と出席者の間に引くうっすらとした下線 */
 .preview-top-row {
   align-items: flex-start;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
   padding-bottom: 12px;
   margin-bottom: 12px;
 }
@@ -107,7 +107,7 @@
   height: 26px;
   padding: 0;
   border-radius: 4px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-strong, #cbd5e1);
   background: #ffffff;
   color: var(--text-muted);
   display: inline-flex;
@@ -124,8 +124,8 @@
 
 .btn-log-edit:hover,
 .btn-log-edit.is-touch-active {
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  background: var(--bg-hover-tint, #eff6ff);
+  border-color: var(--border-hover-tint, #bfdbfe);
   color: var(--primary);
 }
 
@@ -240,7 +240,7 @@
   color: var(--primary-light);
   margin-top: 10px;
   margin-bottom: 4px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
   padding-bottom: 2px;
   font-size: var(--fs-sm);
 }

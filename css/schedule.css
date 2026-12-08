@@ -13,7 +13,7 @@
 .schedule-subtabs {
   display: flex;
   width: 100%;
-  background: #e2e8f0;
+  background: var(--border-color, #e2e8f0);
   padding: 4px;
   border-radius: 8px;
   gap: 4px;
@@ -222,7 +222,7 @@
 
 .cal-nav-btn:hover,
 .cal-nav-btn.is-touch-active {
-  background: #e2e8f0;
+  background: var(--border-color, #e2e8f0);
   transform: translateY(-1px);
 }
 
@@ -349,8 +349,8 @@
 
 .cal-day-cell:hover,
 .cal-day-cell.is-touch-active {
-  background: #eff6ff;
-  box-shadow: inset 0 0 0 1px #bfdbfe;
+  background: var(--bg-hover-tint, #eff6ff);
+  box-shadow: inset 0 0 0 1px var(--border-hover-tint, #bfdbfe);
 }
 
 .cal-day-num {
@@ -373,7 +373,7 @@
   background: #fafafa;
 }
 .cal-day-cell.other-month .cal-day-num {
-  color: #cbd5e1;
+  color: var(--border-strong, #cbd5e1);
 }
 
 /* 莉頑律縺ｮ繝上う繝ｩ繧､繝・*/
@@ -421,7 +421,7 @@
 /* 1. 未入力（デフォルト） - 白背景＋枠線そのまま */
 .cal-event-item.status-unanswered {
   background: #ffffff !important;
-  border-color: #cbd5e1 !important;
+  border-color: var(--border-strong, #cbd5e1) !important;
   color: var(--text-main) !important;
 }
 
@@ -442,8 +442,8 @@
 
 /* 4. 未定 (maybe) - 視認性を高めたスレートグレー */
 .cal-event-item.status-maybe {
-  background: #e2e8f0 !important;
-  border-color: #94a3b8 !important;
+  background: var(--border-color, #e2e8f0) !important;
+  border-color: var(--text-subtle, #94a3b8) !important;
   color: var(--text-main) !important;
 }
 
@@ -800,7 +800,7 @@
 
 .event-modal-body .event-modal-title-row {
   padding: 16px 0 12px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--bg-muted, #f1f5f9);
 }
 
 .event-modal-title-row .category-badge {
@@ -823,7 +823,7 @@
 }
 
 .btn-event-icon-action:hover {
-  background: #f1f5f9;
+  background: var(--bg-muted, #f1f5f9);
   color: var(--text-main);
 }
 
@@ -873,7 +873,7 @@
 }
 
 .event-detail-dropdown .dropdown-item:hover {
-  background: #f8fafc;
+  background: var(--bg-subtle, #f8fafc);
   color: var(--primary);
 }
 
@@ -887,7 +887,7 @@
 }
 
 .btn-event-action {
-  background: #f1f5f9;
+  background: var(--bg-muted, #f1f5f9);
   border: 1px solid var(--border-color);
   color: var(--text-heading);
   font-size: var(--fs-xs);
@@ -904,7 +904,7 @@
 }
 
 .btn-event-action:hover {
-  background: #e2e8f0;
+  background: var(--border-color, #e2e8f0);
 }
 
 .btn-event-add {
@@ -981,7 +981,7 @@
 /* 蜷・ｩｳ邏ｰ鬆・岼陦・*/
 .event-detail-row {
   padding: 12px 0;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--bg-muted, #f1f5f9);
 }
 
 .event-detail-row:last-child {
@@ -1009,8 +1009,8 @@
 }
 
 .event-description-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
   border-radius: 8px;
   padding: 10px 12px;
   white-space: pre-wrap;
@@ -1135,8 +1135,8 @@
 
 /* 蜃ｺ谺迥ｶ豕・ｼ医ヨ繝ｬ繧､・・谿ｵ繧､繝ｳ繝・Φ繝茨ｼ・*/
 .attend-container-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
   border-radius: 4px;
   padding: 12px 14px;
   margin-top: 4px;
@@ -1186,7 +1186,7 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #f1f5f9;
+  background: var(--bg-muted, #f1f5f9);
   color: var(--text-heading);
   display: flex;
   align-items: center;
@@ -1212,7 +1212,7 @@
 .guest-status {
   font-size: var(--fs-xs);
   color: var(--text-muted);
-  background: #f1f5f9;
+  background: var(--bg-muted, #f1f5f9);
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -1381,7 +1381,7 @@
 
 .location-suggest-item:hover,
 .location-suggest-item.is-active {
-  background: #f1f5f9;
+  background: var(--bg-muted, #f1f5f9);
 }
 
 .location-suggest-icon {
@@ -1425,7 +1425,7 @@
   font-size: 0.68rem;
   font-weight: var(--fw-medium);
   color: var(--text-muted);
-  background: #f1f5f9;
+  background: var(--bg-muted, #f1f5f9);
   border: 1px solid var(--border-color);
   border-radius: 4px;
   padding: 1px 6px;
@@ -1535,7 +1535,7 @@
 }
 
 .btn-cancel-action {
-  background: #f1f5f9;
+  background: var(--bg-muted, #f1f5f9);
   border: 1px solid var(--border-color);
   color: var(--text-main);
   font-weight: var(--fw-medium);
@@ -1547,7 +1547,7 @@
 }
 
 .btn-cancel-action:hover {
-  background: #e2e8f0;
+  background: var(--border-color, #e2e8f0);
 }
 
 /* 莠亥ｮ壹き繝ｼ繝会ｼ・・谺繧ｹ繝・・繧ｿ繧ｹ・亥・谺蜈･蜉帙〒逋ｽ閭梧勹縺悟━縺励￥濶ｲ縺･縺上ョ繧ｶ繧､繝ｳ・・*/
@@ -1620,8 +1620,8 @@
 
 .btn-attend-choice:hover,
 .btn-attend-choice.is-touch-active {
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  background: var(--bg-hover-tint, #eff6ff);
+  border-color: var(--border-hover-tint, #bfdbfe);
   transform: translateY(-1px);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
@@ -1645,8 +1645,8 @@
 }
 
 .btn-attend-choice.btn-attend-maybe.active {
-  background: #64748b !important;
-  border-color: #64748b !important;
+  background: var(--text-muted, #64748b) !important;
+  border-color: var(--text-muted, #64748b) !important;
   color: #ffffff !important;
   box-shadow: 0 2px 6px rgba(100, 116, 139, 0.25);
 }
@@ -1720,10 +1720,10 @@
 
 .schedule-card-clickable:hover,
 .schedule-card-clickable.is-touch-active {
-  background-color: #eff6ff;
+  background-color: var(--bg-hover-tint, #eff6ff);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  border-color: #bfdbfe;
+  border-color: var(--border-hover-tint, #bfdbfe);
 }
 
 .schedule-card-clickable:active:not(.is-touch-active) {
@@ -1757,11 +1757,11 @@
   background: transparent; 
 }
 .schedule-agenda-list::-webkit-scrollbar-thumb {
-  background: #cbd5e1; 
+  background: var(--border-strong, #cbd5e1); 
   border-radius: 4px;
 }
 .schedule-agenda-list::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8; 
+  background: var(--text-subtle, #94a3b8); 
 }
 
 /* 莠亥ｮ壹き繝ｼ繝牙渕譛ｬ繧ｹ繧ｿ繧､繝ｫ・亥ｷｦ蛛ｴ繧｢繧ｯ繧ｻ繝ｳ繝医・繝ｼ繝€繝ｼ・・*/
@@ -1769,7 +1769,7 @@
   padding: 16px;
   background: var(--bg-card);
   border-radius: 4px;
-  border-left: 5px solid #cbd5e1;
+  border-left: 5px solid var(--border-strong, #cbd5e1);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -1778,7 +1778,7 @@
 .schedule-card.cat-trm      { border-left-color: #16a34a; } /* TRM: 邱・*/
 .schedule-card.cat-tr       { border-left-color: #d97706; } /* TRｻ邱ｴ鄙・ 讖・*/
 .schedule-card.cat-event,
-.schedule-card.cat-other    { border-left-color: #64748b; } /* 繧､繝吶Φ繝医・縺昴・莉・ 轣ｰ */
+.schedule-card.cat-other    { border-left-color: var(--text-muted, #64748b); } /* 繧､繝吶Φ繝医・縺昴・莉・ 轣ｰ */
 
 .schedule-card-header {
   display: flex;
@@ -1831,8 +1831,8 @@
 
 /* 蜷梧律隍・焚莠亥ｮ壹・蛻・ｊ譖ｿ縺医ち繝厄ｼ郁ｩｳ邏ｰ繝｢繝ｼ繝€繝ｫ蜀・ｼ・*/
 .same-day-tabs-wrapper {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-muted, #f1f5f9);
+  border: 1px solid var(--border-color, #e2e8f0);
   border-radius: 4px;
   padding: 8px 12px;
   margin-bottom: 12px;
@@ -1853,7 +1853,7 @@
 
 .same-day-tab-btn {
   background: #ffffff;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-strong, #cbd5e1);
   color: var(--text-main);
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
@@ -1868,8 +1868,8 @@
 
 .same-day-tab-btn:hover,
 .same-day-tab-btn.is-touch-active {
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  background: var(--bg-hover-tint, #eff6ff);
+  border-color: var(--border-hover-tint, #bfdbfe);
   transform: translateY(-1px);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
@@ -1896,8 +1896,8 @@
 
 .schedule-agenda-card:hover,
 .schedule-agenda-card.is-touch-active {
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  background: var(--bg-hover-tint, #eff6ff);
+  border-color: var(--border-hover-tint, #bfdbfe);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
 }
@@ -1913,7 +1913,7 @@
   top: 0;
   bottom: 0;
   width: 4px;
-  background: #cbd5e1; /* デフォルト (未入力) */
+  background: var(--border-strong, #cbd5e1); /* デフォルト (未入力) */
 }
 
 /* 出席 (Yes) - 青系 */
@@ -1955,15 +1955,15 @@
 
 /* 未定 (Maybe) - スレートグレー（出席・欠席とトーンを統一） */
 .schedule-agenda-card.card-maybe {
-  background: #e2e8f0;
-  border-color: #cbd5e1;
+  background: var(--border-color, #e2e8f0);
+  border-color: var(--border-strong, #cbd5e1);
 }
 .schedule-agenda-card.card-maybe:hover,
 .schedule-agenda-card.card-maybe.is-touch-active {
-  background: #cbd5e1;
+  background: var(--border-strong, #cbd5e1);
 }
 .schedule-agenda-card.card-maybe .schedule-agenda-accent {
-  background: #475569;
+  background: var(--text-main, #475569);
 }
 .schedule-agenda-card.card-maybe .schedule-agenda-title,
 .schedule-agenda-card.card-maybe .schedule-agenda-date {
@@ -1976,8 +1976,8 @@
 }
 .schedule-agenda-card.card-unanswered:hover,
 .schedule-agenda-card.card-unanswered.is-touch-active {
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  background: var(--bg-hover-tint, #eff6ff);
+  border-color: var(--border-hover-tint, #bfdbfe);
 }
 
 /* ヘッダー */
@@ -2000,9 +2000,9 @@
   align-items: center;
   justify-content: center;
   line-height: 1;
-  background-color: #f1f5f9;
+  background-color: var(--bg-muted, #f1f5f9);
   color: var(--text-main);
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-strong, #cbd5e1);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
@@ -2032,9 +2032,9 @@
 }
 
 .schedule-agenda-badge.badge-other {
-  background-color: #f8fafc !important;
+  background-color: var(--bg-subtle, #f8fafc) !important;
   color: var(--text-main) !important;
-  border: 1px solid #cbd5e1 !important;
+  border: 1px solid var(--border-strong, #cbd5e1) !important;
 }
 
 /* 出席(card-yes)、欠席(card-no)、未定(card-maybe)時のタグ表示を保護（色を確実に残す） */
@@ -2061,7 +2061,7 @@
 .schedule-agenda-card.card-yes .schedule-agenda-badge.badge-other {
   background-color: #ffffff !important;
   color: var(--text-main) !important;
-  border: 1.5px solid #94a3b8 !important;
+  border: 1.5px solid var(--text-subtle, #94a3b8) !important;
 }
 
 .schedule-agenda-card.card-no .schedule-agenda-badge.badge-official {
@@ -2091,7 +2091,7 @@
 .schedule-agenda-card.card-no .schedule-agenda-badge.badge-other {
   background-color: #ffffff !important;
   color: var(--text-main) !important;
-  border: 1.5px solid #94a3b8 !important;
+  border: 1.5px solid var(--text-subtle, #94a3b8) !important;
   text-decoration: none !important;
 }
 
@@ -2118,7 +2118,7 @@
 .schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-other {
   background-color: #ffffff !important;
   color: var(--text-main) !important;
-  border: 1.5px solid #94a3b8 !important;
+  border: 1.5px solid var(--text-subtle, #94a3b8) !important;
 }
 
 .schedule-agenda-date {
@@ -2203,7 +2203,7 @@
 
 .btn-inline-yes.active { background: var(--primary, #0077c7) !important; color: white !important; }
 .btn-inline-no.active { background: #dc2626 !important; color: white !important; }
-.btn-inline-maybe.active { background: #64748b !important; color: white !important; }
+.btn-inline-maybe.active { background: var(--text-muted, #64748b) !important; color: white !important; }
 
 /* 予定詳細モーダル内 備品持参予定チップ */
 .edm-equipment-content {
@@ -2229,13 +2229,13 @@
   font-weight: var(--fw-medium);
   line-height: 1.2;
   border: 1px solid var(--border-color);
-  background: #f8fafc;
+  background: var(--bg-subtle, #f8fafc);
   color: var(--text-main);
 }
 
 .edm-gear-chip.gear-normal {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: var(--bg-subtle, #f8fafc);
+  border-color: var(--border-strong, #cbd5e1);
   color: var(--text-main);
 }
 
@@ -2319,8 +2319,8 @@
 }
 
 .btn-edm-resolve.btn-resolving {
-  background: #64748b !important;
-  border-color: #475569 !important;
+  background: var(--text-muted, #64748b) !important;
+  border-color: var(--text-main, #475569) !important;
   box-shadow: none !important;
   transform: none !important;
   cursor: wait !important;

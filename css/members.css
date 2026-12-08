@@ -121,7 +121,7 @@
   font-weight: var(--fw-medium);
   color: var(--text-main);
   background: #ffffff;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-strong, #cbd5e1);
   border-radius: var(--radius);
   text-decoration: none;
   cursor: pointer;
@@ -133,8 +133,8 @@
 
 .btn-gcp-header-link:hover,
 .btn-gcp-header-link.is-touch-active {
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  background: var(--bg-hover-tint, #eff6ff);
+  border-color: var(--border-hover-tint, #bfdbfe);
   color: var(--primary);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
@@ -192,8 +192,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
   padding: 4px 10px;
   border-radius: 20px;
   font-size: var(--fs-xs);
@@ -253,7 +253,7 @@
 }
 
 .member-card.is-clickable:hover {
-  border-color: #cbd5e1;
+  border-color: var(--border-strong, #cbd5e1);
   transform: translateY(-1px);
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06);
 }
@@ -289,8 +289,8 @@
   border-radius: 50% !important;
   flex-shrink: 0;
   overflow: hidden;
-  border: 1.5px solid #e2e8f0;
-  background: #f8fafc;
+  border: 1.5px solid var(--border-color, #e2e8f0);
+  background: var(--bg-subtle, #f8fafc);
 }
 
 .member-card-avatar {
@@ -305,7 +305,7 @@
   width: 100%;
   height: 100%;
   border-radius: 50% !important;
-  background: #f1f5f9;
+  background: var(--bg-muted, #f1f5f9);
   color: var(--text-subtle);
   display: flex;
   align-items: center;
@@ -401,9 +401,9 @@
 .badge-role-daihyo,
 .badge-role-fuku,
 .badge-role-member {
-  background: #f1f5f9 !important;
+  background: var(--bg-muted, #f1f5f9) !important;
   color: var(--text-muted) !important;
-  border: 1px solid #e2e8f0 !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
 }
 
 /* ポジションバッジ (スタッツ一覧と同色に完全統一) */
@@ -428,7 +428,7 @@
 .member-card.is-ob {
   background: #fcfcfd;
   opacity: 0.88;
-  border-color: #e2e8f0;
+  border-color: var(--border-color, #e2e8f0);
 }
 
 .member-card.is-ob:hover {
@@ -476,7 +476,7 @@
 }
 
 .dot-ob {
-  background-color: #94a3b8; /* 落ち着いたスレートグレー */
+  background-color: var(--text-subtle, #94a3b8); /* 落ち着いたスレートグレー */
   box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.2);
 }
 
@@ -496,7 +496,7 @@
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   border-radius: 9999px;
-  background: #f1f5f9;
+  background: var(--bg-muted, #f1f5f9);
   color: var(--text-main);
   line-height: 1.2;
 }
@@ -507,15 +507,15 @@
   text-align: center;
   font-size: var(--fs-sm);
   color: var(--text-subtle);
-  background: #f8fafc;
-  border: 1px dashed #e2e8f0;
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px dashed var(--border-color, #e2e8f0);
   border-radius: var(--radius);
 }
 
 /* OBセクション (アコーディオン開閉バー) */
 .ob-section {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
   border-radius: var(--radius);
   overflow: hidden;
   padding: 4px 6px;
@@ -534,7 +534,7 @@
 
 .ob-accordion-header:hover,
 .ob-accordion-header.is-touch-active {
-  background: #eff6ff;
+  background: var(--bg-hover-tint, #eff6ff);
   transform: translateY(-1px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
@@ -610,8 +610,8 @@
 }
 
 .guidance-email-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
   border-radius: var(--radius);
   padding: 10px 14px;
   margin-bottom: 14px;
@@ -648,7 +648,7 @@
   font-weight: var(--fw-medium);
   color: var(--text-main);
   background: #ffffff;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-strong, #cbd5e1);
   border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
@@ -657,8 +657,8 @@
 }
 
 .guidance-copy-btn:hover {
-  background: #f1f5f9;
-  border-color: #94a3b8;
+  background: var(--bg-muted, #f1f5f9);
+  border-color: var(--text-subtle, #94a3b8);
 }
 
 /* 警告ボックス（黄色・高コントラスト） */
@@ -732,12 +732,12 @@
 
 .btn-member-edit:hover,
 .btn-member-edit.is-touch-active {
-  background: #f1f5f9;
+  background: var(--bg-muted, #f1f5f9);
   color: var(--text-main);
 }
 
 .btn-member-edit:active:not(.is-touch-active) {
-  background: #e2e8f0;
+  background: var(--border-color, #e2e8f0);
 }
 
 .btn-member-edit .material-symbols-outlined {
@@ -782,8 +782,8 @@
   height: 28px;
   border-radius: 4px;
   color: var(--text-subtle);
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
   cursor: default;
 }
 
@@ -954,7 +954,7 @@
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
     gap: 5px 8px !important;
-    border-top: 1px solid #f1f5f9 !important;
+    border-top: 1px solid var(--bg-muted, #f1f5f9) !important;
     padding-top: 8px !important;
     width: 100% !important;
     font-size: 0.76rem !important;
@@ -1027,7 +1027,7 @@
 
 .member-modal-content .modal-close:hover {
   color: var(--text-heading) !important;
-  background-color: #f1f5f9 !important;
+  background-color: var(--bg-muted, #f1f5f9) !important;
 }
 
 .member-modal-body {
@@ -1059,9 +1059,9 @@
 }
 
 .form-status-msg.loading {
-  background: #f8fafc;
+  background: var(--bg-subtle, #f8fafc);
   color: var(--text-main);
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color, #e2e8f0);
 }
 
 .form-status-msg.success {
@@ -1079,10 +1079,10 @@
 
 /* 読み取り専用インプット */
 .input-readonly {
-  background-color: #f1f5f9 !important;
+  background-color: var(--bg-muted, #f1f5f9) !important;
   color: var(--text-muted) !important;
   cursor: not-allowed !important;
-  border-color: #e2e8f0 !important;
+  border-color: var(--border-color, #e2e8f0) !important;
 }
 
 /* モーダル内フォーム入力欄（telや全typeの見た目を均一化） */
@@ -1093,7 +1093,7 @@
   padding: 8px 12px;
   background-color: #ffffff !important;
   color: var(--text-heading) !important;
-  border: 1px solid #e2e8f0 !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
   border-radius: 2px !important;
   font-size: var(--fs-sm);
   line-height: 1.5;
@@ -1158,8 +1158,8 @@
   font-weight: var(--fw-medium);
   line-height: 1;
   color: var(--text-main);
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
+  background: var(--bg-muted, #f1f5f9);
+  border: 1px solid var(--border-strong, #cbd5e1);
   border-radius: 6px;
   box-sizing: border-box;
   cursor: pointer;
@@ -1169,8 +1169,8 @@
 }
 
 .btn-member-modal-cancel:hover {
-  background: #e2e8f0;
-  border-color: #94a3b8;
+  background: var(--border-color, #e2e8f0);
+  border-color: var(--text-subtle, #94a3b8);
   color: var(--text-main);
 }
 
@@ -1258,9 +1258,9 @@ a.btn-member-modal-save:hover {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 2px solid #e2e8f0;
+  border: 2px solid var(--border-color, #e2e8f0);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  background: #f8fafc;
+  background: var(--bg-subtle, #f8fafc);
 }
 
 .delete-confirm-avatar-img {
@@ -1277,7 +1277,7 @@ a.btn-member-modal-save:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f1f5f9;
+  background: var(--bg-muted, #f1f5f9);
   color: var(--text-subtle);
 }
 
@@ -1373,8 +1373,8 @@ a.btn-member-modal-save:hover {
   border-radius: 6px;
   font-size: var(--fs-xs);
   line-height: 1.45;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
   color: var(--text-main);
 }
 
@@ -1385,8 +1385,8 @@ a.btn-member-modal-save:hover {
 }
 
 .member-status-hint-box.hint-ob {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
+  background: var(--bg-muted, #f1f5f9);
+  border-color: var(--border-strong, #cbd5e1);
   color: var(--text-main);
 }
 

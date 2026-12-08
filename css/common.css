@@ -30,13 +30,13 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  background-color: #f8fafc !important;
+  background-color: var(--bg-subtle, #f8fafc) !important;
   padding: 60px 16px 24px;
   box-sizing: border-box;
 }
 .auth-card {
   background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
   border-radius: var(--radius) !important;
   padding: 32px 24px;
   width: 100%;
@@ -78,7 +78,7 @@
    ========================================= */
 .filter-box {
   padding: 12px 16px !important;
-  background-color: #f8fafc !important;
+  background-color: var(--bg-subtle, #f8fafc) !important;
   border: 1px solid var(--border-color) !important;
   border-radius: var(--radius) !important; /* 4px */
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03) !important;
@@ -219,7 +219,7 @@ select, input[type="text"], input[type="number"], input[type="date"], input[type
   padding: 8px 12px;
   background-color: #ffffff !important; /* 入力欄は純白背景 */
   color: var(--text-heading) !important;
-  border: 1px solid #e2e8f0 !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
   border-radius: 2px !important; /* ほぼ直角 */
   font-size: var(--fs-sm);
   font-weight: var(--fw-normal);
@@ -332,9 +332,9 @@ select:focus, input:focus, textarea:focus {
   gap: 5px !important;
   height: 38px !important;
   padding: 0 16px !important;
-  background-color: #f1f5f9 !important;
+  background-color: var(--bg-muted, #f1f5f9) !important;
   color: var(--text-main) !important;
-  border: 1px solid #cbd5e1 !important;
+  border: 1px solid var(--border-strong, #cbd5e1) !important;
   border-radius: 6px !important;
   font-size: var(--fs-sm) !important;
   font-weight: var(--fw-medium) !important;
@@ -347,8 +347,8 @@ select:focus, input:focus, textarea:focus {
 }
 .btn-cancel-action:hover,
 .btn-cancel-action.is-touch-active {
-  background-color: #e2e8f0 !important;
-  border-color: #94a3b8 !important;
+  background-color: var(--border-color, #e2e8f0) !important;
+  border-color: var(--text-subtle, #94a3b8) !important;
   color: var(--text-main) !important;
   transform: translateY(-1px);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
@@ -365,8 +365,8 @@ select:focus, input:focus, textarea:focus {
 }
 .btn-outline:hover,
 .btn-outline.is-touch-active {
-  background-color: #eff6ff !important;
-  border-color: #bfdbfe !important;
+  background-color: var(--bg-hover-tint, #eff6ff) !important;
+  border-color: var(--border-hover-tint, #bfdbfe) !important;
   color: var(--primary) !important;
   transform: translateY(-1px);
 }
@@ -636,7 +636,7 @@ select:focus, input:focus, textarea:focus {
 }
 .modal-close:hover,
 .modal-close.is-touch-active {
-  background: #f1f5f9 !important;
+  background: var(--bg-muted, #f1f5f9) !important;
   color: var(--text-heading) !important;
   transform: translateY(-1px);
 }
@@ -955,7 +955,7 @@ html.no-scroll {
   border-radius: 50%;
   overflow: hidden;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(255, 255, 255, 0.3);
-  background: #475569;
+  background: var(--text-main, #475569);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1167,7 +1167,7 @@ html.no-scroll {
 }
 
 .kpi-tile:hover {
-  border-color: #cbd5e1;
+  border-color: var(--border-strong, #cbd5e1);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
 
@@ -1217,9 +1217,9 @@ html.no-scroll {
 }
 
 .badge-gray {
-  background-color: #f8fafc;
-  color: #64748b;
-  border: 1px solid #e2e8f0;
+  background-color: var(--bg-subtle, #f8fafc);
+  color: var(--text-muted, #64748b);
+  border: 1px solid var(--border-color, #e2e8f0);
 }
 
 .star-icon {
@@ -1269,7 +1269,7 @@ html.no-scroll {
 /* KPI Card Footer */
 .kpi-card-footer {
   padding-top: 10px;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--bg-muted, #f1f5f9);
   display: flex;
   align-items: center;
   font-size: var(--fs-xs);
@@ -1326,7 +1326,7 @@ html.no-scroll {
 }
 
 .dot-draw {
-  background-color: #cbd5e1;
+  background-color: var(--border-strong, #cbd5e1);
 }
 
 .dot-loss {
@@ -1586,7 +1586,7 @@ html.no-scroll {
   font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
   line-height: 1.35;
-  color: #f8fafc;
+  color: var(--bg-subtle, #f8fafc);
 }
 .app-update-actions {
   display: flex;
@@ -1615,7 +1615,7 @@ html.no-scroll {
 }
 .app-update-dismiss-btn {
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-subtle, #94a3b8);
   border: none;
   width: 28px;
   height: 28px;
