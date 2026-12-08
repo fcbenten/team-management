@@ -218,9 +218,6 @@ function updateMemberSummaryStats(list) {
   let activeCount = 0;   // 現役部員全員（休部中も含む！くくりは現役）
   let suspendedCount = 0; // うち休部中
   let obCount = 0;        // OB選手（退団者）
-  let adminCount = 0;
-  let fpCount = 0;
-  let gkCount = 0;
 
   baseList.forEach(m => {
     const isOb = !!m.isPast || m.memberType === 'PAST';
@@ -233,14 +230,6 @@ function updateMemberSummaryStats(list) {
       if (isSuspended) {
         suspendedCount++; // うち休部中
       }
-
-      // 役割・ポジション別カウント
-      let r = String(m.role || 'メンバー').trim();
-      if (r === '部員') r = 'メンバー';
-      if (r === '代表' || r === '副代表') adminCount++;
-      const p = String(m.position || '').trim().toUpperCase();
-      if (p === 'FP') fpCount++;
-      else if (p === 'GK') gkCount++;
     }
   });
 
@@ -252,15 +241,6 @@ function updateMemberSummaryStats(list) {
   if (countActiveEl) countActiveEl.textContent = activeCount + '名';
   if (countSuspendedEl) countSuspendedEl.textContent = suspendedCount + '名';
   if (countObEl) countObEl.textContent = obCount + '名';
-
-  // 統計サマリーピルの更新（在籍部員数 = 現役 + 休部中）
-  const totalEl = document.getElementById('statTotalMembers');
-  const fpEl = document.getElementById('statFpMembers');
-  const gkEl = document.getElementById('statGkMembers');
-
-  if (totalEl) totalEl.textContent = activeCount + suspendedCount;
-  if (fpEl) fpEl.textContent = fpCount;
-  if (gkEl) gkEl.textContent = gkCount;
 }
 
 /**

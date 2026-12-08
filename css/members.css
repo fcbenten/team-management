@@ -14,7 +14,7 @@
 
 .members-header-top {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
@@ -186,15 +186,6 @@
 
 .btn-add-member .material-symbols-outlined {
   font-size: 18px;
-}
-
-/* 統計ピルバッジ (PC初期値: 水平バッジ) */
-.members-stat-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  border-top: none !important;
-  padding-top: 0 !important;
 }
 
 .stat-pill {
@@ -854,15 +845,6 @@
     padding: 6px 12px;
     font-size: 0.8rem;
     border-radius: 6px;
-  }
-
-  /* 統計サマリーバッジ: スマホ3列均等配置 (メンバー数 / FP / GK) */
-  .members-stat-pills {
-    display: grid !important;
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: 6px !important;
-    border-top: none !important;
-    padding-top: 0 !important;
   }
 
   .stat-pill {
