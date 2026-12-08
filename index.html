@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261208-211337";</script>
+  <script>window.APP_BUILD_VERSION = "20261208-212243";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -11359,19 +11359,17 @@ a.btn-member-modal-save:hover {
 }
 
 .acc-rate-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
   align-items: baseline;
-  flex-wrap: wrap;
   gap: 2px 12px;
   line-height: 1.45;
 }
 
 .acc-rate-label {
-  min-width: 118px;
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   color: var(--text-muted);
-  flex-shrink: 0;
 }
 
 .acc-rate-val {
@@ -12296,7 +12294,27 @@ a.btn-member-modal-save:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
+}
+
+.acc-detail-progress-bar .stat-pill {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 4px 10px !important;
+  border-radius: 20px !important;
+  font-size: var(--fs-xs) !important;
+}
+
+.acc-detail-progress-bar .stat-pill-label {
+  font-size: var(--fs-xs) !important;
+  line-height: 1.2 !important;
+}
+
+.acc-detail-progress-bar .stat-pill-val {
+  font-size: var(--fs-xs) !important;
+  line-height: 1.2 !important;
 }
 
 .acc-detail-items-list {
@@ -12349,9 +12367,11 @@ a.btn-member-modal-save:hover {
 .acc-status-badge-btn {
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 4px;
+  justify-content: center;
+  gap: 3px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
   font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
   border: 1px solid transparent;
@@ -12360,10 +12380,24 @@ a.btn-member-modal-save:hover {
 
 .acc-status-badge-btn.is-clickable {
   cursor: pointer;
+  height: 28px;
+  padding: 0 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.acc-status-swap-icon {
+  font-size: 14px !important;
+  line-height: 1;
+  opacity: 0.85;
 }
 
 .acc-status-badge-btn.is-clickable:hover {
   opacity: 0.88;
+}
+
+.acc-status-badge-btn.is-clickable:active {
+  transform: scale(0.97);
 }
 
 @media (max-width: 768px) {
@@ -12425,19 +12459,19 @@ a.btn-member-modal-save:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .acc-rate-row {
+    grid-template-columns: 106px minmax(0, 1fr);
+    gap: 2px 10px;
+  }
+
+  .acc-rate-sub {
+    display: block;
+    margin-left: 0;
+    margin-top: 2px;
+  }
+
   .acc-members-checklist {
     grid-template-columns: 1fr;
-  }
-
-  .acc-detail-item-row {
-    flex-wrap: wrap;
-  }
-
-  .acc-detail-item-right {
-    width: 100%;
-    justify-content: flex-end;
-    padding-top: 4px;
-    border-top: 1px solid #f1f5f9;
   }
 
   .acc-checkbox-align {
@@ -17061,6 +17095,7 @@ textarea.comment-textarea:active {
       <div id="accDetailNotes" class="acc-detail-notes hidden"></div>
 
       <div class="acc-detail-progress-bar" id="accDetailProgress"></div>
+      <div id="accDetailAdminHint" class="acc-admin-hint-inline hidden mb-8">※タップでステータス切替</div>
       <div id="accOrderDetailStatusMsg" class="form-status-msg hidden mb-12" role="alert"></div>
 
       <div id="accDetailItemsList" class="acc-detail-items-list"></div>
@@ -37713,6 +37748,14 @@ function renderAccountingOrderDetailModal(orderId) {
   const editBtn = document.getElementById('btnEditOrderFromDetail');
   if (editBtn) editBtn.classList.toggle('hidden', !isAdmin);
 
+  const hintEl = document.getElementById('accDetailAdminHint');
+  if (hintEl) {
+    hintEl.classList.toggle('hidden', !isAdmin);
+    hintEl.textContent = ord.track_delivery
+      ? '※ボタンをタップで「未払 ⇄ 支払済」「未受取 ⇄ 受渡済」切替'
+      : '※ボタンをタップで「未払 ⇄ 支払済」切替';
+  }
+
   const memberMap = {};
   (window.accountingState.members || []).forEach(m => { memberMap[m.memberId] = m; });
 
@@ -37799,10 +37842,12 @@ function renderAccountingOrderDetailModal(orderId) {
     const payBtn = document.createElement(isAdmin ? 'button' : 'span');
     if (isAdmin) payBtn.type = 'button';
     payBtn.className = 'acc-status-badge-btn ' + payCls + (isAdmin ? ' is-clickable' : '');
-    payBtn.textContent = payTxt;
     if (isAdmin) {
+      payBtn.innerHTML = `<span class="material-symbols-outlined acc-status-swap-icon" aria-hidden="true">swap_horiz</span><span>${payTxt}</span>`;
       payBtn.title = 'タップで支払済 ⇄ 未払を切替';
       payBtn.onclick = () => quickToggleOrderItemStatus(ord, item, 'payment');
+    } else {
+      payBtn.textContent = payTxt;
     }
     right.appendChild(payBtn);
 
@@ -37813,10 +37858,12 @@ function renderAccountingOrderDetailModal(orderId) {
       const delBtn = document.createElement(isAdmin ? 'button' : 'span');
       if (isAdmin) delBtn.type = 'button';
       delBtn.className = 'acc-status-badge-btn ' + delCls + (isAdmin ? ' is-clickable' : '');
-      delBtn.textContent = delTxt;
       if (isAdmin) {
+        delBtn.innerHTML = `<span class="material-symbols-outlined acc-status-swap-icon" aria-hidden="true">swap_horiz</span><span>${delTxt}</span>`;
         delBtn.title = 'タップで受渡済 ⇄ 未受取を切替';
         delBtn.onclick = () => quickToggleOrderItemStatus(ord, item, 'delivery');
+      } else {
+        delBtn.textContent = delTxt;
       }
       right.appendChild(delBtn);
     }
