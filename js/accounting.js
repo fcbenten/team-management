@@ -1394,6 +1394,14 @@ function renderAccountingOrderDetailModal(orderId) {
   const editBtn = document.getElementById('btnEditOrderFromDetail');
   if (editBtn) editBtn.classList.toggle('hidden', !isAdmin);
 
+  const hintEl = document.getElementById('accDetailAdminHint');
+  if (hintEl) {
+    hintEl.classList.toggle('hidden', !isAdmin);
+    hintEl.textContent = ord.track_delivery
+      ? '※ボタンをタップで「未払 ⇄ 支払済」「未受取 ⇄ 受渡済」切替'
+      : '※ボタンをタップで「未払 ⇄ 支払済」切替';
+  }
+
   const memberMap = {};
   (window.accountingState.members || []).forEach(m => { memberMap[m.memberId] = m; });
 
@@ -1480,10 +1488,12 @@ function renderAccountingOrderDetailModal(orderId) {
     const payBtn = document.createElement(isAdmin ? 'button' : 'span');
     if (isAdmin) payBtn.type = 'button';
     payBtn.className = 'acc-status-badge-btn ' + payCls + (isAdmin ? ' is-clickable' : '');
-    payBtn.textContent = payTxt;
     if (isAdmin) {
+      payBtn.innerHTML = `<span class="material-symbols-outlined acc-status-swap-icon" aria-hidden="true">swap_horiz</span><span>${payTxt}</span>`;
       payBtn.title = 'タップで支払済 ⇄ 未払を切替';
       payBtn.onclick = () => quickToggleOrderItemStatus(ord, item, 'payment');
+    } else {
+      payBtn.textContent = payTxt;
     }
     right.appendChild(payBtn);
 
@@ -1494,10 +1504,12 @@ function renderAccountingOrderDetailModal(orderId) {
       const delBtn = document.createElement(isAdmin ? 'button' : 'span');
       if (isAdmin) delBtn.type = 'button';
       delBtn.className = 'acc-status-badge-btn ' + delCls + (isAdmin ? ' is-clickable' : '');
-      delBtn.textContent = delTxt;
       if (isAdmin) {
+        delBtn.innerHTML = `<span class="material-symbols-outlined acc-status-swap-icon" aria-hidden="true">swap_horiz</span><span>${delTxt}</span>`;
         delBtn.title = 'タップで受渡済 ⇄ 未受取を切替';
         delBtn.onclick = () => quickToggleOrderItemStatus(ord, item, 'delivery');
+      } else {
+        delBtn.textContent = delTxt;
       }
       right.appendChild(delBtn);
     }
