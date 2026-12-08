@@ -15,8 +15,8 @@
 
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261208-212933";</script>
+  <meta name="theme-color" content="#9a5b3c">
+  <script>window.APP_BUILD_VERSION = "20261208-220121";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -14197,6 +14197,358 @@ textarea.comment-textarea:active {
 .notif-toggle-switch input:checked+.notif-toggle-slider::before {
   transform: translateX(16px);
 }
+</style>
+  <!-- テーマオーバーライド（現行ブルーへ戻す場合はこの1行を削除） -->
+  <style>
+/* ../css/theme_warm_brown.css */
+/* =========================================
+   🎨 ウォームグレー＆ブラウン テーマオーバーライド
+   ※ このファイル1つの読み込みを外す（html/index.html の <link> 削除）だけで
+      即座に現行のブルー＆スレート配色へ戻せる構成にしています。
+   ========================================= */
+
+:root {
+  --bg-body: #f4f3ef;        /* 全体の背景（茶色みを帯びたウォームグレー） */
+  --bg-header: #faf9f6;      /* サイドバー・ヘッダー背景（温かみのあるオフホワイト） */
+  --bg-card: #ffffff;        /* カード背景（白） */
+  --text-main: #3f3d39;      /* 基本テキスト（黒を抑えた柔らかいチャコールグレー） */
+  --text-heading: #35332f;   /* 見出しテキスト（やや深めのウォームグレー） */
+  --text-muted: #78746c;     /* 補助テキスト */
+  --text-subtle: #918d84;    /* 薄い補助テキスト */
+  --border-color: #e7e5df;   /* 境界線（ウォームグレー調和） */
+  --primary: #9a5b3c;        /* アクセント（落ち着いたブラウン系） */
+  --primary-hover: #7e492f;  /* ホバー時（濃いブラウン） */
+}
+
+/* =========================================
+   共通ボタン・フォーム・モーダル調和
+   ========================================= */
+.btn-primary-action,
+.btn-submit-action,
+.btn-comment-submit {
+  box-shadow: 0 1px 2px rgba(154, 91, 60, 0.22) !important;
+}
+
+.btn-cancel-action {
+  background-color: #efece6 !important;
+  border-color: #ddd8ce !important;
+  color: var(--text-main) !important;
+}
+
+.btn-cancel-action:hover,
+.btn-cancel-action.is-touch-active {
+  background-color: #e6e2d8 !important;
+  border-color: #c9c2b4 !important;
+  color: var(--text-heading) !important;
+}
+
+.btn-outline:hover,
+.btn-outline.is-touch-active {
+  background-color: #f4eae4 !important;
+  border-color: #dfd0c6 !important;
+  color: var(--primary) !important;
+}
+
+.modal-header {
+  background-color: var(--bg-card);
+}
+
+.modal-close:hover,
+.modal-close.is-touch-active {
+  background: #efece6 !important;
+  color: var(--text-heading) !important;
+}
+
+.sticky-filter-header {
+  background: var(--bg-body) !important;
+}
+
+/* =========================================
+   サイドバー・ヘッダー・ボトムナビ
+   ========================================= */
+.sidebar,
+.sidebar-header {
+  background-color: var(--bg-header) !important;
+  border-color: var(--border-color) !important;
+}
+
+.header-title {
+  color: var(--primary) !important;
+}
+
+.header-bell-btn {
+  background-color: #ffffff;
+  border-color: var(--border-color);
+  color: var(--text-muted);
+}
+
+.header-bell-btn:hover,
+.header-bell-btn.is-touch-active {
+  background-color: #f4eae4;
+  border-color: #dfd0c6;
+  color: var(--primary);
+  box-shadow: 0 3px 8px rgba(154, 91, 60, 0.14);
+}
+
+@media (max-width: 767px) {
+  .sidebar-nav {
+    background-color: var(--bg-header) !important;
+    border-top-color: var(--border-color) !important;
+  }
+
+  .nav-item {
+    color: var(--text-subtle) !important;
+  }
+
+  .nav-item.is-touch-active:not(.active) {
+    background-color: #f4eae4 !important;
+    color: var(--primary) !important;
+  }
+
+  .nav-item.active {
+    color: var(--primary) !important;
+  }
+
+  .nav-scroll-btn {
+    background: var(--bg-header);
+    border-color: var(--border-color);
+    color: var(--text-muted);
+  }
+}
+
+@media (min-width: 768px) {
+  .nav-item {
+    color: #6f6c65;
+  }
+
+  .nav-item:hover:not(.active),
+  .nav-item.is-touch-active:not(.active) {
+    background-color: #efece6 !important;
+    color: var(--primary) !important;
+  }
+
+  .nav-item.active {
+    background-color: #f4eae4 !important;
+    color: var(--primary) !important;
+    box-shadow: none !important;
+  }
+
+  .nav-item.active .material-symbols-outlined {
+    color: var(--primary) !important;
+  }
+
+  .sidebar-footer {
+    border-top-color: var(--border-color);
+  }
+
+  .sidebar-user-btn {
+    color: var(--text-muted);
+  }
+
+  .sidebar-user-btn:hover,
+  .sidebar-user-btn.is-touch-active {
+    background-color: #efece6;
+    border-color: #dfd0c6;
+    color: var(--text-heading);
+  }
+}
+
+/* =========================================
+   共通フィルター・サブタブ・ホバー調和
+   ========================================= */
+.filter-pill-btn:hover:not(.active),
+.filter-pill-btn.is-touch-active:not(.active) {
+  background: #f4eae4;
+  color: var(--primary);
+  border-color: #dfd0c6;
+}
+
+.filter-pill-btn.active {
+  background: var(--primary) !important;
+  border-color: var(--primary) !important;
+  color: #ffffff !important;
+}
+
+.sub-tab-container,
+.accounting-subtabs {
+  background: #eae7e0;
+  border-color: var(--border-color);
+}
+
+.sub-tab:hover:not(.active),
+.sub-tab.is-touch-active:not(.active) {
+  color: var(--primary) !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+}
+
+.sub-tab.active {
+  background: #ffffff !important;
+  color: var(--primary) !important;
+}
+
+.home-recent-bulletin-card:hover,
+.home-recent-bulletin-card.is-touch-active {
+  background: #faf9f5;
+  border-color: #dfd0c6;
+}
+
+.bulletin-linked-event-card {
+  background: #faf9f6;
+  border-color: var(--border-color);
+}
+
+.linked-event-icon {
+  background: #f4eae4;
+  color: var(--primary);
+}
+
+/* =========================================
+   投稿画面（SCR09）デザイン：下線サブタブ＋一体型リスト＋丸型新規投稿ボタン
+   ========================================= */
+#tab-bulletin .bulletin-action-bar {
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+#tab-bulletin .bulletin-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  border-bottom: 1px solid var(--border-color);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  max-width: 100%;
+}
+
+#tab-bulletin .bulletin-filter-pills::-webkit-scrollbar {
+  display: none;
+}
+
+#tab-bulletin .bulletin-filter-pills .filter-pill-btn {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  padding: 7px 2px 9px !important;
+  margin-bottom: -1px;
+  color: var(--text-muted) !important;
+  font-weight: var(--fw-medium);
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+#tab-bulletin .bulletin-filter-pills .filter-pill-btn:hover:not(.active),
+#tab-bulletin .bulletin-filter-pills .filter-pill-btn.is-touch-active:not(.active) {
+  background: transparent !important;
+  border-color: transparent !important;
+  border-bottom-color: transparent !important;
+  color: var(--primary) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+#tab-bulletin .bulletin-filter-pills .filter-pill-btn.active {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid var(--primary) !important;
+  color: var(--text-heading) !important;
+  font-weight: var(--fw-bold);
+}
+
+#tab-bulletin .btn-create-post {
+  border-radius: 9999px;
+  background-color: var(--primary);
+  color: #ffffff;
+  padding: 8px 18px;
+  box-shadow: 0 2px 6px rgba(154, 91, 60, 0.22);
+}
+
+#tab-bulletin .btn-create-post:hover,
+#tab-bulletin .btn-create-post.is-touch-active {
+  background-color: var(--primary-hover);
+  box-shadow: 0 4px 12px rgba(154, 91, 60, 0.28);
+}
+
+#tab-bulletin .bulletin-timeline-list {
+  gap: 0 !important;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(28, 27, 25, 0.04);
+}
+
+#tab-bulletin .bulletin-post-card {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #f0eee8;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 13px 16px;
+}
+
+#tab-bulletin .bulletin-post-card:last-child {
+  border-bottom: none;
+}
+
+#tab-bulletin .bulletin-post-card:hover,
+#tab-bulletin .bulletin-post-card.is-touch-active {
+  background: #faf9f5;
+  border-color: #f0eee8;
+  transform: none;
+  box-shadow: none;
+}
+
+#tab-bulletin .bulletin-post-card.is-pinned {
+  background: #fffbeb;
+  border-bottom-color: #fde68a;
+}
+
+#tab-bulletin .bulletin-post-card.is-pinned:hover,
+#tab-bulletin .bulletin-post-card.is-pinned.is-touch-active {
+  background: #fef3c7;
+  border-bottom-color: #fcd34d;
+}
+
+#tab-bulletin .bulletin-card-title {
+  color: var(--text-main);
+}
+
+#tab-bulletin .bulletin-card-event-pill {
+  background: #f4f3ef !important;
+  border: 1px solid var(--border-color) !important;
+  color: var(--text-main) !important;
+  border-radius: 9999px;
+}
+
+#tab-bulletin .btn-card-read-summary {
+  background: #f4f3ef;
+  border: 1px solid var(--border-color);
+  border-radius: 9999px;
+  color: var(--text-muted);
+}
+
+#tab-bulletin .btn-card-read-summary:hover,
+#tab-bulletin .btn-card-read-summary.is-touch-active {
+  background: #f4eae4;
+  border-color: #dfd0c6;
+  color: var(--primary);
+  transform: none;
+}
+
+@media (max-width: 767px) {
+  #tab-bulletin .bulletin-action-bar {
+    align-items: stretch;
+  }
+
+  #tab-bulletin .bulletin-filter-pills {
+    width: 100%;
+  }
+}
+
 </style>
 </head>
 
