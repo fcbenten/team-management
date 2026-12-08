@@ -887,7 +887,7 @@
 }
 
 .acc-members-checklist {
-  max-height: 220px;
+  max-height: 240px;
   overflow-y: auto;
   border: 1px solid var(--border-color);
   border-radius: 8px;
@@ -901,13 +901,62 @@
 .acc-member-check-item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 8px;
   padding: 6px 8px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   font-size: var(--fs-sm);
+  min-width: 0;
+}
+
+.acc-member-check-item.is-checked {
+  border-color: #93c5fd;
+  background: #f8fbff;
+}
+
+.acc-member-check-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
   cursor: pointer;
+  margin: 0;
+}
+
+.acc-member-check-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.acc-member-amount-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.acc-member-amount-input {
+  width: 78px !important;
+  height: 30px !important;
+  padding: 3px 6px !important;
+  font-size: var(--fs-xs) !important;
+  text-align: right;
+}
+
+.acc-member-amount-input:disabled {
+  background-color: #f1f5f9 !important;
+  color: var(--text-subtle) !important;
+  cursor: not-allowed;
+}
+
+.acc-member-amount-unit {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .acc-detail-header-left {

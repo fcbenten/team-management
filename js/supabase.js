@@ -3533,11 +3533,14 @@
 
       // 新規作成・追加対象メンバーへ支払い依頼お知らせを送信（ルール制御あり）
       if (newlyAddedMemberIds.length > 0 && window.SupabaseNotificationService && typeof window.SupabaseNotificationService.emitAppEvent === 'function') {
-        const amtText = defaultAmount > 0 ? `（${defaultAmount.toLocaleString()}円）` : '';
         const dueText = dueDate ? ` 期限: ${dueDate}` : '';
+        const itemAmountByMember = {};
+        upsertItems.forEach(it => { itemAmountByMember[it.member_id] = it.amount; });
         Promise.allSettled(
-          newlyAddedMemberIds.map(mId =>
-            window.SupabaseNotificationService.emitAppEvent({
+          newlyAddedMemberIds.map(mId => {
+            const mAmt = Number(itemAmountByMember[mId] ?? defaultAmount ?? 0);
+            const amtText = mAmt > 0 ? `（${mAmt.toLocaleString()}円）` : '';
+            return window.SupabaseNotificationService.emitAppEvent({
               ruleKey: 'accounting_request_create',
               title: `支払い依頼: ${title}${amtText}`,
               body: `会計画面より支払い状況を確認してください。${dueText}`.trim(),
@@ -3545,8 +3548,8 @@
               targetId: orderId,
               targetMemberId: mId,
               actorMemberId: actorMemberId || null
-            })
-          )
+            });
+          })
         ).catch(() => {});
       }
 
