@@ -1141,23 +1141,23 @@
   }
 
   const DEFAULT_USER_NOTIF_RULES = [
-    { rule_key: 'schedule_create', category: 'schedule', action_label: '新規作成', external_enabled: true },
-    { rule_key: 'schedule_update', category: 'schedule', action_label: '変更・更新', external_enabled: true },
-    { rule_key: 'schedule_delete', category: 'schedule', action_label: '削除', external_enabled: true },
-    { rule_key: 'bulletin_create', category: 'bulletin', action_label: '新規投稿', external_enabled: true },
-    { rule_key: 'bulletin_update', category: 'bulletin', action_label: '編集・更新', external_enabled: true },
-    { rule_key: 'bulletin_delete', category: 'bulletin', action_label: '削除', external_enabled: true },
-    { rule_key: 'bulletin_comment_create', category: 'bulletin_comment', action_label: '新規コメント', external_enabled: true },
-    { rule_key: 'bulletin_comment_delete', category: 'bulletin_comment', action_label: 'コメント削除', external_enabled: true },
-    { rule_key: 'match_create', category: 'results', action_label: '新規登録', external_enabled: true },
-    { rule_key: 'match_update', category: 'results', action_label: '編集・更新', external_enabled: true },
-    { rule_key: 'equipment_create', category: 'equipment', action_label: '備品追加', external_enabled: true },
-    { rule_key: 'equipment_assign', category: 'equipment', action_label: '保管担当アサイン', external_enabled: true },
-    { rule_key: 'equipment_delete', category: 'equipment', action_label: '備品削除', external_enabled: true },
-    { rule_key: 'accounting_request_create', category: 'accounting', action_label: '新規支払い依頼', external_enabled: true },
-    { rule_key: 'reminder_attendance', category: 'reminder', action_label: '出欠未回答リマインド', external_enabled: true },
-    { rule_key: 'reminder_equipment_duty', category: 'reminder', action_label: '備品当番リマインド', external_enabled: true },
-    { rule_key: 'reminder_fee_unpaid', category: 'reminder', action_label: '未払いリマインド（活動費・臨時集金）', external_enabled: true }
+    { rule_key: 'schedule_create', category: 'schedule', action_label: '新規作成', announcement_enabled: true, external_enabled: false },
+    { rule_key: 'schedule_update', category: 'schedule', action_label: '変更・更新', announcement_enabled: true, external_enabled: false },
+    { rule_key: 'schedule_delete', category: 'schedule', action_label: '削除', announcement_enabled: true, external_enabled: false },
+    { rule_key: 'bulletin_create', category: 'bulletin', action_label: '新規投稿', announcement_enabled: true, external_enabled: false },
+    { rule_key: 'bulletin_update', category: 'bulletin', action_label: '編集・更新', announcement_enabled: true, external_enabled: false },
+    { rule_key: 'bulletin_delete', category: 'bulletin', action_label: '削除', announcement_enabled: true, external_enabled: false },
+    { rule_key: 'bulletin_comment_create', category: 'bulletin_comment', action_label: '新規コメント', announcement_enabled: true, external_enabled: false },
+    { rule_key: 'bulletin_comment_delete', category: 'bulletin_comment', action_label: 'コメント削除', announcement_enabled: true, external_enabled: false },
+    { rule_key: 'match_create', category: 'results', action_label: '新規登録', announcement_enabled: true, external_enabled: false },
+    { rule_key: 'match_update', category: 'results', action_label: '編集・更新', announcement_enabled: true, external_enabled: false },
+    { rule_key: 'equipment_create', category: 'equipment', action_label: '備品追加', announcement_enabled: false, external_enabled: false },
+    { rule_key: 'equipment_assign', category: 'equipment', action_label: '保管担当アサイン', announcement_enabled: true, external_enabled: false },
+    { rule_key: 'equipment_delete', category: 'equipment', action_label: '備品削除', announcement_enabled: true, external_enabled: false },
+    { rule_key: 'accounting_request_create', category: 'accounting', action_label: '新規支払い依頼', announcement_enabled: true, external_enabled: false },
+    { rule_key: 'reminder_attendance', category: 'reminder', action_label: '出欠未回答リマインド', announcement_enabled: true, external_enabled: true },
+    { rule_key: 'reminder_equipment_duty', category: 'reminder', action_label: '備品当番リマインド', announcement_enabled: true, external_enabled: true },
+    { rule_key: 'reminder_fee_unpaid', category: 'reminder', action_label: '未払いリマインド（活動費・臨時集金）', announcement_enabled: true, external_enabled: true }
   ];
 
   const USER_NOTIF_CATEGORY_META = [
@@ -1211,23 +1211,28 @@
       listEl.className = 'notif-target-group-list';
 
       rules.forEach(rule => {
+        const isTeamDisabled = (rule.announcement_enabled === false || rule.external_enabled === false);
+        const savedPref = isUserNotifRuleChecked(notifySettings, rule.rule_key);
+
         const labelEl = document.createElement('label');
-        labelEl.className = 'notif-checkbox-label';
+        labelEl.className = 'notif-checkbox-label' + (isTeamDisabled ? ' is-team-disabled' : '');
 
         const cb = document.createElement('input');
         cb.type = 'checkbox';
         cb.setAttribute('data-notif-rule-key', rule.rule_key);
-        cb.checked = isUserNotifRuleChecked(notifySettings, rule.rule_key);
+        cb.dataset.savedChecked = savedPref ? '1' : '0';
+        cb.disabled = isTeamDisabled;
+        cb.checked = isTeamDisabled ? false : savedPref;
         labelEl.appendChild(cb);
 
         const textSpan = document.createElement('span');
         textSpan.textContent = rule.action_label || rule.rule_key;
         labelEl.appendChild(textSpan);
 
-        if (rule.announcement_enabled === false || rule.external_enabled === false) {
+        if (isTeamDisabled) {
           const noteSpan = document.createElement('span');
           noteSpan.className = 'notif-checkbox-note';
-          noteSpan.textContent = '（チーム通知停止中）';
+          noteSpan.textContent = '（停止中）';
           labelEl.appendChild(noteSpan);
         }
 
@@ -1278,7 +1283,7 @@
 
     // 代表が管理する最新ルール一覧を取得してラベル・稼働状態を同期
     if (window.SupabaseNotificationService && typeof window.SupabaseNotificationService.getNotificationRules === 'function') {
-      window.SupabaseNotificationService.getNotificationRules(false)
+      window.SupabaseNotificationService.getNotificationRules(true)
         .then(rules => {
           if (Array.isArray(rules) && rules.length > 0) {
             cachedRulesForModal = rules;
@@ -1659,7 +1664,9 @@
     const ruleBoxes = document.querySelectorAll('#notifTargetRulesContainer input[data-notif-rule-key]');
     ruleBoxes.forEach(cb => {
       const k = cb.getAttribute('data-notif-rule-key');
-      if (k) rulesMap[k] = cb.checked;
+      if (k) {
+        rulesMap[k] = cb.disabled ? (cb.dataset.savedChecked !== '0') : cb.checked;
+      }
     });
 
     const hasOtherRuleEnabled = Object.keys(rulesMap).some(k => k !== 'reminder_attendance' && k !== 'reminder_equipment_duty' && rulesMap[k] !== false);

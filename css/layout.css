@@ -461,6 +461,14 @@
   margin-bottom: 0;
   user-select: none;
 }
+.notif-checkbox-label.is-team-disabled {
+  color: var(--text-subtle);
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+.notif-checkbox-label input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+}
 .notif-checkbox-note {
   font-size: 0.68rem;
   color: var(--text-subtle);
