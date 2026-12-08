@@ -18,8 +18,44 @@
 }
 
 /* =========================================
-   共通ボタン・フォーム・モーダル調和
+   全体背景・共通ボタン・フォーム・モーダル調和
    ========================================= */
+html,
+body,
+.app-layout,
+.main-content {
+  background-color: var(--bg-body) !important;
+}
+
+@media (min-width: 768px) {
+  .app-layout,
+  .main-content {
+    background-color: var(--bg-body) !important;
+  }
+}
+
+.auth-container {
+  background-color: var(--bg-body) !important;
+}
+
+.auth-card {
+  border-color: var(--border-color) !important;
+}
+
+.filter-box {
+  background-color: #faf9f6 !important;
+}
+
+.info-preview-box {
+  background-color: #faf9f6 !important;
+  border-color: #ddd8ce !important;
+}
+
+.btn-load-more {
+  background-color: #efece6 !important;
+  border-color: var(--border-color) !important;
+}
+
 .btn-primary-action,
 .btn-submit-action,
 .btn-comment-submit {
@@ -197,6 +233,40 @@
 .linked-event-icon {
   background: #f4eae4;
   color: var(--primary);
+}
+
+.bulletin-readers-section,
+.reader-chip,
+.reader-chip.unread,
+.comment-item-card {
+  background: #faf9f6;
+  border-color: var(--border-color);
+}
+
+.bulletin-author-avatar-placeholder,
+.comment-avatar-wrap,
+.comment-avatar-placeholder {
+  background: #efece6;
+  border-color: var(--border-color);
+  color: var(--text-subtle);
+}
+
+.comment-avatar-placeholder .material-symbols-outlined {
+  color: var(--text-subtle);
+}
+
+.bulletin-modal-footer .btn-cancel-action,
+.bdm-action-btn.btn-edit-action {
+  background: #efece6 !important;
+  border-color: #ddd8ce !important;
+  color: var(--text-main) !important;
+}
+
+.bulletin-modal-footer .btn-cancel-action:hover,
+.bdm-action-btn.btn-edit-action:hover {
+  background: #e6e2d8 !important;
+  border-color: #c9c2b4 !important;
+  color: var(--text-heading) !important;
 }
 
 /* =========================================
