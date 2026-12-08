@@ -34,7 +34,7 @@ pwa_meta_tags = f"""
 
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0077c7">
+  <meta name="theme-color" content="#9a5b3c">
   <script>window.APP_BUILD_VERSION = "{build_version}";</script>
 """
 
