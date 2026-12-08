@@ -3,48 +3,7 @@
    ※ アプリ共通のデザインシステム・変数（base.css / common.css）に準拠
    ========================================= */
 
-/* 1. ヘッダーカード */
-.equipment-header-card {
-  padding: 16px 20px;
-  border-radius: var(--radius);
-  margin-bottom: 16px;
-}
-
-.equipment-header-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.equipment-header-info {
-  min-width: 0;
-  flex: 1;
-}
-
-.equipment-header-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-bold);
-  color: var(--text-heading);
-}
-
-.equipment-title-icon {
-  font-size: 26px;
-  color: var(--primary);
-  flex-shrink: 0;
-}
-
-.equipment-header-subtitle {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
+/* 1. アクションボタン */
 .equipment-header-actions {
   display: inline-flex;
   align-items: center;
@@ -56,7 +15,9 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 7px 14px;
+  height: 40px;
+  padding: 0 14px;
+  box-sizing: border-box;
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   color: #ffffff;
@@ -83,36 +44,6 @@
 
 .btn-add-equipment .material-symbols-outlined {
   font-size: 18px;
-}
-
-/* 統計サマリーピル */
-.equipment-stat-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  border-top: none !important;
-  padding-top: 0 !important;
-}
-
-.equipment-stat-pills .stat-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  padding: 4px 10px;
-  border-radius: 20px;
-  font-size: var(--fs-xs);
-}
-
-.equipment-stat-pills .stat-pill-label {
-  color: var(--text-muted);
-  font-weight: var(--fw-medium);
-}
-
-.equipment-stat-pills .stat-pill-val {
-  color: var(--text-main);
-  font-weight: var(--fw-bold);
 }
 
 /* 2. 備品グループセクション（左寄・幅比率6:4〜7:3レイアウト） */
@@ -740,50 +671,16 @@
     max-width: 100%;
   }
 
-  /* ヘッダーカード */
-  .equipment-header-card {
-    padding: 12px 14px;
-    margin-bottom: 12px;
-  }
-
-  .equipment-header-title {
-    font-size: var(--fs-md);
-  }
-
-  .equipment-title-icon {
-    font-size: 22px;
-  }
-
-  /* 統計サマリー: 3カラムのグリッドで均等配置（折り返さず綺麗に1行に収容） */
-  .equipment-stat-pills {
-    display: grid !important;
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: 6px !important;
-    border-top: none !important;
-    padding-top: 0 !important;
-  }
-
-  .equipment-stat-pills .stat-pill {
+  .equipment-header-actions:not(.hidden) {
     display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+
+  .btn-add-equipment {
+    flex: 1 !important;
+    height: 38px !important;
     justify-content: center !important;
-    padding: 6px 4px !important;
-    border-radius: 8px !important;
-    gap: 2px !important;
-    text-align: center !important;
-    min-width: 0 !important;
-  }
-
-  .equipment-stat-pills .stat-pill-label {
-    font-size: 0.68rem !important;
-    line-height: 1.1;
-    white-space: nowrap;
-  }
-
-  .equipment-stat-pills .stat-pill-val {
-    font-size: 0.88rem !important;
-    line-height: 1.1;
   }
 
   /* セクションカード */
@@ -1001,26 +898,6 @@
 
   .btn-equipment-danger-link .material-symbols-outlined {
     font-size: 16px !important;
-  }
-}
-
-/* 極小スマートフォン向け微調整 (max-width: 480px) */
-@media (max-width: 480px) {
-  .equipment-header-top {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 10px !important;
-  }
-
-  .equipment-header-actions {
-    display: flex !important;
-    width: 100% !important;
-    gap: 8px !important;
-  }
-
-  .btn-add-equipment {
-    flex: 1 !important;
-    justify-content: center !important;
   }
 }
 

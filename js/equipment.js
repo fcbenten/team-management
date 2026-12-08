@@ -211,7 +211,6 @@ function applyEquipmentPayload(data) {
  */
 function renderEquipmentUI() {
   updateEquipmentAdminControls();
-  renderEquipmentSummary();
   filterEquipmentList();
 }
 
@@ -228,28 +227,6 @@ function updateEquipmentAdminControls() {
   if (actionsWrap) {
     actionsWrap.classList.toggle('hidden', !isAdmin);
   }
-}
-
-/**
- * 備品統計サマリーの表示更新
- */
-function renderEquipmentSummary() {
-  const items = window.equipmentState.itemsList || [];
-  const statTotal = document.getElementById('statTotalEquipment');
-  const statBalls = document.getElementById('statTotalBalls');
-  const statHolders = document.getElementById('statTotalHolders');
-
-  const totalCount = items.length;
-  const ballCount = items.filter(it => it.itemCode === 'BALL_TEAM').length;
-
-  const holderSet = new Set();
-  items.forEach(it => {
-    if (it.memberId) holderSet.add(it.memberId);
-  });
-
-  if (statTotal) statTotal.textContent = totalCount + '点';
-  if (statBalls) statBalls.textContent = ballCount + '球';
-  if (statHolders) statHolders.textContent = holderSet.size + '名';
 }
 
 /**

@@ -3,33 +3,19 @@
   <div class="tab-main-content hidden">
 
     <!-- =========================================
-         1. ヘッダー・アクション・サマリーエリア
-         ========================================= -->
-    <div class="card-box mb-16 equipment-header-card">
-      <div class="equipment-header-top mb-0">
-        <!-- 統計サマリーバッジ -->
-        <div class="equipment-stat-pills" id="equipmentStatSummary">
-          <div class="stat-pill"><span class="stat-pill-label">管理備品数</span><span id="statTotalEquipment" class="stat-pill-val">0点</span></div>
-          <div class="stat-pill"><span class="stat-pill-label">ボール総数</span><span id="statTotalBalls" class="stat-pill-val">0球</span></div>
-          <div class="stat-pill"><span class="stat-pill-label">保管メンバー</span><span id="statTotalHolders" class="stat-pill-val">0名</span></div>
-        </div>
-        <div class="equipment-header-actions" id="equipmentHeaderActions">
-          <button type="button" id="btnAddEquipment" class="btn-add-equipment hidden" onclick="openEquipmentAddModal()">
-            <span class="material-symbols-outlined">add_circle</span>
-            <span>備品を追加</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- =========================================
-         2. 検索エリア（カテゴリフィルター削除）
+         1. 検索・アクションエリア
          ========================================= -->
     <div class="card-box filter-box mb-16">
       <div class="filter-row">
         <div class="form-group mb-0 filter-search-group flex-1">
           <span class="material-symbols-outlined filter-search-icon">search</span>
           <input type="text" id="equipmentSearchInput" class="filter-search-input" placeholder="備品名、保管者名、備考で検索..." oninput="filterEquipmentList()">
+        </div>
+        <div class="equipment-header-actions hidden" id="equipmentHeaderActions">
+          <button type="button" id="btnAddEquipment" class="btn-add-equipment hidden" onclick="openEquipmentAddModal()">
+            <span class="material-symbols-outlined">add_circle</span>
+            <span>備品を追加</span>
+          </button>
         </div>
       </div>
     </div>
