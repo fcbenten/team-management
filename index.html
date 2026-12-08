@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261208-095803";</script>
+  <script>window.APP_BUILD_VERSION = "20261208-102610";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -8660,7 +8660,7 @@ th.sort-active .sort-icon {
 
 .members-header-top {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
@@ -8832,15 +8832,6 @@ th.sort-active .sort-icon {
 
 .btn-add-member .material-symbols-outlined {
   font-size: 18px;
-}
-
-/* 統計ピルバッジ (PC初期値: 水平バッジ) */
-.members-stat-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  border-top: none !important;
-  padding-top: 0 !important;
 }
 
 .stat-pill {
@@ -9500,15 +9491,6 @@ th.sort-active .sort-icon {
     padding: 6px 12px;
     font-size: 0.8rem;
     border-radius: 6px;
-  }
-
-  /* 統計サマリーバッジ: スマホ3列均等配置 (メンバー数 / FP / GK) */
-  .members-stat-pills {
-    display: grid !important;
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: 6px !important;
-    border-top: none !important;
-    padding-top: 0 !important;
   }
 
   .stat-pill {
@@ -15845,12 +15827,6 @@ textarea.comment-textarea:active {
       </div>
 
       <div class="members-header-top mb-0">
-        <!-- 統計サマリーバッジ -->
-        <div class="members-stat-pills" id="membersStatSummary">
-          <div class="stat-pill"><span class="stat-pill-label">メンバー数</span><span id="statTotalMembers" class="stat-pill-val">0</span></div>
-          <div class="stat-pill"><span class="stat-pill-label">FP</span><span id="statFpMembers" class="stat-pill-val">0</span></div>
-          <div class="stat-pill"><span class="stat-pill-label">GK</span><span id="statGkMembers" class="stat-pill-val">0</span></div>
-        </div>
         <div class="members-header-actions">
           <a href="https://console.cloud.google.com/auth/audience?project=gas-export-504009" target="_blank" rel="noopener noreferrer" class="btn-gcp-header-link" title="Google Cloud Console (テストユーザー登録画面を開く)">
             <span class="material-symbols-outlined">open_in_new</span>
@@ -32796,9 +32772,6 @@ function updateMemberSummaryStats(list) {
   let activeCount = 0;   // 現役部員全員（休部中も含む！くくりは現役）
   let suspendedCount = 0; // うち休部中
   let obCount = 0;        // OB選手（退団者）
-  let adminCount = 0;
-  let fpCount = 0;
-  let gkCount = 0;
 
   baseList.forEach(m => {
     const isOb = !!m.isPast || m.memberType === 'PAST';
@@ -32811,14 +32784,6 @@ function updateMemberSummaryStats(list) {
       if (isSuspended) {
         suspendedCount++; // うち休部中
       }
-
-      // 役割・ポジション別カウント
-      let r = String(m.role || 'メンバー').trim();
-      if (r === '部員') r = 'メンバー';
-      if (r === '代表' || r === '副代表') adminCount++;
-      const p = String(m.position || '').trim().toUpperCase();
-      if (p === 'FP') fpCount++;
-      else if (p === 'GK') gkCount++;
     }
   });
 
@@ -32830,15 +32795,6 @@ function updateMemberSummaryStats(list) {
   if (countActiveEl) countActiveEl.textContent = activeCount + '名';
   if (countSuspendedEl) countSuspendedEl.textContent = suspendedCount + '名';
   if (countObEl) countObEl.textContent = obCount + '名';
-
-  // 統計サマリーピルの更新（在籍部員数 = 現役 + 休部中）
-  const totalEl = document.getElementById('statTotalMembers');
-  const fpEl = document.getElementById('statFpMembers');
-  const gkEl = document.getElementById('statGkMembers');
-
-  if (totalEl) totalEl.textContent = activeCount + suspendedCount;
-  if (fpEl) fpEl.textContent = fpCount;
-  if (gkEl) gkEl.textContent = gkCount;
 }
 
 /**
