@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261208-125516";</script>
+  <script>window.APP_BUILD_VERSION = "20261208-125731";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -110,6 +110,25 @@ input[type="radio"] {
   display: flex;
   flex-direction: column; /* スマホデフォルト：縦並び */
   min-height: 100vh;
+}
+
+.sidebar-logo-link {
+  display: inline-block;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.15s ease;
+}
+
+.sidebar-logo-link:hover,
+.sidebar-logo-link:focus-visible {
+  opacity: 0.8;
+  text-decoration: none;
+  outline: none;
+}
+
+.sidebar-logo-link:active {
+  opacity: 0.65;
 }
 
 /* =========================================
@@ -14576,10 +14595,12 @@ textarea.comment-textarea:active {
          ========================================= -->
     <aside class="sidebar">
       <div class="sidebar-header">
-        <div class="sidebar-logo">
+        <a href="#home" class="sidebar-logo sidebar-logo-link"
+          onclick="event.preventDefault(); if (typeof switchTab === 'function') switchTab('home'); window.scrollTo({ top: 0, behavior: 'smooth' });"
+          aria-label="ホーム画面へ移動" title="ホーム画面へ">
           <div class="header-title">FC Benten</div>
           <div class="header-subtitle text-muted">Team Management</div>
-        </div>
+        </a>
 
         <div class="sidebar-header-actions">
           <!-- お知らせベルボタン（PC・スマホ共通、未読バッジ付き） -->
