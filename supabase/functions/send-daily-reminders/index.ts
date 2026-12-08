@@ -36,7 +36,38 @@ interface MemberRow {
   push_subscription: string | null;
   notify_settings: string | null;
   is_past: boolean;
+  is_suspended?: boolean | null;
   member_type: string | null;
+}
+
+interface AnnualFeeSettingRow {
+  fiscal_year: number;
+  monthly_amount: number;
+  annual_lump_amount: number;
+  league_fee_amount: number;
+}
+
+interface TeamFeePaymentRow {
+  fiscal_year: number;
+  member_id: string;
+  fee_type: string;
+  fee_month: number;
+  status: string;
+}
+
+interface MerchandiseOrderRow {
+  order_id: string;
+  title: string;
+  due_date: string | null;
+  is_closed: boolean;
+}
+
+interface MerchandiseOrderItemRow {
+  item_id: string;
+  order_id: string;
+  member_id: string;
+  amount: number;
+  payment_status: string;
 }
 
 interface CalendarEventItem {
@@ -79,6 +110,11 @@ function normalizeDateSlash(raw?: string | null): string {
   return `${m[1]}/${m[2].padStart(2, "0")}/${m[3].padStart(2, "0")}`;
 }
 
+function formatSlashYmd(y: number, m1: number, d: number): string {
+  const dt = new Date(Date.UTC(y, m1 - 1, d));
+  return `${dt.getUTCFullYear()}/${String(dt.getUTCMonth() + 1).padStart(2, "0")}/${String(dt.getUTCDate()).padStart(2, "0")}`;
+}
+
 function getDayPrefixLabel(daysBefore: number): string {
   if (daysBefore === 0) return "本日";
   if (daysBefore === 1) return "明日";
@@ -95,11 +131,21 @@ function parsePrefs(raw: string | null): Record<string, unknown> {
   }
 }
 
+function isMemberRulePrefEnabled(prefs: Record<string, unknown>, ruleKey: string): boolean {
+  const rules = prefs.rules;
+  if (rules && typeof rules === "object" && Object.prototype.hasOwnProperty.call(rules, ruleKey)) {
+    return (rules as Record<string, unknown>)[ruleKey] !== false;
+  }
+  if (ruleKey === "reminder_attendance") return prefs.attendance !== false;
+  if (ruleKey === "reminder_equipment_duty") return prefs.equipment !== false;
+  return prefs.general !== false;
+}
+
 async function dispatchToRecipients(
   supabaseUrl: string,
   serviceRoleKey: string,
   recipients: MemberRow[],
-  prefKey: "attendance" | "equipment",
+  ruleKey: string,
   title: string,
   body: string,
   targetTab: string,
@@ -113,7 +159,7 @@ async function dispatchToRecipients(
     const nType = String(m.notification_type || "none").toLowerCase();
     if (nType === "none") continue;
     const prefs = parsePrefs(m.notify_settings);
-    if (prefs[prefKey] === false) continue;
+    if (!isMemberRulePrefEnabled(prefs, ruleKey)) continue;
 
     if ((nType === "line" || nType === "both") && m.line_user_id) {
       lineMemberIds.push(m.member_id);
@@ -274,7 +320,7 @@ Deno.serve(async (req: Request) => {
     const { data: ruleRows, error: ruleErr } = await supabaseAdmin
       .from("notification_rules")
       .select("*")
-      .in("rule_key", ["reminder_attendance", "reminder_equipment_duty"]);
+      .in("rule_key", ["reminder_attendance", "reminder_equipment_duty", "reminder_fee_unpaid"]);
 
     if (ruleErr) {
       return jsonResponse({ success: false, error: ruleErr.message }, 500);
@@ -322,6 +368,165 @@ Deno.serve(async (req: Request) => {
     const summary: Record<string, unknown> = { currentHourJst: currentHour, executed: [] as unknown[] };
 
     for (const rule of activeRules) {
+      if (rule.rule_key === "reminder_fee_unpaid") {
+        const todaySlash = formatJstSlashDate(0);
+        const tomorrowSlash = formatJstSlashDate(1);
+        const curYear = jstNow.getUTCFullYear();
+        const curMonth = jstNow.getUTCMonth() + 1;
+        const curDay = jstNow.getUTCDate();
+        const isMonday = jstNow.getUTCDay() === 1;
+
+        const isPreNextMonthDay =
+          curMonth >= 1 && curMonth <= 11 && todaySlash === formatSlashYmd(curYear, curMonth + 1, 1 - 7);
+        const isJanEndPreDay = curMonth === 1 && curDay === 24;
+
+        const [feeSetRes, feePayRes, ordersRes, orderItemsRes, feeLogsRes] = await Promise.all([
+          supabaseAdmin.from("annual_fee_settings").select("*").eq("fiscal_year", curYear).limit(1),
+          supabaseAdmin.from("team_fee_payments").select("fiscal_year, member_id, fee_type, fee_month, status").eq("fiscal_year", curYear),
+          supabaseAdmin.from("merchandise_orders").select("order_id, title, due_date, is_closed").eq("is_closed", false),
+          supabaseAdmin.from("merchandise_order_items").select("item_id, order_id, member_id, amount, payment_status").eq("payment_status", "UNPAID"),
+          supabaseAdmin.from("reminder_dispatch_logs").select("member_id").eq("rule_key", rule.rule_key).eq("event_id", "FEE-DAILY").eq("target_date", todaySlash),
+        ]);
+
+        const yearSetting = ((feeSetRes.data || [])[0] || null) as AnnualFeeSettingRow | null;
+        const monthlyAmount = Number((yearSetting && yearSetting.monthly_amount) || 0);
+        const feePayments = (feePayRes.data || []) as TeamFeePaymentRow[];
+        const openOrders = (ordersRes.data || []) as MerchandiseOrderRow[];
+        const unpaidItems = (orderItemsRes.data || []) as MerchandiseOrderItemRow[];
+        const sentMemberSet = new Set((feeLogsRes.data || []).map((l: { member_id: string }) => l.member_id));
+
+        const openOrderById = new Map<string, MerchandiseOrderRow>();
+        for (const ord of openOrders) {
+          openOrderById.set(ord.order_id, ord);
+        }
+
+        const feeByMember = new Map<string, Map<number, string>>();
+        for (const p of feePayments) {
+          if (p.fee_type !== "MONTHLY") continue;
+          if (!feeByMember.has(p.member_id)) feeByMember.set(p.member_id, new Map());
+          feeByMember.get(p.member_id)!.set(Number(p.fee_month), p.status);
+        }
+
+        const itemsByMember = new Map<string, MerchandiseOrderItemRow[]>();
+        for (const it of unpaidItems) {
+          if (!openOrderById.has(it.order_id)) continue;
+          if (!itemsByMember.has(it.member_id)) itemsByMember.set(it.member_id, []);
+          itemsByMember.get(it.member_id)!.push(it);
+        }
+
+        const eligibleMembers = members.filter((m) => !m.is_past && !m.is_suspended && m.member_type === "REGULAR");
+        let feeAnnouncements = 0;
+        let feeLine = 0;
+        let feePush = 0;
+
+        for (const member of eligibleMembers) {
+          if (sentMemberSet.has(member.member_id)) continue;
+
+          const lines: string[] = [];
+          let hasActivityFee = false;
+          const triggeredOrderIds: string[] = [];
+
+          if (monthlyAmount > 0 && (isPreNextMonthDay || isJanEndPreDay || (isMonday && curMonth >= 2))) {
+            const mMap = feeByMember.get(member.member_id) || new Map<number, string>();
+            const isMonthUnpaid = (mo: number) => {
+              const st = mMap.get(mo);
+              return !st || st === "UNPAID" || st === "EXEMPT";
+            };
+
+            if (isPreNextMonthDay && isMonthUnpaid(curMonth + 1)) {
+              hasActivityFee = true;
+              lines.push(`来月（${curMonth + 1}月分）の活動費が未払いです（1日までにお支払いください）`);
+            }
+            if (isJanEndPreDay && isMonthUnpaid(1)) {
+              hasActivityFee = true;
+              lines.push("1月分の活動費が未払いです（年間一括払いは1月中のお支払い期限です）");
+            }
+            if (isMonday && curMonth >= 2) {
+              const overdueMonths: number[] = [];
+              for (let mo = 1; mo <= curMonth; mo++) {
+                if (mo < curMonth || (mo === curMonth && curDay >= 2)) {
+                  if (isMonthUnpaid(mo)) overdueMonths.push(mo);
+                }
+              }
+              if (overdueMonths.length > 0) {
+                hasActivityFee = true;
+                lines.push(`滞納中の活動費があります（${overdueMonths.map((m) => `${m}月分`).join("・")}）`);
+              }
+            }
+          }
+
+          const myUnpaidItems = itemsByMember.get(member.member_id) || [];
+          for (const it of myUnpaidItems) {
+            const ord = openOrderById.get(it.order_id);
+            if (!ord) continue;
+            const dueSlash = normalizeDateSlash(ord.due_date);
+            if (!dueSlash) continue;
+
+            if (dueSlash === tomorrowSlash) {
+              triggeredOrderIds.push(ord.order_id);
+              lines.push(`臨時集金「${ord.title || "集金"}」の支払期限が明日（${dueSlash}）です`);
+            } else if (isMonday && dueSlash < todaySlash) {
+              triggeredOrderIds.push(ord.order_id);
+              lines.push(`期限切れの臨時集金「${ord.title || "集金"}」（期限: ${dueSlash}）が未払いです`);
+            }
+          }
+
+          if (lines.length === 0) continue;
+
+          const title = hasActivityFee && triggeredOrderIds.length > 0
+            ? "未払いの活動費・臨時集金があります"
+            : hasActivityFee
+              ? "活動費のお支払いリマインド"
+              : "臨時集金のお支払いリマインド";
+          const body = lines.join("\n");
+          const deepTargetId = !hasActivityFee && triggeredOrderIds.length === 1 ? triggeredOrderIds[0] : "";
+
+          await supabaseAdmin.from("announcements").insert({
+            announcement_id: `ANN-FEE-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+            rule_key: rule.rule_key,
+            title,
+            body,
+            target_tab: "accounting",
+            target_id: deepTargetId || null,
+            target_member_id: member.member_id,
+          });
+          feeAnnouncements += 1;
+
+          if (rule.external_enabled) {
+            const dRes = await dispatchToRecipients(
+              supabaseUrl,
+              serviceRoleKey,
+              [member],
+              rule.rule_key,
+              title,
+              body,
+              "accounting",
+              `fcb-fee-${todaySlash}`,
+              deepTargetId,
+            );
+            feeLine += dRes.lineSent;
+            feePush += dRes.pushSent;
+          }
+
+          await supabaseAdmin.from("reminder_dispatch_logs").upsert({
+            dispatch_id: `${rule.rule_key}__FEE-DAILY__${member.member_id}__${todaySlash}`.slice(0, 160),
+            rule_key: rule.rule_key,
+            event_id: "FEE-DAILY",
+            member_id: member.member_id,
+            target_date: todaySlash,
+          }, { onConflict: "rule_key,event_id,member_id,target_date" });
+        }
+
+        (summary.executed as unknown[]).push({
+          ruleKey: rule.rule_key,
+          targetDate: todaySlash,
+          announcements: feeAnnouncements,
+          lineSent: feeLine,
+          pushSent: feePush,
+        });
+        continue;
+      }
+
       const daysBefore = rule.days_before !== null && rule.days_before !== undefined ? Number(rule.days_before) : 1;
       const targetDate = formatJstSlashDate(daysBefore);
       const dayLabel = getDayPrefixLabel(daysBefore);
@@ -401,7 +606,7 @@ Deno.serve(async (req: Request) => {
               supabaseUrl,
               serviceRoleKey,
               unansweredMembers,
-              "attendance",
+              rule.rule_key,
               title,
               body,
               "schedule",
@@ -477,7 +682,7 @@ Deno.serve(async (req: Request) => {
                 supabaseUrl,
                 serviceRoleKey,
                 [member],
-                "equipment",
+                rule.rule_key,
                 title,
                 body,
                 "schedule",

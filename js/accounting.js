@@ -114,6 +114,37 @@ function setAccDateInputValue(el, dateStr) {
   }
 }
 
+function syncHomeAccountingAlertsCache() {
+  const curYear = new Date().getFullYear();
+  const base = (window.initialFullData && window.initialFullData.accountingAlertsData) || {
+    fiscalYear: curYear,
+    yearSettings: null,
+    feePayments: [],
+    orders: [],
+    orderItems: []
+  };
+  const next = {
+    fiscalYear: curYear,
+    yearSettings: (Number(window.accountingState.fiscalYear) === curYear)
+      ? (window.accountingState.yearSettings || base.yearSettings)
+      : base.yearSettings,
+    feePayments: (Number(window.accountingState.fiscalYear) === curYear)
+      ? (window.accountingState.feePayments || [])
+      : base.feePayments,
+    orders: (window.accountingState.orders || []).filter(o => !o.is_closed),
+    orderItems: window.accountingState.orderItems || []
+  };
+  if (window.initialFullData) {
+    window.initialFullData.accountingAlertsData = next;
+  }
+  if (window.homeInitialData) {
+    window.homeInitialData.accountingAlertsData = next;
+  }
+  if (typeof renderHomeNoticeArea === 'function') {
+    try { renderHomeNoticeArea(window.homeInitialData || window.initialFullData || {}); } catch (e) {}
+  }
+}
+
 function initAccountingView(forceRefresh) {
   const container = document.getElementById('tab-accounting');
   if (!container) return;
@@ -158,6 +189,7 @@ function refreshAccountingData(fiscalYear) {
       if (loadingPlaceholder) loadingPlaceholder.style.display = 'none';
       if (mainContent) mainContent.classList.remove('hidden');
       renderAccountingUI();
+      syncHomeAccountingAlertsCache();
       if (window.accountingState.pendingOpenOrderId) {
         const openId = window.accountingState.pendingOpenOrderId;
         window.accountingState.pendingOpenOrderId = '';
@@ -543,6 +575,7 @@ function toggleSingleFeeStatus(memberId, feeType, feeMonth, currentStatus, isSus
     list.push(existing);
   }
   renderAccountingAnnualList();
+  syncHomeAccountingAlertsCache();
 
   window.SupabaseService.saveTeamFeePayment({
     fiscalYear,
@@ -606,6 +639,7 @@ function handleToggleAnnualLumpSum(member, isCurrentlyLump) {
     }
   });
   renderAccountingAnnualList();
+  syncHomeAccountingAlertsCache();
 
   window.SupabaseService.saveAnnualLumpSumPayments({
     fiscalYear,
@@ -688,6 +722,7 @@ function handleSaveAnnualFeeSettings() {
       if (res && res.settings) {
         window.accountingState.yearSettings = res.settings;
         renderAccountingRateHeader();
+        syncHomeAccountingAlertsCache();
         closeModalById('accFeeSettingsModal');
       }
     })
@@ -854,6 +889,7 @@ function handleSaveAnnualMemberDetail() {
         }
       });
       renderAccountingAnnualList();
+      syncHomeAccountingAlertsCache();
       closeModalById('accAnnualMemberModal');
     })
     .catch(err => {
@@ -1095,6 +1131,7 @@ function handleSaveAccountingOrder() {
         (res.items || []).forEach(it => window.accountingState.orderItems.push(it));
 
         renderAccountingOrdersList();
+        syncHomeAccountingAlertsCache();
         closeModalById('accOrderEditModal');
         if (window.accountingState.currentDetailOrderId === ord.order_id) {
           const detailModal = document.getElementById('accOrderDetailModal');
@@ -1125,6 +1162,7 @@ function handleDeleteAccountingOrder() {
         window.accountingState.orders = (window.accountingState.orders || []).filter(o => o.order_id !== orderId);
         window.accountingState.orderItems = (window.accountingState.orderItems || []).filter(it => it.order_id !== orderId);
         renderAccountingOrdersList();
+        syncHomeAccountingAlertsCache();
         closeModalById('accOrderEditModal');
         if (window.accountingState.currentDetailOrderId === orderId) {
           closeModalById('accOrderDetailModal');
@@ -1336,6 +1374,7 @@ function quickToggleOrderItemStatus(ord, item, mode) {
 
   renderAccountingOrderDetailModal(ord.order_id);
   renderAccountingOrdersList();
+  syncHomeAccountingAlertsCache();
 
   window.SupabaseService.saveMerchandiseOrderItem({
     itemId: item.item_id,
@@ -1424,6 +1463,7 @@ function handleSaveOrderItemDetail() {
         else list.push(res.item);
         renderAccountingOrderDetailModal(orderId);
         renderAccountingOrdersList();
+        syncHomeAccountingAlertsCache();
         closeModalById('accOrderItemModal');
       }
     })

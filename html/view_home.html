@@ -9,16 +9,16 @@
       <!-- 汎用システム/運営警告コンテナ（#homeNoticeArea / #homeEquipmentNoticeArea と共通デザインで種別問わず警告を表示） -->
       <div id="homeGenericAlertArea" class="home-generic-alert-container"></div>
 
-      <!-- 出欠未入力等のスケジュール警告バナー（普段は非表示、未回答予定がある場合のみ表示） -->
-      <div id="homeNoticeArea" class="app-notice-banner hidden" role="alert">
-        <div class="notice-banner-left">
-          <span id="homeNoticeIcon" class="material-symbols-outlined notice-banner-icon text-muted">notifications</span>
-          <div class="notice-banner-text-wrap">
-            <span id="homeNoticeText" class="notice-banner-text"></span>
-            <span id="homeNoticeSubtext" class="notice-banner-subtext hidden"></span>
+      <!-- 自分の未対応アラート（出欠未回答・活動費未払・臨時集金未払を統合表示、対応完了で自動非表示） -->
+      <div id="homeNoticeArea" class="app-notice-banner home-todo-alert-card hidden" role="alert">
+        <div class="home-todo-header">
+          <div class="home-todo-header-left">
+            <span id="homeNoticeIcon" class="material-symbols-outlined notice-banner-icon text-muted">notifications</span>
+            <span id="homeNoticeText" class="notice-banner-text">あなたの未対応</span>
           </div>
+          <span id="homeNoticeSubtext" class="home-todo-header-note">完了すると消えます</span>
         </div>
-        <a id="homeNoticeAction" class="notice-banner-action-link" onclick="switchTab('schedule')">スケジュール &rarr;</a>
+        <div id="homeTodoAlertList" class="home-todo-list"></div>
       </div>
 
       <!-- 備品不在・持参警告バナーコンテナ（1イベントにつき1件アラートカードを表示） -->

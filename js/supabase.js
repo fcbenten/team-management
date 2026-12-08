@@ -759,7 +759,9 @@
         if (cachedAtt) initialCalAttendance = JSON.parse(cachedAtt);
       } catch (e) { }
 
-      // 10テーブル＋ビューを並列一括フェッチ (Supabase のみ: 0.15〜0.25秒で即時完了)
+      const curYear = new Date().getFullYear();
+
+      // 14テーブル＋ビューを並列一括フェッチ (Supabase のみ: 0.15〜0.25秒で即時完了)
       const [
         resMembers,
         resMatches,
@@ -771,7 +773,11 @@
         resBulletin,
         resComments,
         resReads,
-        resAttStats
+        resAttStats,
+        resFeeSettings,
+        resFeePayments,
+        resOpenOrders,
+        resOrderItems
       ] = await Promise.all([
         sb.from('members').select('*').order('member_id'),
         sb.from('matches').select('*').order('match_date', { ascending: false }),
@@ -783,7 +789,11 @@
         sb.from('view_bulletin_summary').select('*').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
         sb.from('bulletin_comments').select('*').eq('is_deleted', false).order('created_at', { ascending: true }),
         sb.from('bulletin_reads').select('*'),
-        sb.from('view_player_attendance_stats').select('*')
+        sb.from('view_player_attendance_stats').select('*'),
+        sb.from('annual_fee_settings').select('*').eq('fiscal_year', curYear).limit(1),
+        sb.from('team_fee_payments').select('fiscal_year, member_id, fee_type, fee_month, status, is_lump_sum').eq('fiscal_year', curYear),
+        sb.from('merchandise_orders').select('order_id, title, category, due_date, is_closed').eq('is_closed', false).order('created_at', { ascending: false }),
+        sb.from('merchandise_order_items').select('item_id, order_id, member_id, amount, payment_status')
       ]);
 
       const t1 = performance.now();
@@ -1022,6 +1032,14 @@
         localStorage.setItem('fcb_cached_admin_roster', JSON.stringify(adminRoster));
       } catch (e) { }
 
+      const accountingAlertsData = {
+        fiscalYear: curYear,
+        yearSettings: (resFeeSettings && resFeeSettings.data && resFeeSettings.data[0]) || null,
+        feePayments: (resFeePayments && resFeePayments.data) || [],
+        orders: (resOpenOrders && resOpenOrders.data) || [],
+        orderItems: (resOrderItems && resOrderItems.data) || []
+      };
+
       // 最終返却ペイロード (既存フロントエンドがそのまま受け取れる完全互換構造)
       return {
         success: true,
@@ -1036,6 +1054,7 @@
         stats: stats,
         equipmentData: equipmentData,
         bulletinData: bulletinData,
+        accountingAlertsData: accountingAlertsData,
         calendarAttendance: calendarAttendancePayload,
         events: mergedEvents
       };
@@ -1886,7 +1905,8 @@
           notifySettings: {
             attendance: parsed.attendance !== false,
             equipment: parsed.equipment !== false,
-            general: parsed.general !== false
+            general: parsed.general !== false,
+            rules: (parsed.rules && typeof parsed.rules === 'object') ? parsed.rules : {}
           }
         }
       };
@@ -4366,9 +4386,14 @@
     }
   }
 
-  function getMemberCategoryPrefKey(ruleCategory) {
-    if (ruleCategory === 'reminder') return 'attendance';
-    return 'general';
+  function isMemberRulePrefEnabled(prefs, ruleKey, ruleCategory) {
+    if (!prefs || typeof prefs !== 'object') return true;
+    if (prefs.rules && typeof prefs.rules === 'object' && Object.prototype.hasOwnProperty.call(prefs.rules, ruleKey)) {
+      return prefs.rules[ruleKey] !== false;
+    }
+    if (ruleKey === 'reminder_attendance') return prefs.attendance !== false;
+    if (ruleKey === 'reminder_equipment_duty') return prefs.equipment !== false;
+    return prefs.general !== false;
   }
 
   async function dispatchExternalNotification({ ruleKey, ruleCategory, title, body, targetTab, targetId, targetMemberId, actorMemberId }) {
@@ -4391,7 +4416,6 @@
     const { data: members, error } = await query;
     if (error || !Array.isArray(members)) return { lineSent: 0, pushSent: 0 };
 
-    const prefKey = ruleKey === 'reminder_equipment_duty' ? 'equipment' : getMemberCategoryPrefKey(ruleCategory);
     const lineTargets = [];
     const pushTargets = [];
 
@@ -4404,7 +4428,7 @@
       if (m.notify_settings) {
         try { prefs = typeof m.notify_settings === 'string' ? JSON.parse(m.notify_settings) : m.notify_settings; } catch (e) { }
       }
-      if (prefs[prefKey] === false) return;
+      if (!isMemberRulePrefEnabled(prefs, ruleKey, ruleCategory)) return;
 
       if ((nType === 'line' || nType === 'both') && m.line_user_id) {
         lineTargets.push(m.member_id);

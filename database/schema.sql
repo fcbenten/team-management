@@ -261,7 +261,7 @@ VALUES
     ('accounting_request_create', 'accounting', '新規支払い依頼', '臨時集金・物販などの新しい支払い依頼が登録された時（対象メンバー）', TRUE, TRUE, FALSE, NULL, NULL, 135),
     ('reminder_attendance', 'reminder', '出欠未回答リマインド', '開催前の指定タイミングに出欠未入力のメンバーへ通知', TRUE, TRUE, TRUE, 1, 9, 140),
     ('reminder_equipment_duty', 'reminder', '備品当番リマインド', '開催前日の指定時刻に当番メンバーへ持参通知', TRUE, TRUE, TRUE, 1, 9, 150),
-    ('reminder_fee_unpaid', 'reminder', '未払いリマインド（要検討）', '定期実行による活動費・臨時集金の未払い通知（※送信タイミング条件は要検討）', TRUE, FALSE, FALSE, 1, 9, 155),
+    ('reminder_fee_unpaid', 'reminder', '未払いリマインド（活動費・臨時集金）', '活動費（毎月1日・1月末の1週間前）・臨時集金（期限前日）・滞納分（毎週月曜）のリマインド', TRUE, TRUE, TRUE, NULL, 9, 155),
     ('system_error_alert', 'system', 'システムエラー通知', '想定外システムエラー検知時に代表へ通知', TRUE, TRUE, TRUE, NULL, NULL, 160)
 ON CONFLICT (rule_key) DO NOTHING;
 

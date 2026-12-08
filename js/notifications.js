@@ -365,25 +365,28 @@
     const wrap = document.createElement('div');
     wrap.className = 'notif-rule-timing';
 
-    const daySel = document.createElement('select');
-    daySel.className = 'notif-timing-select';
-    daySel.setAttribute('aria-label', rule.action_label + 'の対象日');
-    const dayOptions = [
-      { value: 0, label: '当日' },
-      { value: 1, label: '前日（1日前）' },
-      { value: 2, label: '2日前' },
-      { value: 3, label: '3日前' },
-      { value: 7, label: '7日前' }
-    ];
-    const currentDay = Number(rule.days_before !== null && rule.days_before !== undefined ? rule.days_before : 1);
-    dayOptions.forEach(opt => {
-      const o = document.createElement('option');
-      o.value = String(opt.value);
-      o.textContent = opt.label;
-      if (opt.value === currentDay) o.selected = true;
-      daySel.appendChild(o);
-    });
-    daySel.onchange = () => handleRulePatch(rule.rule_key, { days_before: Number(daySel.value) });
+    if (rule.rule_key !== 'reminder_fee_unpaid') {
+      const daySel = document.createElement('select');
+      daySel.className = 'notif-timing-select';
+      daySel.setAttribute('aria-label', rule.action_label + 'の対象日');
+      const dayOptions = [
+        { value: 0, label: '当日' },
+        { value: 1, label: '前日（1日前）' },
+        { value: 2, label: '2日前' },
+        { value: 3, label: '3日前' },
+        { value: 7, label: '7日前' }
+      ];
+      const currentDay = Number(rule.days_before !== null && rule.days_before !== undefined ? rule.days_before : 1);
+      dayOptions.forEach(opt => {
+        const o = document.createElement('option');
+        o.value = String(opt.value);
+        o.textContent = opt.label;
+        if (opt.value === currentDay) o.selected = true;
+        daySel.appendChild(o);
+      });
+      daySel.onchange = () => handleRulePatch(rule.rule_key, { days_before: Number(daySel.value) });
+      wrap.appendChild(daySel);
+    }
 
     const hourSel = document.createElement('select');
     hourSel.className = 'notif-timing-select';
@@ -398,7 +401,6 @@
     }
     hourSel.onchange = () => handleRulePatch(rule.rule_key, { notify_hour: Number(hourSel.value) });
 
-    wrap.appendChild(daySel);
     wrap.appendChild(hourSel);
     return wrap;
   }

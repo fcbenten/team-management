@@ -427,17 +427,43 @@
 .notif-target-items {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
+}
+.notif-target-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+}
+.notif-target-group:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+.notif-target-group-title {
+  font-size: 0.72rem;
+  font-weight: var(--fw-bold);
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+.notif-target-group-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
 }
 .notif-checkbox-label {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: var(--fs-sm);
+  gap: 6px;
+  font-size: var(--fs-xs);
   color: var(--text-heading);
   cursor: pointer;
   margin-bottom: 0;
   user-select: none;
+}
+.notif-checkbox-note {
+  font-size: 0.68rem;
+  color: var(--text-subtle);
 }
 .notif-checkbox-label input[type="checkbox"] {
   width: auto !important;

@@ -1140,13 +1140,113 @@
       });
   }
 
+  const DEFAULT_USER_NOTIF_RULES = [
+    { rule_key: 'schedule_create', category: 'schedule', action_label: '新規作成', external_enabled: true },
+    { rule_key: 'schedule_update', category: 'schedule', action_label: '変更・更新', external_enabled: true },
+    { rule_key: 'schedule_delete', category: 'schedule', action_label: '削除', external_enabled: true },
+    { rule_key: 'bulletin_create', category: 'bulletin', action_label: '新規投稿', external_enabled: true },
+    { rule_key: 'bulletin_update', category: 'bulletin', action_label: '編集・更新', external_enabled: true },
+    { rule_key: 'bulletin_delete', category: 'bulletin', action_label: '削除', external_enabled: true },
+    { rule_key: 'bulletin_comment_create', category: 'bulletin_comment', action_label: '新規コメント', external_enabled: true },
+    { rule_key: 'bulletin_comment_delete', category: 'bulletin_comment', action_label: 'コメント削除', external_enabled: true },
+    { rule_key: 'match_create', category: 'results', action_label: '新規登録', external_enabled: true },
+    { rule_key: 'match_update', category: 'results', action_label: '編集・更新', external_enabled: true },
+    { rule_key: 'equipment_create', category: 'equipment', action_label: '備品追加', external_enabled: true },
+    { rule_key: 'equipment_assign', category: 'equipment', action_label: '保管担当アサイン', external_enabled: true },
+    { rule_key: 'equipment_delete', category: 'equipment', action_label: '備品削除', external_enabled: true },
+    { rule_key: 'accounting_request_create', category: 'accounting', action_label: '新規支払い依頼', external_enabled: true },
+    { rule_key: 'reminder_attendance', category: 'reminder', action_label: '出欠未回答リマインド', external_enabled: true },
+    { rule_key: 'reminder_equipment_duty', category: 'reminder', action_label: '備品当番リマインド', external_enabled: true },
+    { rule_key: 'reminder_fee_unpaid', category: 'reminder', action_label: '未払いリマインド（活動費・臨時集金）', external_enabled: true }
+  ];
+
+  const USER_NOTIF_CATEGORY_META = [
+    { key: 'schedule', label: 'スケジュール' },
+    { key: 'bulletin', label: '投稿（掲示板）' },
+    { key: 'bulletin_comment', label: '投稿コメント' },
+    { key: 'results', label: '試合記録' },
+    { key: 'equipment', label: '備品管理' },
+    { key: 'accounting', label: '会計・集金' },
+    { key: 'reminder', label: 'リマインド' }
+  ];
+
+  function isUserNotifRuleChecked(notifySettings, ruleKey) {
+    const s = notifySettings || {};
+    if (s.rules && typeof s.rules === 'object' && Object.prototype.hasOwnProperty.call(s.rules, ruleKey)) {
+      return s.rules[ruleKey] !== false;
+    }
+    if (ruleKey === 'reminder_attendance') return s.attendance !== false;
+    if (ruleKey === 'reminder_equipment_duty') return s.equipment !== false;
+    return s.general !== false;
+  }
+
+  function renderProfileNotificationRuleCheckboxes(rulesList, notifySettings) {
+    const container = document.getElementById('notifTargetRulesContainer');
+    if (!container) return;
+    container.replaceChildren();
+
+    const filtered = (Array.isArray(rulesList) && rulesList.length > 0 ? rulesList : DEFAULT_USER_NOTIF_RULES)
+      .filter(r => r && r.rule_key && r.category !== 'system' && r.rule_key !== 'system_error_alert');
+
+    const grouped = {};
+    filtered.forEach(r => {
+      const cat = r.category || 'other';
+      if (!grouped[cat]) grouped[cat] = [];
+      grouped[cat].push(r);
+    });
+
+    USER_NOTIF_CATEGORY_META.forEach(catMeta => {
+      const rules = grouped[catMeta.key];
+      if (!rules || rules.length === 0) return;
+
+      const groupEl = document.createElement('div');
+      groupEl.className = 'notif-target-group';
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'notif-target-group-title';
+      titleEl.textContent = catMeta.label;
+      groupEl.appendChild(titleEl);
+
+      const listEl = document.createElement('div');
+      listEl.className = 'notif-target-group-list';
+
+      rules.forEach(rule => {
+        const labelEl = document.createElement('label');
+        labelEl.className = 'notif-checkbox-label';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.setAttribute('data-notif-rule-key', rule.rule_key);
+        cb.checked = isUserNotifRuleChecked(notifySettings, rule.rule_key);
+        labelEl.appendChild(cb);
+
+        const textSpan = document.createElement('span');
+        textSpan.textContent = rule.action_label || rule.rule_key;
+        labelEl.appendChild(textSpan);
+
+        if (rule.announcement_enabled === false || rule.external_enabled === false) {
+          const noteSpan = document.createElement('span');
+          noteSpan.className = 'notif-checkbox-note';
+          noteSpan.textContent = '（チーム通知停止中）';
+          labelEl.appendChild(noteSpan);
+        }
+
+        listEl.appendChild(labelEl);
+      });
+
+      groupEl.appendChild(listEl);
+      container.appendChild(groupEl);
+    });
+  }
+
   /**
    * 通知設定の初期化・UI反映
    */
   function initProfileNotificationSettings() {
     const u = window.currentUser || {};
     const notifType = u.notificationType || 'none';
-    const notifySettings = u.notifySettings || { attendance: true, equipment: true, general: true };
+    const notifySettings = u.notifySettings || { attendance: true, equipment: true, general: true, rules: {} };
+    let cachedRulesForModal = DEFAULT_USER_NOTIF_RULES;
 
     // ラジオボタンの選択
     const radios = document.querySelectorAll('input[name="profileNotifType"]');
@@ -1159,13 +1259,8 @@
       }
     });
 
-    // チェックボックスの選択
-    const itemAtt = document.getElementById('notifItemAttendance');
-    const itemEq = document.getElementById('notifItemEquipment');
-    const itemGen = document.getElementById('notifItemGeneral');
-    if (itemAtt) itemAtt.checked = notifySettings.attendance !== false;
-    if (itemEq) itemEq.checked = notifySettings.equipment !== false;
-    if (itemGen) itemGen.checked = notifySettings.general !== false;
+    // ルール別チェックボックスを即時描画
+    renderProfileNotificationRuleCheckboxes(cachedRulesForModal, notifySettings);
 
     // ステータスバッジの更新
     updateNotificationBadges();
@@ -1181,6 +1276,18 @@
     }
     setProfileLineMsg('');
 
+    // 代表が管理する最新ルール一覧を取得してラベル・稼働状態を同期
+    if (window.SupabaseNotificationService && typeof window.SupabaseNotificationService.getNotificationRules === 'function') {
+      window.SupabaseNotificationService.getNotificationRules(false)
+        .then(rules => {
+          if (Array.isArray(rules) && rules.length > 0) {
+            cachedRulesForModal = rules;
+            renderProfileNotificationRuleCheckboxes(cachedRulesForModal, u.notifySettings || notifySettings);
+          }
+        })
+        .catch(() => {});
+    }
+
     // Supabaseから最新設定を取得（非同期で同期）
     if (window.SupabaseService && typeof window.SupabaseService.getNotificationSettings === 'function' && (u.name || u.email)) {
       window.SupabaseService.getNotificationSettings(u.name, u.email)
@@ -1191,7 +1298,7 @@
             u.lineLinked = !!s.lineLinked;
             u.pushLinked = !!s.pushLinked;
             u.lineLinkCode = s.linkCode || '';
-            u.notifySettings = s.notifySettings || { attendance: true, equipment: true, general: true };
+            u.notifySettings = s.notifySettings || { attendance: true, equipment: true, general: true, rules: {} };
             try { localStorage.setItem('fcb_auth_user', JSON.stringify(u)); } catch(e) {}
             
             radios.forEach(r => {
@@ -1202,9 +1309,7 @@
                 else card.classList.remove('selected');
               }
             });
-            if (itemAtt) itemAtt.checked = u.notifySettings.attendance !== false;
-            if (itemEq) itemEq.checked = u.notifySettings.equipment !== false;
-            if (itemGen) itemGen.checked = u.notifySettings.general !== false;
+            renderProfileNotificationRuleCheckboxes(cachedRulesForModal, u.notifySettings);
             updateNotificationBadges();
             handleNotifTypeChange(u.notificationType);
             syncProfileLineUi();
@@ -1550,14 +1655,19 @@
     const checkedRadio = document.querySelector('input[name="profileNotifType"]:checked');
     const notifType = checkedRadio ? checkedRadio.value : 'none';
 
-    const itemAtt = document.getElementById('notifItemAttendance');
-    const itemEq = document.getElementById('notifItemEquipment');
-    const itemGen = document.getElementById('notifItemGeneral');
+    const rulesMap = {};
+    const ruleBoxes = document.querySelectorAll('#notifTargetRulesContainer input[data-notif-rule-key]');
+    ruleBoxes.forEach(cb => {
+      const k = cb.getAttribute('data-notif-rule-key');
+      if (k) rulesMap[k] = cb.checked;
+    });
 
+    const hasOtherRuleEnabled = Object.keys(rulesMap).some(k => k !== 'reminder_attendance' && k !== 'reminder_equipment_duty' && rulesMap[k] !== false);
     const notifySettings = {
-      attendance: itemAtt ? itemAtt.checked : true,
-      equipment: itemEq ? itemEq.checked : true,
-      general: itemGen ? itemGen.checked : true
+      attendance: rulesMap.reminder_attendance !== false,
+      equipment: rulesMap.reminder_equipment_duty !== false,
+      general: ruleBoxes.length > 0 ? hasOtherRuleEnabled : true,
+      rules: rulesMap
     };
 
     const payload = {

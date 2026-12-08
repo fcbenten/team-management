@@ -328,3 +328,128 @@
   color: var(--text-muted);
   line-height: 1.4;
 }
+
+/* 7. ホーム最上部「あなたの未対応」統合アラートカード */
+.app-notice-banner.home-todo-alert-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+}
+
+.home-todo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(217, 119, 6, 0.22);
+}
+
+.app-notice-banner.notice-urgent .home-todo-header {
+  border-bottom-color: rgba(220, 38, 38, 0.22);
+}
+
+.home-todo-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.home-todo-header-left .notice-banner-text {
+  font-weight: var(--fw-bold);
+}
+
+.home-todo-header-note {
+  font-size: 0.72rem;
+  opacity: 0.85;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.home-todo-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-todo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(217, 119, 6, 0.16);
+}
+
+.home-todo-row:last-child {
+  padding-bottom: 2px;
+  border-bottom: none;
+}
+
+.app-notice-banner.notice-urgent .home-todo-row {
+  border-bottom-color: rgba(220, 38, 38, 0.16);
+}
+
+.home-todo-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.home-todo-title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  line-height: 1.4;
+  word-break: break-word;
+  color: inherit;
+}
+
+.home-todo-row.is-row-urgent .home-todo-title {
+  color: #b91c1c;
+}
+
+.home-todo-subtext {
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  opacity: 0.9;
+  color: inherit;
+}
+
+.home-todo-action {
+  flex-shrink: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.home-todo-row.is-row-urgent .home-todo-action {
+  color: #b91c1c;
+}
+
+.home-todo-action:hover {
+  opacity: 0.78;
+}
+
+@media (max-width: 639px) {
+  .app-notice-banner.home-todo-alert-card {
+    padding: 10px 12px;
+  }
+
+  .home-todo-row {
+    gap: 10px;
+    padding: 8px 0;
+  }
+
+  .home-todo-title {
+    font-size: 0.84rem;
+  }
+}

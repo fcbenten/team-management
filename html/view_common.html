@@ -253,23 +253,10 @@
           </label>
         </div>
 
-        <!-- 通知対象項目のチェックボックス -->
+        <!-- 通知対象項目のチェックボックス（機能・アクション別に個別設定） -->
         <div class="notif-target-box mb-12" id="notifTargetBox">
-          <div class="notif-target-title">受け取る通知項目</div>
-          <div class="notif-target-items">
-            <label class="notif-checkbox-label">
-              <input type="checkbox" id="notifItemAttendance" checked>
-              <span>出欠未回答リマインド</span>
-            </label>
-            <label class="notif-checkbox-label">
-              <input type="checkbox" id="notifItemEquipment" checked>
-              <span>備品当番（持参）リマインド</span>
-            </label>
-            <label class="notif-checkbox-label">
-              <input type="checkbox" id="notifItemGeneral" checked>
-              <span>その他のチーム通知（予定・投稿・試合・備品変更など）</span>
-            </label>
-          </div>
+          <div class="notif-target-title">受け取る通知項目（LINE・プッシュ通知）</div>
+          <div class="notif-target-items" id="notifTargetRulesContainer"></div>
         </div>
 
         <button type="button" id="btnSaveNotificationSettings" class="btn btn-primary-action w-full mb-8" onclick="handleSaveNotificationSettings()">

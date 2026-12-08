@@ -135,18 +135,20 @@ window.clearHomeAlerts = clearHomeAlerts;
 window.renderHomeGenericAlerts = renderHomeGenericAlerts;
 
 /**
- * 1. 重要なお知らせエリアを描画
- * - 開催まで1週間以内の未入力予定がある場合は赤色アラートで緊急通知し、即座に出欠登録へ誘導
- * - 1週間より先の未入力予定のみの場合は通常通知
- * - 未入力がない場合は非表示
+ * 1. 自分の未対応アラート統合カードを描画（A案・ラベルなし）
+ * - 出欠未回答 / 活動費未払 / 臨時集金未払 を1枚にまとめて表示し、完了すると自動非表示
  * @param {Object} [data]
  */
 function renderHomeNoticeArea(data) {
   const events = (data && data.events) || window.eventsData || [];
   const now = new Date();
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const todayStr = (typeof normalizeDateStr === 'function')
     ? normalizeDateStr(now)
     : `${now.getFullYear()}/${('0' + (now.getMonth() + 1)).slice(-2)}/${('0' + now.getDate()).slice(-2)}`;
+
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const tomorrowStr = `${tomorrow.getFullYear()}/${('0' + (tomorrow.getMonth() + 1)).slice(-2)}/${('0' + tomorrow.getDate()).slice(-2)}`;
 
   const oneWeekLater = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
   const oneWeekLaterStr = (typeof normalizeDateStr === 'function')
@@ -170,33 +172,16 @@ function renderHomeNoticeArea(data) {
     }
   });
 
-  // 直近開催日順（昇順）にソート
   urgentUnansweredEvents.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   normalUnansweredEvents.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
   window.homeUrgentUnansweredEvents = urgentUnansweredEvents;
   window.homeNormalUnansweredEvents = normalUnansweredEvents;
 
-  const noticeEl = document.getElementById('homeNoticeArea');
-  const textEl = document.getElementById('homeNoticeText');
-  const subtextEl = document.getElementById('homeNoticeSubtext');
-  const iconEl = document.getElementById('homeNoticeIcon');
-  const actionLink = document.getElementById('homeNoticeAction');
-
-  if (!noticeEl || !textEl) return;
-
+  const todoRows = [];
   const totalUnanswered = urgentUnansweredEvents.length + normalUnansweredEvents.length;
 
   if (urgentUnansweredEvents.length > 0) {
-    // 1週間以内の未入力予定がある場合: 赤色アラート表示
-    noticeEl.classList.remove('hidden', 'notice-info');
-    noticeEl.classList.add('notice-urgent');
-
-    if (iconEl) {
-      iconEl.textContent = 'priority_high';
-      iconEl.classList.remove('text-muted');
-    }
-
     const nearestEv = urgentUnansweredEvents[0];
     const dateFormatted = (typeof formatDisplayDateWithDay === 'function')
       ? formatDisplayDateWithDay(nearestEv.date)
@@ -206,53 +191,232 @@ function renderHomeNoticeArea(data) {
       : (nearestEv.title || '活動');
 
     if (urgentUnansweredEvents.length === 1) {
-      textEl.textContent = `【至急回答】1週間以内の予定（${dateFormatted} ${cat}）の出欠が未入力です！`;
-      if (subtextEl) {
-        subtextEl.textContent = (normalUnansweredEvents.length > 0)
-          ? `※その他に未回答の予定が ${normalUnansweredEvents.length}件 あります。`
-          : '開催直前です。直ちに出欠の登録をお願いします。';
-        subtextEl.classList.remove('hidden');
-      }
+      todoRows.push({
+        isUrgent: true,
+        title: `1週間以内の予定（${dateFormatted} ${cat}）の出欠が未回答です`,
+        subtext: normalUnansweredEvents.length > 0
+          ? `その他の未回答予定が ${normalUnansweredEvents.length}件 あります`
+          : '開催直前です。出欠の登録をお願いします',
+        actionLabel: '回答する →',
+        onAction: () => { if (typeof switchTab === 'function') switchTab('schedule'); }
+      });
     } else {
-      textEl.textContent = `【至急回答】1週間以内の予定で未入力が ${urgentUnansweredEvents.length}件 あります！`;
-      if (subtextEl) {
-        subtextEl.textContent = `直近: ${dateFormatted}（全未回答: ${totalUnanswered}件）直ちに出欠の登録をお願いします。`;
-        subtextEl.classList.remove('hidden');
+      todoRows.push({
+        isUrgent: true,
+        title: `1週間以内の予定で出欠未回答が ${urgentUnansweredEvents.length}件 あります`,
+        subtext: `直近: ${dateFormatted}（全未回答 ${totalUnanswered}件）`,
+        actionLabel: '回答する →',
+        onAction: () => { if (typeof switchTab === 'function') switchTab('schedule'); }
+      });
+    }
+  } else if (normalUnansweredEvents.length > 0) {
+    const nearestEv = normalUnansweredEvents[0];
+    const dateFormatted = (typeof formatDisplayDateWithDay === 'function')
+      ? formatDisplayDateWithDay(nearestEv.date)
+      : nearestEv.date;
+    todoRows.push({
+      isUrgent: false,
+      title: `出欠未回答の予定が ${normalUnansweredEvents.length}件 あります`,
+      subtext: `直近: ${dateFormatted}`,
+      actionLabel: '回答する →',
+      onAction: () => { if (typeof switchTab === 'function') switchTab('schedule'); }
+    });
+  }
+
+  // 会計未払いアラート（活動費・臨時集金）※現役かつ休部中でないレギュラー部員のみ
+  const u = window.currentUser || {};
+  const myMemberId = String(u.memberId || u.id || '').trim();
+  const isRegularActive = myMemberId && !u.isPast && !u.isSuspended && u.memberType !== 'PAST' && u.memberType !== 'SPECIAL' && u.memberType !== 'SUSPENDED';
+
+  const curYear = now.getFullYear();
+  const curMonth = now.getMonth() + 1;
+  const curDay = now.getDate();
+
+  const accSource = (window.accountingState && window.accountingState.isLoaded && Number(window.accountingState.fiscalYear) === curYear)
+    ? window.accountingState
+    : ((data && data.accountingAlertsData) || (window.initialFullData && window.initialFullData.accountingAlertsData) || null);
+
+  if (accSource && isRegularActive) {
+    // 1. 活動費（月額）
+    const monthlyAmt = Number((accSource.yearSettings && accSource.yearSettings.monthly_amount) || 0);
+    if (monthlyAmt > 0) {
+      const monthRecMap = {};
+      (accSource.feePayments || []).forEach(p => {
+        if (p && p.member_id === myMemberId && p.fee_type === 'MONTHLY' && Number(p.fiscal_year || curYear) === curYear) {
+          monthRecMap[Number(p.fee_month)] = p;
+        }
+      });
+      const isMonthUnpaid = (mo) => {
+        const rec = monthRecMap[mo];
+        if (!rec || !rec.status) return true;
+        return rec.status === 'UNPAID' || rec.status === 'EXEMPT';
+      };
+
+      const overdueMonths = [];
+      const currentMonthPending = [];
+      const nextMonthPending = [];
+
+      for (let mo = 1; mo <= curMonth; mo++) {
+        if (!isMonthUnpaid(mo)) continue;
+        if (curMonth === 1) {
+          currentMonthPending.push(mo);
+        } else if (mo < curMonth || (mo === curMonth && curDay >= 2)) {
+          overdueMonths.push(mo);
+        } else {
+          currentMonthPending.push(mo);
+        }
+      }
+
+      // 来月分: 12月は1月リマインドしない。それ以外は1日の7日前から表示
+      if (curMonth >= 1 && curMonth <= 11) {
+        const nextMo = curMonth + 1;
+        const nextFirst = new Date(curYear, nextMo - 1, 1);
+        const sevenDaysBefore = new Date(nextFirst.getFullYear(), nextFirst.getMonth(), nextFirst.getDate() - 7);
+        if (todayMidnight >= sevenDaysBefore && isMonthUnpaid(nextMo)) {
+          nextMonthPending.push(nextMo);
+        }
+      }
+
+      const allUnpaidMonths = [...overdueMonths, ...currentMonthPending, ...nextMonthPending];
+      if (allUnpaidMonths.length > 0) {
+        const monthText = allUnpaidMonths.map(m => `${m}月分`).join('・');
+        let subtext = '毎月1日までにお支払いをお願いします';
+        if (overdueMonths.length > 0) {
+          subtext = '支払い期限を過ぎている月があります';
+        } else if (curMonth === 1 && currentMonthPending.includes(1)) {
+          subtext = '月毎払いは1日まで、年間一括払いは1月中のお支払いとなります';
+        } else if (nextMonthPending.length > 0 && currentMonthPending.length === 0) {
+          subtext = `${curMonth + 1}月1日までにお支払いをお願いします`;
+        }
+        todoRows.push({
+          isUrgent: overdueMonths.length > 0,
+          title: `活動費（${monthText}）が未払いです`,
+          subtext,
+          actionLabel: '会計 →',
+          onAction: () => {
+            if (typeof switchTab === 'function') switchTab('accounting');
+            if (typeof switchAccountingSubTab === 'function') switchAccountingSubTab('annual');
+          }
+        });
       }
     }
 
-    if (actionLink) {
-      actionLink.textContent = 'スケジュール →';
-      actionLink.classList.remove('hidden');
-    }
+    // 2. 臨時集金（締切前の案件で未払のもの）
+    const openOrders = (accSource.orders || []).filter(o => o && !o.is_closed);
+    const myItemsByOrder = {};
+    (accSource.orderItems || []).forEach(it => {
+      if (it && it.member_id === myMemberId) {
+        myItemsByOrder[it.order_id] = it;
+      }
+    });
 
-  } else if (normalUnansweredEvents.length > 0) {
-    // 1週間以降の未入力のみ存在する場合: 通常の注意喚起（黄色）
-    noticeEl.classList.remove('hidden', 'notice-urgent', 'notice-info');
+    openOrders.forEach(ord => {
+      const myItem = myItemsByOrder[ord.order_id];
+      if (!myItem) return;
+      const pStatus = myItem.payment_status || 'UNPAID';
+      if (pStatus !== 'UNPAID') return;
 
-    if (iconEl) {
-      iconEl.textContent = 'notifications';
-      iconEl.classList.add('text-muted');
-    }
+      const dueStr = ord.due_date ? String(ord.due_date).replace(/-/g, '/').trim() : '';
+      const isOverdue = Boolean(dueStr && dueStr < todayStr);
+      const isDueSoon = Boolean(dueStr && dueStr <= tomorrowStr);
 
-    textEl.textContent = `未入力の出欠予定が ${normalUnansweredEvents.length}件 あります。`;
-    if (subtextEl) {
-      subtextEl.textContent = '';
-      subtextEl.classList.add('hidden');
-    }
+      let subtext = '';
+      if (dueStr) {
+        if (isOverdue) subtext = `支払期限（${dueStr}）を過ぎています`;
+        else if (dueStr === todayStr) subtext = `支払期限は本日（${dueStr}）です`;
+        else if (dueStr === tomorrowStr) subtext = `支払期限は明日（${dueStr}）です`;
+        else subtext = `支払期限: ${dueStr}`;
+      } else if (Number(myItem.amount || 0) > 0) {
+        subtext = `金額: ${Number(myItem.amount).toLocaleString()}円`;
+      } else {
+        subtext = 'お支払いをお願いします';
+      }
 
-    if (actionLink) {
-      actionLink.textContent = 'スケジュール →';
-      actionLink.classList.remove('hidden');
-    }
+      todoRows.push({
+        isUrgent: isOverdue || isDueSoon,
+        title: `臨時集金「${ord.title || '集金'}」が未払いです`,
+        subtext,
+        actionLabel: '確認 →',
+        onAction: () => {
+          if (typeof switchTab === 'function') switchTab('accounting');
+          if (typeof switchAccountingSubTab === 'function') switchAccountingSubTab('orders');
+          if (typeof openAccountingOrderDetailModal === 'function') {
+            if (window.accountingState && window.accountingState.isLoaded) {
+              openAccountingOrderDetailModal(ord.order_id);
+            } else if (window.accountingState) {
+              window.accountingState.pendingOpenOrderId = ord.order_id;
+            }
+          }
+        }
+      });
+    });
+  }
 
-  } else {
-    // 未入力なし
+  const noticeEl = document.getElementById('homeNoticeArea');
+  const textEl = document.getElementById('homeNoticeText');
+  const subtextEl = document.getElementById('homeNoticeSubtext');
+  const iconEl = document.getElementById('homeNoticeIcon');
+  const listEl = document.getElementById('homeTodoAlertList');
+
+  if (!noticeEl || !listEl) return;
+
+  listEl.replaceChildren();
+
+  if (todoRows.length === 0) {
     noticeEl.classList.add('hidden');
     noticeEl.classList.remove('notice-urgent', 'notice-info');
-    textEl.textContent = '';
-    if (subtextEl) subtextEl.classList.add('hidden');
+    if (textEl) textEl.textContent = '';
+    if (subtextEl) subtextEl.textContent = '';
+    return;
   }
+
+  const anyUrgent = todoRows.some(r => r.isUrgent);
+  noticeEl.classList.remove('hidden', 'notice-info');
+  noticeEl.classList.toggle('notice-urgent', anyUrgent);
+
+  if (iconEl) {
+    iconEl.textContent = anyUrgent ? 'priority_high' : 'notifications';
+    iconEl.classList.toggle('text-muted', !anyUrgent);
+  }
+  if (textEl) {
+    textEl.textContent = `あなたの未対応（${todoRows.length}件）`;
+  }
+  if (subtextEl) {
+    subtextEl.textContent = '完了すると消えます';
+    subtextEl.classList.remove('hidden');
+  }
+
+  todoRows.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'home-todo-row' + (item.isUrgent ? ' is-row-urgent' : '');
+
+    const main = document.createElement('div');
+    main.className = 'home-todo-row-main';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'home-todo-title';
+    titleEl.textContent = item.title;
+    main.appendChild(titleEl);
+
+    if (item.subtext) {
+      const subEl = document.createElement('div');
+      subEl.className = 'home-todo-subtext';
+      subEl.textContent = item.subtext;
+      main.appendChild(subEl);
+    }
+
+    const actionEl = document.createElement('a');
+    actionEl.className = 'home-todo-action';
+    actionEl.textContent = item.actionLabel;
+    actionEl.addEventListener('click', function(e) {
+      e.preventDefault();
+      if (typeof item.onAction === 'function') item.onAction();
+    });
+
+    row.appendChild(main);
+    row.appendChild(actionEl);
+    listEl.appendChild(row);
+  });
 }
 
 /**
