@@ -85,33 +85,49 @@ function toHtmlDateInput(dateStr) {
   return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
 }
 
-function openAccDatePicker(el) {
-  if (!el) return;
-  if (el.type !== 'date') {
-    const normalized = toHtmlDateInput(el.value);
-    el.type = 'date';
-    if (normalized) el.value = normalized;
-  }
-  if (typeof el.showPicker === 'function') {
-    try { el.showPicker(); } catch (e) {}
-  }
+function formatSlashDateFromHtml(htmlDate) {
+  if (!htmlDate) return '';
+  const m = String(htmlDate).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return toHtmlDateInput(htmlDate).replace(/-/g, '/');
+  return `${m[1]}/${m[2]}/${m[3]}`;
 }
 
-function restoreAccDatePlaceholder(el) {
-  if (!el) return;
-  if (!el.value) el.type = 'text';
+function updateAccDateClearBtn(displayEl) {
+  if (!displayEl) return;
+  const wrap = displayEl.closest('.acc-date-input-wrap');
+  if (!wrap) return;
+  const hasVal = Boolean(displayEl.value && displayEl.value.trim());
+  wrap.classList.toggle('has-value', hasVal);
+  const clearBtn = wrap.querySelector('.acc-date-clear-btn');
+  if (clearBtn) clearBtn.classList.toggle('hidden', !hasVal);
+}
+
+function onAccDatePickerChange(displayInputId, pickerEl) {
+  const displayEl = document.getElementById(displayInputId);
+  if (!displayEl) return;
+  const val = pickerEl ? pickerEl.value : '';
+  displayEl.value = val ? formatSlashDateFromHtml(val) : '';
+  updateAccDateClearBtn(displayEl);
+}
+
+function clearAccDateField(displayInputId) {
+  const displayEl = document.getElementById(displayInputId);
+  if (!displayEl) return;
+  displayEl.value = '';
+  const wrap = displayEl.closest('.acc-date-input-wrap');
+  const pickerEl = wrap ? wrap.querySelector('.acc-date-native-picker') : null;
+  if (pickerEl) pickerEl.value = '';
+  updateAccDateClearBtn(displayEl);
 }
 
 function setAccDateInputValue(el, dateStr) {
   if (!el) return;
   const htmlDate = toHtmlDateInput(dateStr);
-  if (htmlDate) {
-    el.type = 'date';
-    el.value = htmlDate;
-  } else {
-    el.type = 'text';
-    el.value = '';
-  }
+  el.value = htmlDate ? formatSlashDateFromHtml(htmlDate) : '';
+  const wrap = el.closest('.acc-date-input-wrap');
+  const pickerEl = wrap ? wrap.querySelector('.acc-date-native-picker') : null;
+  if (pickerEl) pickerEl.value = htmlDate || '';
+  updateAccDateClearBtn(el);
 }
 
 function syncHomeAccountingAlertsCache() {
@@ -1542,5 +1558,5 @@ window.handleSaveOrderItemDetail = handleSaveOrderItemDetail;
 window.closeAccModalOnBackdrop = closeAccModalOnBackdrop;
 window.copyAccountingPaymentText = copyAccountingPaymentText;
 window.updateAccLumpMonthlyHint = updateAccLumpMonthlyHint;
-window.openAccDatePicker = openAccDatePicker;
-window.restoreAccDatePlaceholder = restoreAccDatePlaceholder;
+window.onAccDatePickerChange = onAccDatePickerChange;
+window.clearAccDateField = clearAccDateField;

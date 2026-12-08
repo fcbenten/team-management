@@ -286,7 +286,16 @@
           </div>
           <div class="form-group mb-0 flex-1">
             <label class="form-label" for="accOrderDueDateInput">支払期限 <span class="text-xs text-muted font-normal">（任意）</span></label>
-            <input type="text" id="accOrderDueDateInput" class="form-input" placeholder="YYYY/MM/DD" onfocus="openAccDatePicker(this)" onblur="restoreAccDatePlaceholder(this)">
+            <div class="acc-date-input-wrap">
+              <input type="text" id="accOrderDueDateInput" class="form-input acc-date-display" placeholder="YYYY/MM/DD" readonly>
+              <button type="button" class="acc-date-clear-btn hidden" onclick="clearAccDateField('accOrderDueDateInput')" aria-label="支払期限をクリア" title="クリア">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+              <span class="material-symbols-outlined acc-date-icon" aria-hidden="true">calendar_today</span>
+              <input type="date" id="accOrderDueDatePicker" class="acc-date-native-picker" aria-label="支払期限を選択"
+                onclick="try{ if(typeof this.showPicker==='function') this.showPicker(); }catch(e){}"
+                onchange="onAccDatePickerChange('accOrderDueDateInput', this)">
+            </div>
           </div>
         </div>
 
@@ -410,7 +419,16 @@
           </div>
           <div class="form-group mb-0 flex-1">
             <label class="form-label" for="accItemPaidDateInput">支払日</label>
-            <input type="text" id="accItemPaidDateInput" class="form-input" placeholder="YYYY/MM/DD" onfocus="openAccDatePicker(this)" onblur="restoreAccDatePlaceholder(this)">
+            <div class="acc-date-input-wrap">
+              <input type="text" id="accItemPaidDateInput" class="form-input acc-date-display" placeholder="YYYY/MM/DD" readonly>
+              <button type="button" class="acc-date-clear-btn hidden" onclick="clearAccDateField('accItemPaidDateInput')" aria-label="支払日をクリア" title="クリア">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+              <span class="material-symbols-outlined acc-date-icon" aria-hidden="true">calendar_today</span>
+              <input type="date" id="accItemPaidDatePicker" class="acc-date-native-picker" aria-label="支払日を選択"
+                onclick="try{ if(typeof this.showPicker==='function') this.showPicker(); }catch(e){}"
+                onchange="onAccDatePickerChange('accItemPaidDateInput', this)">
+            </div>
           </div>
         </div>
 
@@ -424,7 +442,16 @@
           </div>
           <div class="form-group mb-0 flex-1">
             <label class="form-label" for="accItemDelDateInput">受渡日</label>
-            <input type="text" id="accItemDelDateInput" class="form-input" placeholder="YYYY/MM/DD" onfocus="openAccDatePicker(this)" onblur="restoreAccDatePlaceholder(this)">
+            <div class="acc-date-input-wrap">
+              <input type="text" id="accItemDelDateInput" class="form-input acc-date-display" placeholder="YYYY/MM/DD" readonly>
+              <button type="button" class="acc-date-clear-btn hidden" onclick="clearAccDateField('accItemDelDateInput')" aria-label="受渡日をクリア" title="クリア">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+              <span class="material-symbols-outlined acc-date-icon" aria-hidden="true">calendar_today</span>
+              <input type="date" id="accItemDelDatePicker" class="acc-date-native-picker" aria-label="受渡日を選択"
+                onclick="try{ if(typeof this.showPicker==='function') this.showPicker(); }catch(e){}"
+                onchange="onAccDatePickerChange('accItemDelDateInput', this)">
+            </div>
           </div>
         </div>
 
