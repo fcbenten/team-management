@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0077c7">
-  <script>window.APP_BUILD_VERSION = "20261208-093334";</script>
+  <script>window.APP_BUILD_VERSION = "20261208-095803";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -10165,48 +10165,7 @@ a.btn-member-modal-save:hover {
    ※ アプリ共通のデザインシステム・変数（base.css / common.css）に準拠
    ========================================= */
 
-/* 1. ヘッダーカード */
-.equipment-header-card {
-  padding: 16px 20px;
-  border-radius: var(--radius);
-  margin-bottom: 16px;
-}
-
-.equipment-header-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.equipment-header-info {
-  min-width: 0;
-  flex: 1;
-}
-
-.equipment-header-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-bold);
-  color: var(--text-heading);
-}
-
-.equipment-title-icon {
-  font-size: 26px;
-  color: var(--primary);
-  flex-shrink: 0;
-}
-
-.equipment-header-subtitle {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
+/* 1. アクションボタン */
 .equipment-header-actions {
   display: inline-flex;
   align-items: center;
@@ -10218,7 +10177,9 @@ a.btn-member-modal-save:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 7px 14px;
+  height: 40px;
+  padding: 0 14px;
+  box-sizing: border-box;
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   color: #ffffff;
@@ -10245,36 +10206,6 @@ a.btn-member-modal-save:hover {
 
 .btn-add-equipment .material-symbols-outlined {
   font-size: 18px;
-}
-
-/* 統計サマリーピル */
-.equipment-stat-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  border-top: none !important;
-  padding-top: 0 !important;
-}
-
-.equipment-stat-pills .stat-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  padding: 4px 10px;
-  border-radius: 20px;
-  font-size: var(--fs-xs);
-}
-
-.equipment-stat-pills .stat-pill-label {
-  color: var(--text-muted);
-  font-weight: var(--fw-medium);
-}
-
-.equipment-stat-pills .stat-pill-val {
-  color: var(--text-main);
-  font-weight: var(--fw-bold);
 }
 
 /* 2. 備品グループセクション（左寄・幅比率6:4〜7:3レイアウト） */
@@ -10902,50 +10833,16 @@ a.btn-member-modal-save:hover {
     max-width: 100%;
   }
 
-  /* ヘッダーカード */
-  .equipment-header-card {
-    padding: 12px 14px;
-    margin-bottom: 12px;
-  }
-
-  .equipment-header-title {
-    font-size: var(--fs-md);
-  }
-
-  .equipment-title-icon {
-    font-size: 22px;
-  }
-
-  /* 統計サマリー: 3カラムのグリッドで均等配置（折り返さず綺麗に1行に収容） */
-  .equipment-stat-pills {
-    display: grid !important;
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: 6px !important;
-    border-top: none !important;
-    padding-top: 0 !important;
-  }
-
-  .equipment-stat-pills .stat-pill {
+  .equipment-header-actions:not(.hidden) {
     display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+
+  .btn-add-equipment {
+    flex: 1 !important;
+    height: 38px !important;
     justify-content: center !important;
-    padding: 6px 4px !important;
-    border-radius: 8px !important;
-    gap: 2px !important;
-    text-align: center !important;
-    min-width: 0 !important;
-  }
-
-  .equipment-stat-pills .stat-pill-label {
-    font-size: 0.68rem !important;
-    line-height: 1.1;
-    white-space: nowrap;
-  }
-
-  .equipment-stat-pills .stat-pill-val {
-    font-size: 0.88rem !important;
-    line-height: 1.1;
   }
 
   /* セクションカード */
@@ -11163,26 +11060,6 @@ a.btn-member-modal-save:hover {
 
   .btn-equipment-danger-link .material-symbols-outlined {
     font-size: 16px !important;
-  }
-}
-
-/* 極小スマートフォン向け微調整 (max-width: 480px) */
-@media (max-width: 480px) {
-  .equipment-header-top {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 10px !important;
-  }
-
-  .equipment-header-actions {
-    display: flex !important;
-    width: 100% !important;
-    gap: 8px !important;
-  }
-
-  .btn-add-equipment {
-    flex: 1 !important;
-    justify-content: center !important;
   }
 }
 
@@ -16399,33 +16276,19 @@ textarea.comment-textarea:active {
   <div class="tab-main-content hidden">
 
     <!-- =========================================
-         1. ヘッダー・アクション・サマリーエリア
-         ========================================= -->
-    <div class="card-box mb-16 equipment-header-card">
-      <div class="equipment-header-top mb-0">
-        <!-- 統計サマリーバッジ -->
-        <div class="equipment-stat-pills" id="equipmentStatSummary">
-          <div class="stat-pill"><span class="stat-pill-label">管理備品数</span><span id="statTotalEquipment" class="stat-pill-val">0点</span></div>
-          <div class="stat-pill"><span class="stat-pill-label">ボール総数</span><span id="statTotalBalls" class="stat-pill-val">0球</span></div>
-          <div class="stat-pill"><span class="stat-pill-label">保管メンバー</span><span id="statTotalHolders" class="stat-pill-val">0名</span></div>
-        </div>
-        <div class="equipment-header-actions" id="equipmentHeaderActions">
-          <button type="button" id="btnAddEquipment" class="btn-add-equipment hidden" onclick="openEquipmentAddModal()">
-            <span class="material-symbols-outlined">add_circle</span>
-            <span>備品を追加</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- =========================================
-         2. 検索エリア（カテゴリフィルター削除）
+         1. 検索・アクションエリア
          ========================================= -->
     <div class="card-box filter-box mb-16">
       <div class="filter-row">
         <div class="form-group mb-0 filter-search-group flex-1">
           <span class="material-symbols-outlined filter-search-icon">search</span>
           <input type="text" id="equipmentSearchInput" class="filter-search-input" placeholder="備品名、保管者名、備考で検索..." oninput="filterEquipmentList()">
+        </div>
+        <div class="equipment-header-actions hidden" id="equipmentHeaderActions">
+          <button type="button" id="btnAddEquipment" class="btn-add-equipment hidden" onclick="openEquipmentAddModal()">
+            <span class="material-symbols-outlined">add_circle</span>
+            <span>備品を追加</span>
+          </button>
         </div>
       </div>
     </div>
@@ -34740,7 +34603,6 @@ function applyEquipmentPayload(data) {
  */
 function renderEquipmentUI() {
   updateEquipmentAdminControls();
-  renderEquipmentSummary();
   filterEquipmentList();
 }
 
@@ -34757,28 +34619,6 @@ function updateEquipmentAdminControls() {
   if (actionsWrap) {
     actionsWrap.classList.toggle('hidden', !isAdmin);
   }
-}
-
-/**
- * 備品統計サマリーの表示更新
- */
-function renderEquipmentSummary() {
-  const items = window.equipmentState.itemsList || [];
-  const statTotal = document.getElementById('statTotalEquipment');
-  const statBalls = document.getElementById('statTotalBalls');
-  const statHolders = document.getElementById('statTotalHolders');
-
-  const totalCount = items.length;
-  const ballCount = items.filter(it => it.itemCode === 'BALL_TEAM').length;
-
-  const holderSet = new Set();
-  items.forEach(it => {
-    if (it.memberId) holderSet.add(it.memberId);
-  });
-
-  if (statTotal) statTotal.textContent = totalCount + '点';
-  if (statBalls) statBalls.textContent = ballCount + '球';
-  if (statHolders) statHolders.textContent = holderSet.size + '名';
 }
 
 /**
