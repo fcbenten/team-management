@@ -712,7 +712,7 @@
 .bulletin-content-textarea {
   font-size: var(--fs-sm);
   line-height: 1.6;
-  resize: vertical;
+  resize: none;
   min-height: 140px;
 }
 
