@@ -658,9 +658,20 @@
    * 掲示板一覧ペイロード（posts / pinnedPosts / activeMemberCount）を構築する共通ヘルパー
    */
   function buildBulletinDataPayload(rawBulletin, rawComments, rawReads, roster, idToMember) {
+    const activeMembersList = (roster || []).filter(m => {
+      if (!m) return false;
+      const mName = String(m.name || '').trim();
+      const mId = String(m.memberId || m.id || '').trim();
+      const isSpecial = m.memberType === 'SPECIAL' || ['助っ人', 'OG', 'なし'].includes(mName) || mId.includes('SPECIAL');
+      const isPast = !!m.isPast || !!m.is_past || m.memberType === 'PAST';
+      const isSuspended = !!m.isSuspended || !!m.is_suspended || m.memberType === 'SUSPENDED';
+      return !isSpecial && !isPast && !isSuspended;
+    });
+    const activeMemberIdSet = new Set(activeMembersList.map(m => m.memberId || m.id));
+
     const readersByPost = {};
     (rawReads || []).forEach(r => {
-      if (!r.member_id) return;
+      if (!r.member_id || !activeMemberIdSet.has(r.member_id)) return;
       const rMember = idToMember[r.member_id];
       if (!rMember || !rMember.name) return;
       if (!readersByPost[r.post_id]) readersByPost[r.post_id] = [];
@@ -684,13 +695,6 @@
         content: c.content,
         createdAt: c.created_at
       });
-    });
-
-    const activeMembersList = (roster || []).filter(m => {
-      const mName = String(m.name || '').trim();
-      const mId = String(m.memberId || m.id || '').trim();
-      const isSpecial = m.memberType === 'SPECIAL' || ['助っ人', 'OG', 'なし'].includes(mName) || mId.includes('SPECIAL');
-      return !isSpecial && !m.isPast && m.memberType !== 'SUSPENDED';
     });
 
     const bulletinPosts = (rawBulletin || []).map(p => {
@@ -1319,7 +1323,7 @@
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
       const [resMembers, resBulletin, resComments, resReads] = await Promise.all([
-        sb.from('members').select('member_id, name, avatar_url, member_type, is_past').order('member_id'),
+        sb.from('members').select('member_id, name, avatar_url, member_type, is_past, is_suspended').order('member_id'),
         sb.from('view_bulletin_summary').select('*').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
         sb.from('bulletin_comments').select('*').eq('is_deleted', false).order('created_at', { ascending: true }),
         sb.from('bulletin_reads').select('*')
@@ -1332,13 +1336,15 @@
       const roster = (resMembers.data || []).map(m => {
         const isSpecial = (m.member_type === 'SPECIAL' || ['MBR-SPECIAL-GUEST', 'MBR-SPECIAL-OG', 'MBR-SPECIAL-NONE'].includes(m.member_id) || ['助っ人', 'OG', 'なし'].includes(m.name));
         const isPast = !!m.is_past || m.member_type === 'PAST';
+        const isSuspended = !isPast && (!!m.is_suspended || m.member_type === 'SUSPENDED');
         const formatted = {
           memberId: m.member_id,
           id: m.member_id,
           name: m.name,
           avatarUrl: m.avatar_url || '',
           isPast: isPast,
-          memberType: isSpecial ? 'SPECIAL' : (isPast ? 'PAST' : (m.member_type || 'REGULAR'))
+          isSuspended: isSuspended,
+          memberType: isSpecial ? 'SPECIAL' : (isPast ? 'PAST' : (isSuspended ? 'SUSPENDED' : (m.member_type || 'REGULAR')))
         };
         idToMember[m.member_id] = formatted;
         return formatted;
@@ -1680,25 +1686,29 @@
 
       const [resReads, resMembers] = await Promise.all([
         sb.from('bulletin_reads').select('*').eq('post_id', postId),
-        sb.from('members').select('member_id, name, is_past, member_type')
+        sb.from('members').select('member_id, name, is_past, is_suspended, member_type')
       ]);
 
       if (resReads.error) throw resReads.error;
 
       const idToMember = {};
       const activeMembers = [];
+      const activeMemberIds = new Set();
       (resMembers.data || []).forEach(m => {
         idToMember[m.member_id] = m;
-        const isSpecial = m.member_type === 'SPECIAL' || ['助っ人', 'OG', 'なし'].includes(m.name);
-        if (!isSpecial && !m.is_past && m.member_type !== 'SUSPENDED') {
+        const isSpecial = m.member_type === 'SPECIAL' || ['MBR-SPECIAL-GUEST', 'MBR-SPECIAL-OG', 'MBR-SPECIAL-NONE'].includes(m.member_id) || ['助っ人', 'OG', 'なし'].includes(m.name);
+        const isPast = !!m.is_past || m.member_type === 'PAST';
+        const isSuspended = !isPast && (!!m.is_suspended || m.member_type === 'SUSPENDED');
+        if (!isSpecial && !isPast && !isSuspended) {
           activeMembers.push(m);
+          activeMemberIds.add(m.member_id);
         }
       });
 
       const readers = [];
       const readMemberIds = new Set();
       (resReads.data || []).forEach(r => {
-        if (!r.member_id) return;
+        if (!r.member_id || !activeMemberIds.has(r.member_id)) return;
         const m = idToMember[r.member_id];
         if (m && m.name) {
           readers.push({ memberId: r.member_id, memberName: m.name, readAt: r.read_at });

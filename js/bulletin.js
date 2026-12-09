@@ -114,16 +114,11 @@ function applyBulletinPayload(res) {
   let totalUnreadCount = 0;
 
   posts.forEach(post => {
-    const isSpecial = name => {
-      const n = String(name || '').trim();
-      return ['助っ人', 'OG', 'なし', '未定', 'メンバー', ''].includes(n) || n.includes('SPECIAL');
-    };
-
-    // 既読リストの同一メンバー重複・特殊枠を完全排除
+    // 既読リストの同一メンバー重複・特殊枠・休部/OBを完全排除
     const uniqueReaders = [];
     const seen = new Set();
     (post.readers || []).forEach(r => {
-      if (isSpecial(r.memberName)) return;
+      if (!isBulletinActiveMember(r.memberId, r.memberName)) return;
       const normN = String(r.memberName || '').replace(/[\s\u3000]+/g, '');
       const key = (r.memberId || '') + '_' + normN;
       if (!seen.has(key)) {
@@ -143,7 +138,7 @@ function applyBulletinPayload(res) {
     }
 
     if (post.unreadMembers) {
-      post.unreadMembers = post.unreadMembers.filter(m => !isSpecial(m.memberName || m.name));
+      post.unreadMembers = post.unreadMembers.filter(m => isBulletinActiveMember(m.memberId || m.id, m.memberName || m.name));
       post.unreadCount = post.unreadMembers.length;
     } else {
       post.unreadCount = Math.max(0, (res.activeMemberCount || 0) - post.readCount);
@@ -797,6 +792,33 @@ function resolveBulletinCurrentMemberId() {
 }
 
 /**
+ * 閲覧状況カウント対象の現役メンバーか判定（特殊枠・休部・OBを除外）
+ * @param {string} memberId
+ * @param {string} memberName
+ * @returns {boolean}
+ */
+function isBulletinActiveMember(memberId, memberName) {
+  const n = String(memberName || '').trim();
+  const id = String(memberId || '').trim();
+  if (['助っ人', 'OG', 'なし', '未定', 'メンバー', ''].includes(n) || n.includes('SPECIAL') || id.includes('SPECIAL')) {
+    return false;
+  }
+
+  const sources = [window.adminMemberList, window.membersData, window.scheduleRoster];
+  for (const list of sources) {
+    if (!Array.isArray(list)) continue;
+    const hit = list.find(m => m && isSameMember(m.memberId || m.id || m.member_id, m.name, id, n));
+    if (hit) {
+      const isPast = !!hit.isPast || !!hit.is_past || hit.memberType === 'PAST' || hit.status === 'OB';
+      const isSuspended = !!hit.isSuspended || !!hit.is_suspended || hit.memberType === 'SUSPENDED' || hit.status === 'SUSPENDED';
+      const isSpecial = hit.memberType === 'SPECIAL';
+      return !isPast && !isSuspended && !isSpecial;
+    }
+  }
+  return true;
+}
+
+/**
  * 投稿またはコメントに対する編集・削除・ピン留め操作権限を判定（当事者または代表のみ許可）
  * @param {Object} item - authorId / authorName を持つ投稿またはコメント
  * @returns {boolean}
@@ -1076,25 +1098,28 @@ function markPostAsReadIfUnread(post) {
     return;
   }
 
-  // 1. ローカルメモリの即時同期更新（楽観的UI）
+  // 1. ローカルメモリの即時同期更新（楽観的UI：現役メンバーのみ閲覧人数へ加算）
   post.isReadByMe = true;
 
-  const now = new Date();
-  const pad = n => ('0' + n).slice(-2);
-  const nowStr = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  const isActiveViewer = isBulletinActiveMember(myId, myName);
+  if (isActiveViewer) {
+    const now = new Date();
+    const pad = n => ('0' + n).slice(-2);
+    const nowStr = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 
-  post.readers.push({
-    memberId: myId,
-    memberName: myName,
-    readAt: nowStr
-  });
+    post.readers.push({
+      memberId: myId,
+      memberName: myName,
+      readAt: nowStr
+    });
 
-  if (post.unreadMembers) {
-    post.unreadMembers = post.unreadMembers.filter(m => !isSameMember(m.memberId, m.memberName || m.name, myId, myName));
+    if (post.unreadMembers) {
+      post.unreadMembers = post.unreadMembers.filter(m => !isSameMember(m.memberId, m.memberName || m.name, myId, myName));
+    }
+
+    post.readCount = post.readers.length;
+    post.unreadCount = post.unreadMembers ? post.unreadMembers.length : Math.max(0, (post.unreadCount || 1) - 1);
   }
-
-  post.readCount = post.readers.length;
-  post.unreadCount = post.unreadMembers ? post.unreadMembers.length : Math.max(0, (post.unreadCount || 1) - 1);
   window.bulletinState.totalUnreadCount = Math.max(0, (window.bulletinState.totalUnreadCount || 1) - 1);
 
   // 閲覧サマリーバッジ・件数の即時更新（readers.length と完全一致）
@@ -1208,12 +1233,8 @@ function renderReadersChips() {
   const data = window.bulletinState.readersData;
   if (!data) return;
 
-  const isSpecialName = name => {
-    const n = String(name || '').trim();
-    return ['助っ人', 'OG', 'なし', '未定', 'メンバー', ''].includes(n) || n.includes('SPECIAL');
-  };
-  const readers = (data.readers || []).filter(r => !isSpecialName(r.memberName));
-  const unreadMembers = (data.unreadMembers || []).filter(m => !isSpecialName(m.memberName || m.name));
+  const readers = (data.readers || []).filter(r => isBulletinActiveMember(r.memberId, r.memberName));
+  const unreadMembers = (data.unreadMembers || []).filter(m => isBulletinActiveMember(m.memberId || m.id, m.memberName || m.name));
 
   // 件数バッジ更新
   const countYesEl = document.getElementById('bdmCountYes');

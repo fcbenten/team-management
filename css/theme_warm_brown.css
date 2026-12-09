@@ -180,7 +180,7 @@ body,
 }
 
 /* =========================================
-   投稿画面（SCR09）：下線サブタブ＋一体型リスト＋丸型水色新規投稿ボタン
+   投稿画面（SCR09）＆ スケジュール今後の予定（SCR07）：下線サブタブ＋独立カード（隙間あり）
    ========================================= */
 #tab-bulletin .bulletin-action-bar {
   align-items: center;
@@ -188,7 +188,8 @@ body,
   margin-bottom: 14px;
 }
 
-#tab-bulletin .bulletin-filter-pills {
+#tab-bulletin .bulletin-filter-pills,
+#tab-schedule .schedule-filter-bar {
   display: flex;
   align-items: center;
   gap: 18px;
@@ -200,11 +201,13 @@ body,
   max-width: 100%;
 }
 
-#tab-bulletin .bulletin-filter-pills::-webkit-scrollbar {
+#tab-bulletin .bulletin-filter-pills::-webkit-scrollbar,
+#tab-schedule .schedule-filter-bar::-webkit-scrollbar {
   display: none;
 }
 
-#tab-bulletin .bulletin-filter-pills .filter-pill-btn {
+#tab-bulletin .bulletin-filter-pills .filter-pill-btn,
+#tab-schedule .schedule-filter-bar .filter-pill-btn {
   background: transparent !important;
   border: none !important;
   border-bottom: 3px solid transparent !important;
@@ -218,7 +221,9 @@ body,
 }
 
 #tab-bulletin .bulletin-filter-pills .filter-pill-btn:hover:not(.active),
-#tab-bulletin .bulletin-filter-pills .filter-pill-btn.is-touch-active:not(.active) {
+#tab-bulletin .bulletin-filter-pills .filter-pill-btn.is-touch-active:not(.active),
+#tab-schedule .schedule-filter-bar .filter-pill-btn:hover:not(.active),
+#tab-schedule .schedule-filter-bar .filter-pill-btn.is-touch-active:not(.active) {
   background: transparent !important;
   border-color: transparent !important;
   border-bottom-color: transparent !important;
@@ -227,7 +232,8 @@ body,
   box-shadow: none !important;
 }
 
-#tab-bulletin .bulletin-filter-pills .filter-pill-btn.active {
+#tab-bulletin .bulletin-filter-pills .filter-pill-btn.active,
+#tab-schedule .schedule-filter-bar .filter-pill-btn.active {
   background: transparent !important;
   border: none !important;
   border-bottom: 3px solid var(--text-heading) !important;
@@ -235,45 +241,48 @@ body,
   font-weight: var(--fw-bold);
 }
 
+#tab-schedule .schedule-filter-bar #filterBtnUnanswered {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+#tab-schedule .schedule-filter-bar .unanswered-count-badge {
+  position: static;
+  top: auto;
+  right: auto;
+  box-shadow: none;
+  border: none;
+}
+
 #tab-bulletin .bulletin-timeline-list {
-  gap: 0 !important;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius, 4px);
-  overflow: hidden;
-  box-shadow: 0 1px 3px rgba(46, 44, 41, 0.04);
+  gap: 8px;
 }
 
 #tab-bulletin .bulletin-post-card {
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid #f0eee8;
-  border-radius: 0;
-  box-shadow: none;
-  padding: 13px 16px;
-}
-
-#tab-bulletin .bulletin-post-card:last-child {
-  border-bottom: none;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius, 4px);
+  box-shadow: 0 1px 3px rgba(46, 44, 41, 0.05);
 }
 
 #tab-bulletin .bulletin-post-card:hover,
 #tab-bulletin .bulletin-post-card.is-touch-active {
-  background: #faf9f5;
-  border-color: #f0eee8;
-  transform: none;
-  box-shadow: none;
+  background: var(--bg-hover-tint);
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(46, 44, 41, 0.08);
 }
 
 #tab-bulletin .bulletin-post-card.is-pinned {
   background: #fffbeb;
-  border-bottom-color: #fde68a;
+  border-color: #fde68a;
 }
 
 #tab-bulletin .bulletin-post-card.is-pinned:hover,
 #tab-bulletin .bulletin-post-card.is-pinned.is-touch-active {
   background: #fef3c7;
-  border-bottom-color: #fcd34d;
+  border-color: #fcd34d;
 }
 
 #tab-bulletin .bulletin-card-title {
@@ -359,5 +368,11 @@ th.sort-active .sort-icon {
 
   #tab-bulletin .bulletin-filter-pills {
     width: 100%;
+  }
+
+  #tab-schedule .schedule-filter-bar {
+    gap: 18px !important;
+    border-bottom: none !important;
+    padding: 6px 0 !important;
   }
 }
