@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261208-222927";</script>
+  <script>window.APP_BUILD_VERSION = "20261209-152112";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -14300,13 +14300,21 @@ body,
   }
 
   .nav-item.active {
-    color: var(--primary) !important;
+    color: var(--text-heading) !important;
+  }
+
+  .nav-item.active .material-symbols-outlined {
+    color: var(--text-heading) !important;
   }
 
   .nav-scroll-btn {
     background: var(--bg-header);
     border-color: var(--border-color);
     color: var(--text-muted);
+  }
+
+  .nav-scroll-btn .material-symbols-outlined {
+    color: var(--text-heading) !important;
   }
 }
 
@@ -14515,6 +14523,63 @@ body,
   border-color: var(--border-strong);
   color: var(--text-heading);
   transform: none;
+}
+
+#tab-bulletin .bulletin-card-event-pill .event-pill-icon {
+  color: var(--text-muted) !important;
+}
+
+/* =========================================
+   青アイコン廃止・ヘッダーサイズ統一（メンバー管理 / 通知管理 / 共通アイコン）
+   ※ ボタン上の白アイコン以外でアイコン単体が青くならないように統一
+   ========================================= */
+.material-symbols-outlined.text-primary,
+.modal-header .material-symbols-outlined.text-primary,
+.members-title-icon,
+.members-onboarding-icon,
+.profile-settings-nav-icon,
+.location-suggest-icon,
+.stats-tap-hint-inline .material-symbols-outlined,
+th.sort-active .sort-icon {
+  color: var(--text-heading) !important;
+}
+
+.linked-event-icon {
+  background: var(--bg-muted) !important;
+  color: var(--text-heading) !important;
+}
+
+.app-dialog-icon-wrap:not(.is-danger):not(.is-success) {
+  background: var(--bg-muted) !important;
+  color: var(--text-heading) !important;
+}
+
+.members-header-card {
+  padding: 20px;
+}
+
+.members-title-icon {
+  font-size: 22px !important;
+}
+
+@media (max-width: 767px) {
+  .members-title-icon {
+    font-size: 22px !important;
+  }
+}
+
+.members-header-subtitle {
+  margin-top: 6px;
+}
+
+.members-onboarding-notice {
+  background: var(--bg-subtle);
+  border-color: var(--border-color);
+  color: var(--text-heading);
+}
+
+.members-onboarding-steps {
+  color: var(--text-muted);
 }
 
 @media (max-width: 767px) {
