@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261209-152724";</script>
+  <script>window.APP_BUILD_VERSION = "20261209-153628";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -14389,7 +14389,7 @@ body,
 }
 
 /* =========================================
-   投稿画面（SCR09）：下線サブタブ＋一体型リスト＋丸型水色新規投稿ボタン
+   投稿画面（SCR09）＆ スケジュール今後の予定（SCR07）：下線サブタブ＋独立カード（隙間あり）
    ========================================= */
 #tab-bulletin .bulletin-action-bar {
   align-items: center;
@@ -14397,7 +14397,8 @@ body,
   margin-bottom: 14px;
 }
 
-#tab-bulletin .bulletin-filter-pills {
+#tab-bulletin .bulletin-filter-pills,
+#tab-schedule .schedule-filter-bar {
   display: flex;
   align-items: center;
   gap: 18px;
@@ -14409,11 +14410,13 @@ body,
   max-width: 100%;
 }
 
-#tab-bulletin .bulletin-filter-pills::-webkit-scrollbar {
+#tab-bulletin .bulletin-filter-pills::-webkit-scrollbar,
+#tab-schedule .schedule-filter-bar::-webkit-scrollbar {
   display: none;
 }
 
-#tab-bulletin .bulletin-filter-pills .filter-pill-btn {
+#tab-bulletin .bulletin-filter-pills .filter-pill-btn,
+#tab-schedule .schedule-filter-bar .filter-pill-btn {
   background: transparent !important;
   border: none !important;
   border-bottom: 3px solid transparent !important;
@@ -14427,7 +14430,9 @@ body,
 }
 
 #tab-bulletin .bulletin-filter-pills .filter-pill-btn:hover:not(.active),
-#tab-bulletin .bulletin-filter-pills .filter-pill-btn.is-touch-active:not(.active) {
+#tab-bulletin .bulletin-filter-pills .filter-pill-btn.is-touch-active:not(.active),
+#tab-schedule .schedule-filter-bar .filter-pill-btn:hover:not(.active),
+#tab-schedule .schedule-filter-bar .filter-pill-btn.is-touch-active:not(.active) {
   background: transparent !important;
   border-color: transparent !important;
   border-bottom-color: transparent !important;
@@ -14436,7 +14441,8 @@ body,
   box-shadow: none !important;
 }
 
-#tab-bulletin .bulletin-filter-pills .filter-pill-btn.active {
+#tab-bulletin .bulletin-filter-pills .filter-pill-btn.active,
+#tab-schedule .schedule-filter-bar .filter-pill-btn.active {
   background: transparent !important;
   border: none !important;
   border-bottom: 3px solid var(--text-heading) !important;
@@ -14444,45 +14450,48 @@ body,
   font-weight: var(--fw-bold);
 }
 
+#tab-schedule .schedule-filter-bar #filterBtnUnanswered {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+#tab-schedule .schedule-filter-bar .unanswered-count-badge {
+  position: static;
+  top: auto;
+  right: auto;
+  box-shadow: none;
+  border: none;
+}
+
 #tab-bulletin .bulletin-timeline-list {
-  gap: 0 !important;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius, 4px);
-  overflow: hidden;
-  box-shadow: 0 1px 3px rgba(46, 44, 41, 0.04);
+  gap: 8px;
 }
 
 #tab-bulletin .bulletin-post-card {
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid #f0eee8;
-  border-radius: 0;
-  box-shadow: none;
-  padding: 13px 16px;
-}
-
-#tab-bulletin .bulletin-post-card:last-child {
-  border-bottom: none;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius, 4px);
+  box-shadow: 0 1px 3px rgba(46, 44, 41, 0.05);
 }
 
 #tab-bulletin .bulletin-post-card:hover,
 #tab-bulletin .bulletin-post-card.is-touch-active {
-  background: #faf9f5;
-  border-color: #f0eee8;
-  transform: none;
-  box-shadow: none;
+  background: var(--bg-hover-tint);
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(46, 44, 41, 0.08);
 }
 
 #tab-bulletin .bulletin-post-card.is-pinned {
   background: #fffbeb;
-  border-bottom-color: #fde68a;
+  border-color: #fde68a;
 }
 
 #tab-bulletin .bulletin-post-card.is-pinned:hover,
 #tab-bulletin .bulletin-post-card.is-pinned.is-touch-active {
   background: #fef3c7;
-  border-bottom-color: #fcd34d;
+  border-color: #fcd34d;
 }
 
 #tab-bulletin .bulletin-card-title {
@@ -14568,6 +14577,12 @@ th.sort-active .sort-icon {
 
   #tab-bulletin .bulletin-filter-pills {
     width: 100%;
+  }
+
+  #tab-schedule .schedule-filter-bar {
+    gap: 18px !important;
+    border-bottom: none !important;
+    padding: 6px 0 !important;
   }
 }
 
@@ -18643,9 +18658,20 @@ th.sort-active .sort-icon {
    * 掲示板一覧ペイロード（posts / pinnedPosts / activeMemberCount）を構築する共通ヘルパー
    */
   function buildBulletinDataPayload(rawBulletin, rawComments, rawReads, roster, idToMember) {
+    const activeMembersList = (roster || []).filter(m => {
+      if (!m) return false;
+      const mName = String(m.name || '').trim();
+      const mId = String(m.memberId || m.id || '').trim();
+      const isSpecial = m.memberType === 'SPECIAL' || ['助っ人', 'OG', 'なし'].includes(mName) || mId.includes('SPECIAL');
+      const isPast = !!m.isPast || !!m.is_past || m.memberType === 'PAST';
+      const isSuspended = !!m.isSuspended || !!m.is_suspended || m.memberType === 'SUSPENDED';
+      return !isSpecial && !isPast && !isSuspended;
+    });
+    const activeMemberIdSet = new Set(activeMembersList.map(m => m.memberId || m.id));
+
     const readersByPost = {};
     (rawReads || []).forEach(r => {
-      if (!r.member_id) return;
+      if (!r.member_id || !activeMemberIdSet.has(r.member_id)) return;
       const rMember = idToMember[r.member_id];
       if (!rMember || !rMember.name) return;
       if (!readersByPost[r.post_id]) readersByPost[r.post_id] = [];
@@ -18669,13 +18695,6 @@ th.sort-active .sort-icon {
         content: c.content,
         createdAt: c.created_at
       });
-    });
-
-    const activeMembersList = (roster || []).filter(m => {
-      const mName = String(m.name || '').trim();
-      const mId = String(m.memberId || m.id || '').trim();
-      const isSpecial = m.memberType === 'SPECIAL' || ['助っ人', 'OG', 'なし'].includes(mName) || mId.includes('SPECIAL');
-      return !isSpecial && !m.isPast && m.memberType !== 'SUSPENDED';
     });
 
     const bulletinPosts = (rawBulletin || []).map(p => {
@@ -19304,7 +19323,7 @@ th.sort-active .sort-icon {
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
       const [resMembers, resBulletin, resComments, resReads] = await Promise.all([
-        sb.from('members').select('member_id, name, avatar_url, member_type, is_past').order('member_id'),
+        sb.from('members').select('member_id, name, avatar_url, member_type, is_past, is_suspended').order('member_id'),
         sb.from('view_bulletin_summary').select('*').order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
         sb.from('bulletin_comments').select('*').eq('is_deleted', false).order('created_at', { ascending: true }),
         sb.from('bulletin_reads').select('*')
@@ -19317,13 +19336,15 @@ th.sort-active .sort-icon {
       const roster = (resMembers.data || []).map(m => {
         const isSpecial = (m.member_type === 'SPECIAL' || ['MBR-SPECIAL-GUEST', 'MBR-SPECIAL-OG', 'MBR-SPECIAL-NONE'].includes(m.member_id) || ['助っ人', 'OG', 'なし'].includes(m.name));
         const isPast = !!m.is_past || m.member_type === 'PAST';
+        const isSuspended = !isPast && (!!m.is_suspended || m.member_type === 'SUSPENDED');
         const formatted = {
           memberId: m.member_id,
           id: m.member_id,
           name: m.name,
           avatarUrl: m.avatar_url || '',
           isPast: isPast,
-          memberType: isSpecial ? 'SPECIAL' : (isPast ? 'PAST' : (m.member_type || 'REGULAR'))
+          isSuspended: isSuspended,
+          memberType: isSpecial ? 'SPECIAL' : (isPast ? 'PAST' : (isSuspended ? 'SUSPENDED' : (m.member_type || 'REGULAR')))
         };
         idToMember[m.member_id] = formatted;
         return formatted;
@@ -19665,25 +19686,29 @@ th.sort-active .sort-icon {
 
       const [resReads, resMembers] = await Promise.all([
         sb.from('bulletin_reads').select('*').eq('post_id', postId),
-        sb.from('members').select('member_id, name, is_past, member_type')
+        sb.from('members').select('member_id, name, is_past, is_suspended, member_type')
       ]);
 
       if (resReads.error) throw resReads.error;
 
       const idToMember = {};
       const activeMembers = [];
+      const activeMemberIds = new Set();
       (resMembers.data || []).forEach(m => {
         idToMember[m.member_id] = m;
-        const isSpecial = m.member_type === 'SPECIAL' || ['助っ人', 'OG', 'なし'].includes(m.name);
-        if (!isSpecial && !m.is_past && m.member_type !== 'SUSPENDED') {
+        const isSpecial = m.member_type === 'SPECIAL' || ['MBR-SPECIAL-GUEST', 'MBR-SPECIAL-OG', 'MBR-SPECIAL-NONE'].includes(m.member_id) || ['助っ人', 'OG', 'なし'].includes(m.name);
+        const isPast = !!m.is_past || m.member_type === 'PAST';
+        const isSuspended = !isPast && (!!m.is_suspended || m.member_type === 'SUSPENDED');
+        if (!isSpecial && !isPast && !isSuspended) {
           activeMembers.push(m);
+          activeMemberIds.add(m.member_id);
         }
       });
 
       const readers = [];
       const readMemberIds = new Set();
       (resReads.data || []).forEach(r => {
-        if (!r.member_id) return;
+        if (!r.member_id || !activeMemberIds.has(r.member_id)) return;
         const m = idToMember[r.member_id];
         if (m && m.name) {
           readers.push({ memberId: r.member_id, memberName: m.name, readAt: r.read_at });
@@ -38553,16 +38578,11 @@ function applyBulletinPayload(res) {
   let totalUnreadCount = 0;
 
   posts.forEach(post => {
-    const isSpecial = name => {
-      const n = String(name || '').trim();
-      return ['助っ人', 'OG', 'なし', '未定', 'メンバー', ''].includes(n) || n.includes('SPECIAL');
-    };
-
-    // 既読リストの同一メンバー重複・特殊枠を完全排除
+    // 既読リストの同一メンバー重複・特殊枠・休部/OBを完全排除
     const uniqueReaders = [];
     const seen = new Set();
     (post.readers || []).forEach(r => {
-      if (isSpecial(r.memberName)) return;
+      if (!isBulletinActiveMember(r.memberId, r.memberName)) return;
       const normN = String(r.memberName || '').replace(/[\s\u3000]+/g, '');
       const key = (r.memberId || '') + '_' + normN;
       if (!seen.has(key)) {
@@ -38582,7 +38602,7 @@ function applyBulletinPayload(res) {
     }
 
     if (post.unreadMembers) {
-      post.unreadMembers = post.unreadMembers.filter(m => !isSpecial(m.memberName || m.name));
+      post.unreadMembers = post.unreadMembers.filter(m => isBulletinActiveMember(m.memberId || m.id, m.memberName || m.name));
       post.unreadCount = post.unreadMembers.length;
     } else {
       post.unreadCount = Math.max(0, (res.activeMemberCount || 0) - post.readCount);
@@ -39236,6 +39256,33 @@ function resolveBulletinCurrentMemberId() {
 }
 
 /**
+ * 閲覧状況カウント対象の現役メンバーか判定（特殊枠・休部・OBを除外）
+ * @param {string} memberId
+ * @param {string} memberName
+ * @returns {boolean}
+ */
+function isBulletinActiveMember(memberId, memberName) {
+  const n = String(memberName || '').trim();
+  const id = String(memberId || '').trim();
+  if (['助っ人', 'OG', 'なし', '未定', 'メンバー', ''].includes(n) || n.includes('SPECIAL') || id.includes('SPECIAL')) {
+    return false;
+  }
+
+  const sources = [window.adminMemberList, window.membersData, window.scheduleRoster];
+  for (const list of sources) {
+    if (!Array.isArray(list)) continue;
+    const hit = list.find(m => m && isSameMember(m.memberId || m.id || m.member_id, m.name, id, n));
+    if (hit) {
+      const isPast = !!hit.isPast || !!hit.is_past || hit.memberType === 'PAST' || hit.status === 'OB';
+      const isSuspended = !!hit.isSuspended || !!hit.is_suspended || hit.memberType === 'SUSPENDED' || hit.status === 'SUSPENDED';
+      const isSpecial = hit.memberType === 'SPECIAL';
+      return !isPast && !isSuspended && !isSpecial;
+    }
+  }
+  return true;
+}
+
+/**
  * 投稿またはコメントに対する編集・削除・ピン留め操作権限を判定（当事者または代表のみ許可）
  * @param {Object} item - authorId / authorName を持つ投稿またはコメント
  * @returns {boolean}
@@ -39515,25 +39562,28 @@ function markPostAsReadIfUnread(post) {
     return;
   }
 
-  // 1. ローカルメモリの即時同期更新（楽観的UI）
+  // 1. ローカルメモリの即時同期更新（楽観的UI：現役メンバーのみ閲覧人数へ加算）
   post.isReadByMe = true;
 
-  const now = new Date();
-  const pad = n => ('0' + n).slice(-2);
-  const nowStr = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  const isActiveViewer = isBulletinActiveMember(myId, myName);
+  if (isActiveViewer) {
+    const now = new Date();
+    const pad = n => ('0' + n).slice(-2);
+    const nowStr = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 
-  post.readers.push({
-    memberId: myId,
-    memberName: myName,
-    readAt: nowStr
-  });
+    post.readers.push({
+      memberId: myId,
+      memberName: myName,
+      readAt: nowStr
+    });
 
-  if (post.unreadMembers) {
-    post.unreadMembers = post.unreadMembers.filter(m => !isSameMember(m.memberId, m.memberName || m.name, myId, myName));
+    if (post.unreadMembers) {
+      post.unreadMembers = post.unreadMembers.filter(m => !isSameMember(m.memberId, m.memberName || m.name, myId, myName));
+    }
+
+    post.readCount = post.readers.length;
+    post.unreadCount = post.unreadMembers ? post.unreadMembers.length : Math.max(0, (post.unreadCount || 1) - 1);
   }
-
-  post.readCount = post.readers.length;
-  post.unreadCount = post.unreadMembers ? post.unreadMembers.length : Math.max(0, (post.unreadCount || 1) - 1);
   window.bulletinState.totalUnreadCount = Math.max(0, (window.bulletinState.totalUnreadCount || 1) - 1);
 
   // 閲覧サマリーバッジ・件数の即時更新（readers.length と完全一致）
@@ -39647,12 +39697,8 @@ function renderReadersChips() {
   const data = window.bulletinState.readersData;
   if (!data) return;
 
-  const isSpecialName = name => {
-    const n = String(name || '').trim();
-    return ['助っ人', 'OG', 'なし', '未定', 'メンバー', ''].includes(n) || n.includes('SPECIAL');
-  };
-  const readers = (data.readers || []).filter(r => !isSpecialName(r.memberName));
-  const unreadMembers = (data.unreadMembers || []).filter(m => !isSpecialName(m.memberName || m.name));
+  const readers = (data.readers || []).filter(r => isBulletinActiveMember(r.memberId, r.memberName));
+  const unreadMembers = (data.unreadMembers || []).filter(m => isBulletinActiveMember(m.memberId || m.id, m.memberName || m.name));
 
   // 件数バッジ更新
   const countYesEl = document.getElementById('bdmCountYes');
