@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261209-153628";</script>
+  <script>window.APP_BUILD_VERSION = "20261209-154651";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -14208,7 +14208,7 @@ textarea.comment-textarea:active {
   <style>
 /* ../css/theme_warm_brown.css */
 /* =========================================
-   🎨 ウォームストーン＆チャコール＋水色ボタン テーマオーバーライド
+   🎨 ウォームストーン＆ペールトーン統一 テーマオーバーライド
    ※ html/index.html のこのCSSの読み込み行を外すだけで
       css/base.css の既定トークン（スレート＆ブルー配色）へ即座に戻せます。
    ========================================= */
@@ -14221,15 +14221,15 @@ textarea.comment-textarea:active {
   --bg-subtle: #f6f5f1;         /* サブボックス・カード内淡色背景（石色ニュートラル） */
   --bg-muted: #efece6;          /* ピル・バッジ・区切り淡色背景（石色ニュートラル） */
   --bg-hover-tint: #f4f1ea;     /* カード・行ホバー時の淡色ハイライト */
-  --text-main: #3f3d39;         /* 基本テキスト（柔らかいチャコールグレー） */
-  --text-heading: #2e2c29;      /* 見出し・タイトルテキスト（引き締まったチャコール） */
-  --text-muted: #78746c;        /* 補助テキスト */
-  --text-subtle: #918d84;       /* 薄い補助テキスト */
+  --text-main: #59554e;         /* 基本テキスト（白カード上で浮かない柔らかなチャコール） */
+  --text-heading: #4a4742;      /* 見出し・タイトルテキスト（落ち着いたチャコール） */
+  --text-muted: #817c73;        /* 補助テキスト */
+  --text-subtle: #9b968d;       /* 薄い補助テキスト */
   --border-color: #e4e1da;      /* 境界線（石色調和） */
   --border-strong: #d5d1c7;     /* 強調境界線・仕切り */
   --border-hover-tint: #d5d1c7; /* ホバー時の境界線 */
-  --primary: #0077c7;           /* 主要アクションボタン・強調（元の水色） */
-  --primary-hover: #005e9e;     /* ホバー時の水色 */
+  --primary: #326e96;           /* 主要アクションボタン・強調（スモーキーブルー） */
+  --primary-hover: #275778;     /* ホバー時のスモーキーブルー */
 }
 
 /* =========================================
@@ -14483,17 +14483,6 @@ body,
   box-shadow: 0 3px 10px rgba(46, 44, 41, 0.08);
 }
 
-#tab-bulletin .bulletin-post-card.is-pinned {
-  background: #fffbeb;
-  border-color: #fde68a;
-}
-
-#tab-bulletin .bulletin-post-card.is-pinned:hover,
-#tab-bulletin .bulletin-post-card.is-pinned.is-touch-active {
-  background: #fef3c7;
-  border-color: #fcd34d;
-}
-
 #tab-bulletin .bulletin-card-title {
   color: var(--text-main);
 }
@@ -14538,8 +14527,217 @@ th.sort-active .sort-icon {
   color: var(--text-heading) !important;
 }
 
+.members-onboarding-notice {
+  background: #f1f5f8;
+  border-color: #d4e0ec;
+  color: #3b6384;
+}
+
+.members-onboarding-steps {
+  color: #4a6b88;
+}
+
 .members-onboarding-icon {
-  color: #1e40af !important;
+  color: #3b6384 !important;
+}
+
+/* =========================================
+   ペール＆スモーキートーン統一（アラート・解決ボタン・バッジ・会計ステータス）
+   ========================================= */
+.btn-primary-action,
+.btn-create-post,
+.btn-add-member,
+.btn-create-event,
+.btn-submit-action,
+.btn-comment-submit {
+  box-shadow: 0 1px 3px rgba(50, 110, 150, 0.2) !important;
+}
+
+.bell-unread-badge,
+.unanswered-count-badge {
+  background-color: #c95b53 !important;
+}
+
+/* 通知・アラートバナー */
+.app-notice-banner {
+  background: #faf5ec;
+  border-color: #e9dcc2;
+  color: #85612e;
+}
+
+.app-notice-banner.notice-info {
+  background: #f1f5f8;
+  border-color: #d4e0ec;
+  color: #3b6384;
+}
+
+.app-notice-banner.notice-urgent {
+  background: #faf0ee;
+  border: 1.5px solid #e8c5c0;
+  color: #9e3f37;
+  box-shadow: 0 2px 8px rgba(158, 63, 55, 0.08);
+  animation: none;
+}
+
+.app-notice-banner.notice-urgent .notice-banner-icon,
+.app-notice-banner.notice-urgent .notice-banner-text,
+.app-notice-banner.notice-urgent .notice-banner-action-link,
+.home-todo-row.is-row-urgent .home-todo-title,
+.home-todo-row.is-row-urgent .home-todo-action {
+  color: #9e3f37;
+}
+
+.app-notice-banner.notice-urgent .home-todo-header {
+  border-bottom-color: rgba(158, 63, 55, 0.2);
+}
+
+.app-notice-banner.notice-urgent .home-todo-row {
+  border-bottom-color: rgba(158, 63, 55, 0.14);
+}
+
+.notice-gear-item-pill {
+  border-color: #e4e1da !important;
+}
+
+/* 備品不在の「解決」ボタン（ペールローズ／ペールアンバー統一） */
+.btn-banner-resolve,
+.btn-edm-resolve {
+  background: #f4dfdc;
+  border-color: #e5c5c0;
+  color: #8e3e38;
+  box-shadow: none;
+}
+
+.btn-banner-resolve:hover,
+.btn-banner-resolve.is-touch-active,
+.btn-edm-resolve:hover {
+  background: #ecd0cc;
+  border-color: #dab1ab;
+  box-shadow: none;
+}
+
+.app-notice-banner:not(.notice-urgent) .btn-banner-resolve,
+.edm-gear-chip.gear-alert-yellow .btn-edm-resolve {
+  background: #f6ebd5;
+  border-color: #e5cf9f;
+  color: #85612e;
+  box-shadow: none;
+}
+
+.app-notice-banner:not(.notice-urgent) .btn-banner-resolve:hover,
+.edm-gear-chip.gear-alert-yellow .btn-edm-resolve:hover {
+  background: #efe0bf;
+  border-color: #d8be82;
+  box-shadow: none;
+}
+
+/* カテゴリバッジ・ピン留め・スケジュールタグ（ペールトーン統一） */
+.category-badge.badge-official,
+.schedule-agenda-badge.badge-official,
+.badge-blue,
+.pill-blue,
+.badge-goals,
+.badge-assists {
+  background-color: #ebf1f6 !important;
+  color: #3b6384 !important;
+  border-color: #d4e0ec !important;
+}
+
+.category-badge.badge-trm,
+.schedule-agenda-badge.badge-trm,
+.badge-green {
+  background-color: #eaf2eb !important;
+  color: #3e694a !important;
+  border-color: #d5e4d7 !important;
+}
+
+.category-badge.badge-tr,
+.schedule-agenda-badge.badge-tr,
+.badge-amber,
+.pill-orange,
+.bulletin-pinned-pill {
+  background-color: #f8f1e3 !important;
+  color: #85612e !important;
+  border-color: #e9dcc2 !important;
+}
+
+.bulletin-pinned-pill .material-symbols-outlined {
+  color: #85612e !important;
+}
+
+.category-badge.badge-event,
+.schedule-agenda-badge.badge-event {
+  background-color: #f1eef7 !important;
+  color: #615385 !important;
+  border-color: #ded8eb !important;
+}
+
+.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-official,
+.schedule-agenda-card.card-no .schedule-agenda-badge.badge-official,
+.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-official {
+  background-color: #ffffff !important;
+  color: #3b6384 !important;
+  border-color: #b9cddf !important;
+}
+
+.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-trm,
+.schedule-agenda-card.card-no .schedule-agenda-badge.badge-trm,
+.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-trm {
+  background-color: #ffffff !important;
+  color: #3e694a !important;
+  border-color: #bdd4c1 !important;
+}
+
+.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-tr,
+.schedule-agenda-card.card-no .schedule-agenda-badge.badge-tr,
+.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-tr {
+  background-color: #ffffff !important;
+  color: #85612e !important;
+  border-color: #dec9a0 !important;
+}
+
+.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-event,
+.schedule-agenda-card.card-no .schedule-agenda-badge.badge-event,
+.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-event {
+  background-color: #ffffff !important;
+  color: #615385 !important;
+  border-color: #cbc2df !important;
+}
+
+#tab-bulletin .bulletin-post-card.is-pinned,
+.home-pinned-card,
+.home-recent-bulletin-card.is-pinned {
+  background: #faf5ea;
+  border-color: #e9dcc2;
+}
+
+#tab-bulletin .bulletin-post-card.is-pinned:hover,
+#tab-bulletin .bulletin-post-card.is-pinned.is-touch-active,
+.home-pinned-card:hover,
+.home-pinned-card.is-touch-active,
+.home-recent-bulletin-card.is-pinned:hover,
+.home-recent-bulletin-card.is-pinned.is-touch-active {
+  background: #f6eedb;
+  border-color: #dec9a0;
+}
+
+/* 会計の支払ステータス */
+.acc-status-paid {
+  background: #eaf2eb !important;
+  border-color: #d5e4d7 !important;
+  color: #3e694a !important;
+}
+
+.acc-status-unpaid {
+  background: #f8e9e7 !important;
+  border-color: #e8cac6 !important;
+  color: #964741 !important;
+}
+
+.acc-status-refund {
+  background: #f8efe6 !important;
+  border-color: #e8d3bd !important;
+  color: #9a5d33 !important;
 }
 
 .linked-event-icon {
