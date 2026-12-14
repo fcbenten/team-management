@@ -1291,10 +1291,10 @@ SWIMLANE_SPECS = {
     "SCR05": {
         "scr_id": "SCR05",
         "title": "SCR05 ランキング・スタッツ：処理・遷移スイムレーン相関図",
-        "lane1_title": "1. ランキング画面 (view_ranking.html)",
+        "lane1_title": "1. スタッツ画面内ランキング (view_personal.html)",
         "cards": [
             {
-                "title": "ランキング抽出条件 ＆ 部門表示 (#view-ranking)",
+                "title": "ランキング抽出条件 ＆ サブタブ (#tab-personal)",
                 "rows": [
                     {
                         "t": {"badge": "初期表示", "title": "タブ表示 ＆ シーズンデータ初期化", "desc": "initStats(data) / populateRankingSeasonFilter()", "is_init": True},

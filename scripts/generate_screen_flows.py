@@ -142,7 +142,7 @@ FLOW_DEFINITIONS = {
                 "next_screen": None
             },
             {
-                "trigger": "「試合結果 →」/「スケジュール →」/「ランキング →」/「投稿 →」リンク押下",
+                "trigger": "「試合結果 →」/「スケジュール →」/「スタッツ →」/「投稿 →」リンク押下",
                 "flow_type": "navigate",
                 "badge_text": "機能タブ切替 (画面遷移)",
                 "arrow1_label": "タブ切替要求",

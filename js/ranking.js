@@ -33,7 +33,7 @@ function initStats(data) {
  * 全試合結果データからシーズン（年）を抽出し、ランキング画面のプルダウンにセットする
  */
 function populateRankingSeasonFilter() {
-  const seasonSelect = document.getElementById('rankingSeasonFilter');
+  const seasonSelect = document.getElementById('personalSeasonFilter');
   if (!seasonSelect) return;
   
   let seasons = [];
@@ -70,8 +70,8 @@ function populateRankingSeasonFilter() {
  * 選択されたフィルター条件に合わせて成績を再集計し、画面に描画する
  */
 function filterAndRenderRankings() {
-  const seasonSelect = document.getElementById('rankingSeasonFilter');
-  const categorySelect = document.getElementById('rankingCategoryFilter');
+  const seasonSelect = document.getElementById('personalSeasonFilter');
+  const categorySelect = document.getElementById('personalCategoryFilter');
   
   if (seasonSelect && seasonSelect.options.length === 0) {
     populateRankingSeasonFilter();

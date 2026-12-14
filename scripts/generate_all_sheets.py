@@ -149,13 +149,13 @@ def run_generate():
         {
             "type": "area",
             "name": "今シーズン チーム戦績（KPIダッシュボード）",
-            "desc": "最新シーズンのチーム成績・出席率・個人タイトルおよびランキング画面への遷移リンクを集約表示するヒーローカード（#homeSeasonStatsCard）",
+            "desc": "最新シーズンのチーム成績・出席率・個人タイトルおよび統合スタッツ画面（初期表示ランキング）への遷移リンクを集約表示するヒーローカード（#homeSeasonStatsCard）",
             "items": [
                 ("チーム通算勝率・戦績", "homeSeasonWinRate / homeSeasonRecordText / homeRecentFormDots", "KPIタイル", "-", "今季通算集計値", "勝率（%）、通算試合数（○戦○勝○分○敗）、直近5戦の勝敗フォームドット（W/D/L）を表示。"),
                 ("得失点差 / 総得点", "homeGoalDiff / homeTotalGoals / homeAvgGoals", "KPIタイル", "-", "今季得失点集計", "得失点差（±）、総得点・総失点、1試合平均得点・平均失点を表示。"),
                 ("月間・年間チーム出席率", "homeMonthAttRate / homePrevMonthAttText / homeYearAttRate", "KPIタイル", "-", "当月/前月/年間率", "今月のチーム出席率、前月比テキスト、年間累計出席率を表示。"),
                 ("個人タイトルサマリー", "homeTopScorerName / homeTopAssisterName", "KPIタイル", "-", "今季1位選手", "現在の得点王（得点数）とアシスト王（アシスト数）を表示。"),
-                ("ランキング画面遷移リンク", "switchTab('ranking')", "リンク", "-", "ランキング →", "個人タイトル枠下部の「ランキング →」リンク。タップでランキング画面（SCR05）へ遷移。")
+                ("スタッツ画面遷移リンク", "switchTab('personal')", "リンク", "-", "スタッツ →", "個人タイトル枠下部の「スタッツ →」リンク。タップでスタッツ画面（初期表示: ランキング／SCR05）へ遷移。")
             ]
         },
         {
@@ -195,7 +195,7 @@ def run_generate():
          "警告バナー内の「スケジュール →」リンクでの画面遷移、「持参する」ボタンでの備品代理持参の即時解決、および任意警告の「閉じる」操作を実行。",
          "switchTab('schedule') / executeEquipmentResolve() / removeHomeAlert()", "条件解消時またはユーザー操作で警告バナーを即時解消"),
         ("各セクション遷移リンク", "クリック時",
-         "各カード内の「ランキング →」「スケジュール →」「試合結果 →」「投稿 →」および警告バナー内アクションリンク押下で対象画面へSPAタブ切り替え。",
+         "各カード内の「スタッツ →」「スケジュール →」「試合結果 →」「投稿 →」および警告バナー内アクションリンク押下で対象画面へSPAタブ切り替え。",
          "switchTab(tabId)", "サイドバー/ボトムナビの選択状態も連動更新"),
         ("活動予定 / 試合結果 / 投稿カード", "クリック時",
          "各カードタップで該当IDの予定詳細モーダル（SCR07）、試合結果詳細モーダル（SCR03）、または投稿詳細モーダル（SCR09）を直接起動。",
@@ -440,10 +440,10 @@ def run_generate():
         {
             "type": "area",
             "name": "サブタブ切り替え ＆ シーズン選択",
-            "desc": "ランキング表示とスタッツ一覧表示の切り替え、および集計対象シーズン選択",
+            "desc": "スタッツ画面（#tab-personal）上部の下線型サブタブによるランキング／スタッツ切り替え、および共通の集計対象シーズン・カテゴリ選択",
             "items": [
-                ("サブタブ切り替え", "statsSubTabs", "タブボタングループ", "-", "ランキング", "「ランキング（カード形式）」と「スタッツ（一覧表形式）」を瞬時切り替え。"),
-                ("集計シーズン選択", "statsSeasonFilter", "プルダウン", "必須", "最新年度", "集計対象の年度を選択。全期間集計も可能。")
+                ("サブタブ切り替え", "statsMainTabRanking / statsMainTabPersonal", "下線型サブタブ", "-", "ランキング", "「ランキング（カード形式・初期表示）」と「スタッツ（一覧表形式）」を下線型サブタブで瞬時切り替え。"),
+                ("集計シーズン・カテゴリ選択", "personalSeasonFilter / personalCategoryFilter", "プルダウン", "必須", "最新年度 / 全カテゴリ", "ランキング・スタッツ共通の集計対象年度・カテゴリ（全/公式戦/TRM）を選択。")
             ]
         },
         {
@@ -477,11 +477,11 @@ def run_generate():
     ]
     scr05_actions = [
         ("サブタブ切り替え", "クリック時",
-         "ランキングカードビュー（#rankingView）とスタッツテーブルビュー（#statsTableView）の表示・非表示をトグル。固定ヘッダーの高さCSS変数を再計算。",
-         "switchStatsSubTab(tabName)", "表示状態を保持"),
-        ("集計シーズン選択", "選択変更時",
-         "選択シーズンで試合データを再集計。isPastMember() 共通判定によりOB（退団者）を完全除外した上で、各部門ランキングおよびテーブル数値を瞬時に再計算して再描画。",
-         "filterAndRenderRankings() / aggregateStatsFromMatches()", "クライアント側インメモリ高速集計（OB完全除外）"),
+         "下線型サブタブによりランキングカードビュー（#statsPanelRanking・初期表示）とスタッツテーブルビュー（#statsPanelPersonal）の表示・非表示をトグル。固定ヘッダーの高さを再計算。",
+         "switchStatsMainTab(subTabName)", "初期表示はランキング"),
+        ("集計シーズン・カテゴリ選択", "選択変更時",
+         "選択条件でランキングと個人スタッツの両方を再集計。isPastMember() 共通判定によりOB（退団者）を完全除外した上で、各部門ランキングおよびテーブル数値を瞬時に再計算して再描画。",
+         "handleStatsFiltersChange() / filterAndRenderRankings()", "クライアント側インメモリ高速集計（OB完全除外）"),
         ("部門別ランキング (カードビュー)", "クリック時",
          "4位以降の部員リストをアコーディオン展開（最大全件）。ボタン文字を『折りたたむ』へ切り替え。",
          "toggleRankingExpand(category)", "スムーズアニメーション"),
@@ -494,9 +494,9 @@ def run_generate():
     ]
 
     print("Building SCR05...")
-    create_grid_screen_sheet(wb, "SCR05_ランキング", "SCR05", "ランキング・スタッツ", "全メンバー閲覧可能",
-                             "html/view_ranking.html, css/ranking.css, js/ranking.js",
-                             "シーズンごとの得点王・アシスト王・MOM・最多出場ランキングおよび全選手成績一覧を視覚化する画面（OB・退団メンバーは完全除外）。",
+    create_grid_screen_sheet(wb, "SCR05_ランキング", "SCR05", "ランキング・スタッツ (ランキングビュー)", "全メンバー閲覧可能",
+                             "html/view_personal.html, css/ranking.css, css/personal.css, css/theme_warm_brown.css, js/ranking.js, js/personal.js",
+                             "スタッツ画面（#tab-personal）の初期表示となるランキングビュー。シーズン・カテゴリ共通フィルターと連動し、得点王・アシスト王・MOM・参加数ランキングを表示（OB・退団メンバーは完全除外）。",
                              scr05_tree, scr05_actions, scr05_errors, flow_image_path=flow_images.get("SCR05"))
 
     # ==============================================================================
@@ -535,8 +535,8 @@ def run_generate():
     ]
     scr06_actions = [
         ("スタッツタブ表示（switchTab）", "画面遷移・スワイプ時",
-         "タブ切り替え時に filterAndRenderPersonalStats() を自動実行。最新の名簿・出欠・試合データでスタッツテーブルを即座に再描画（OB復帰や編集結果も即時反映）。",
-         "switchTab('personal') / prepareTabContent('personal')", "リロード不要の即時同期"),
+         "スタッツ画面遷移時は初期表示として「ランキング」サブタブを開き、「スタッツ」サブタブ選択時およびフィルター変更時に filterAndRenderPersonalStats() でテーブルを再描画。",
+         "switchTab('personal') / switchStatsMainTab('personal')", "リロード不要の即時同期"),
         ("対象選手選択プルダウン", "選択変更時",
          "選択された部員のIDを元に全試合データを走査。該当選手の個人サマリー、年度別推移、出場試合履歴を即座に再レンダリング（OB選手は一覧に対象外）。",
          "filterAndRenderPersonalStats()", "リロードなしで高速描画（OB除外）"),

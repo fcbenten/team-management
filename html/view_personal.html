@@ -3,17 +3,21 @@
   <div class="tab-main-content hidden">
 
   <!-- =========================================
-       検索・フィルターエリア
-       シーズンおよびカテゴリ（公式戦/TRM）による個人成績絞り込み
+       固定ヘッダーエリア（サブタブ切り替え ＋ 共通シーズン/カテゴリフィルター）
        ========================================= -->
   <div class="personal-sticky-header sticky-filter-header">
+    <div class="stats-main-subtabs" role="tablist" aria-label="表示切り替え">
+      <button type="button" id="statsMainTabRanking" class="filter-pill-btn active" onclick="switchStatsMainTab('ranking', this)">ランキング</button>
+      <button type="button" id="statsMainTabPersonal" class="filter-pill-btn" onclick="switchStatsMainTab('personal', this)">スタッツ</button>
+    </div>
+
     <div class="card-box filter-box filter-compact mb-16 personal-filter-box">
       <div class="filter-row">
         <div class="form-group mb-0 filter-select-group">
-          <select id="personalSeasonFilter" class="filter-select" onchange="filterAndRenderPersonalStats()"></select>
+          <select id="personalSeasonFilter" class="filter-select" onchange="handleStatsFiltersChange()"></select>
         </div>
         <div class="form-group mb-0 filter-select-group">
-          <select id="personalCategoryFilter" class="filter-select" onchange="filterAndRenderPersonalStats()">
+          <select id="personalCategoryFilter" class="filter-select" onchange="handleStatsFiltersChange()">
             <option value="all">全カテゴリ</option>
             <option value="公式戦">公式戦</option>
             <option value="TRM">TRM</option>
@@ -24,10 +28,87 @@
   </div>
 
   <!-- =========================================
-       個人成績一覧テーブルエリア
+       1. ランキング表示パネル（初期表示）
+       ========================================= -->
+  <div id="statsPanelRanking" class="stats-main-panel">
+    <!-- ランキングサブナビゲーション（モバイル用） -->
+    <div class="sub-tab-container">
+      <div class="sub-tab active" onclick="switchSubTab('goals', this)">得点</div>
+      <div class="sub-tab" onclick="switchSubTab('assists', this)">アシスト</div>
+      <div class="sub-tab" onclick="switchSubTab('mom', this)">MVP</div>
+      <div class="sub-tab" onclick="switchSubTab('games', this)">参加数</div>
+    </div>
+
+    <!-- ランキンググリッドエリア（PC: 横並び4列 / モバイル: タブ表示） -->
+    <div class="ranking-grid-container">
+      <!-- 得点ランキング -->
+      <div id="subtab-goals" class="subtab-content active">
+        <div class="ranking-column-header">
+          <span class="ranking-column-title">得点</span>
+          <span class="ranking-column-badge badge-goals">GOALS</span>
+        </div>
+        <div id="rankGoals" class="rank-list"><div class="loading">読み込み中...</div></div>
+        <div class="rank-load-more-container" id="toggleWrap-goals">
+          <button id="btn-toggle-goals" class="btn btn-load-more" onclick="toggleRankList('goals')">
+            <span class="material-symbols-outlined">expand_more</span>
+            <span class="btn-toggle-text">全件を表示</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- アシストランキング -->
+      <div id="subtab-assists" class="subtab-content">
+        <div class="ranking-column-header">
+          <span class="ranking-column-title">アシスト</span>
+          <span class="ranking-column-badge badge-assists">ASSISTS</span>
+        </div>
+        <div id="rankAssists" class="rank-list"><div class="loading">読み込み中...</div></div>
+        <div class="rank-load-more-container" id="toggleWrap-assists">
+          <button id="btn-toggle-assists" class="btn btn-load-more" onclick="toggleRankList('assists')">
+            <span class="material-symbols-outlined">expand_more</span>
+            <span class="btn-toggle-text">全件を表示</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- MVPランキング -->
+      <div id="subtab-mom" class="subtab-content">
+        <div class="ranking-column-header">
+          <span class="ranking-column-title">MVP</span>
+          <span class="ranking-column-badge badge-mom">MVP</span>
+        </div>
+        <div id="rankMom" class="rank-list"><div class="loading">読み込み中...</div></div>
+        <div class="rank-load-more-container" id="toggleWrap-mom">
+          <button id="btn-toggle-mom" class="btn btn-load-more" onclick="toggleRankList('mom')">
+            <span class="material-symbols-outlined">expand_more</span>
+            <span class="btn-toggle-text">全件を表示</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 参加数ランキング -->
+      <div id="subtab-games" class="subtab-content">
+        <div class="ranking-column-header">
+          <span class="ranking-column-title">参加数</span>
+          <span class="ranking-column-badge badge-games">ATTEND</span>
+        </div>
+        <div id="rankGames" class="rank-list"><div class="loading">読み込み中...</div></div>
+        <div class="rank-load-more-container" id="toggleWrap-games">
+          <button id="btn-toggle-games" class="btn btn-load-more" onclick="toggleRankList('games')">
+            <span class="material-symbols-outlined">expand_more</span>
+            <span class="btn-toggle-text">全件を表示</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================
+       2. 個人成績一覧テーブルエリア（サブタブ「スタッツ」で表示）
        背番号、選手名、参加数、参加率、得点、アシスト、MVPのソート対応テーブル
        ========================================= -->
-  <div class="card-box stats-table-card">
+  <div id="statsPanelPersonal" class="stats-main-panel hidden">
+    <div class="card-box stats-table-card">
     <div class="stats-table-header">
       <div class="stats-table-title">個人成績一覧</div>
       <div class="stats-tap-hint-inline">
@@ -59,6 +140,7 @@
           <!-- JSで動的に選手ごとの行が生成・挿入されます -->
         </tbody>
       </table>
+    </div>
     </div>
   </div>
 
@@ -196,5 +278,23 @@
     <div class="pm-event-time"></div>
     <div class="pm-action-pill"></div>
     <div class="pm-event-detail"></div>
+  </div>
+</template>
+
+<!-- 各ランキング共通アイテムカードテンプレート（順位、アバター、選手名、背番号、スコア数値と単位） -->
+<template id="tpl-rank-item">
+  <div class="rank-card">
+    <div class="rank-num"></div>
+    <div class="rank-avatar">
+      <span class="material-symbols-outlined">person</span>
+    </div>
+    <div class="rank-player-info">
+      <div class="rank-name"></div>
+      <div class="rank-number"></div>
+    </div>
+    <div class="rank-score-wrap">
+      <div class="rank-score-val"></div>
+      <div class="rank-score-label"></div>
+    </div>
   </div>
 </template>

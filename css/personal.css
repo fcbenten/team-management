@@ -415,9 +415,6 @@ th.sort-active .sort-icon {
     padding: 0 !important;
     margin-top: 0 !important;
     margin-bottom: 16px !important;
-    border-top: none !important;
-    border-top-left-radius: 0 !important;
-    border-top-right-radius: 0 !important;
     overflow: visible !important;
   }
 
@@ -462,7 +459,7 @@ th.sort-active .sort-icon {
   .stats-table thead,
   .stats-table thead th {
     position: sticky !important;
-    top: calc(var(--sidebar-height, 56px) + 72px) !important;
+    top: calc(var(--sidebar-height, 56px) + var(--personal-sticky-height, 108px)) !important;
     z-index: 985 !important;
     background-color: #ffffff !important;
   }

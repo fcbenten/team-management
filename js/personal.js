@@ -8,11 +8,17 @@
   let personalSortAsc = true; // 昇順（小さい順）かどうかのフラグ
 
   /**
-   * 個人スタッツ画面の初期化処理
+   * 個人スタッツ画面（ランキング統合）の初期化処理
    */
   function initPersonalView() {
     populatePersonalSeasonFilter();
     filterAndRenderPersonalStats();
+    updatePersonalStickyHeight();
+
+    if (!window.__personalStickyResizeBound) {
+      window.__personalStickyResizeBound = true;
+      window.addEventListener('resize', updatePersonalStickyHeight);
+    }
 
     // モーダル表示時に背景がスクロールしてしまう問題（スマホ特有）を防ぐ処理
     const overlay = document.getElementById('playerModalOverlay');
@@ -28,14 +34,65 @@
   }
 
   /**
+   * スタッツ画面内のメインサブタブ（「ランキング」/「スタッツ」）切り替え
+   * @param {'ranking'|'personal'} subTabName
+   * @param {HTMLElement} [btnEl]
+   */
+  function switchStatsMainTab(subTabName, btnEl) {
+    const target = (subTabName === 'personal') ? 'personal' : 'ranking';
+    const btnRank = document.getElementById('statsMainTabRanking');
+    const btnPers = document.getElementById('statsMainTabPersonal');
+    const panelRank = document.getElementById('statsPanelRanking');
+    const panelPers = document.getElementById('statsPanelPersonal');
+
+    if (btnRank) btnRank.classList.toggle('active', target === 'ranking');
+    if (btnPers) btnPers.classList.toggle('active', target === 'personal');
+    if (btnEl && btnEl.classList) btnEl.classList.add('active');
+
+    if (panelRank) panelRank.classList.toggle('hidden', target !== 'ranking');
+    if (panelPers) panelPers.classList.toggle('hidden', target !== 'personal');
+
+    if (target === 'ranking') {
+      if (typeof filterAndRenderRankings === 'function') filterAndRenderRankings();
+    } else {
+      filterAndRenderPersonalStats();
+    }
+    updatePersonalStickyHeight();
+  }
+
+  /**
+   * 共通シーズン・カテゴリフィルター変更時にランキング・個人スタッツ両方を再描画
+   */
+  function handleStatsFiltersChange() {
+    if (typeof filterAndRenderRankings === 'function') filterAndRenderRankings();
+    filterAndRenderPersonalStats();
+  }
+
+  /**
+   * モバイル時のスタッツ固定ヘッダー高さを計測してCSS変数へ反映
+   */
+  function updatePersonalStickyHeight() {
+    const header = document.querySelector('#tab-personal .personal-sticky-header');
+    if (!header || header.offsetHeight <= 0) return;
+    document.documentElement.style.setProperty('--personal-sticky-height', header.offsetHeight + 'px');
+  }
+
+  /**
    * 全試合結果データからシーズン（年）を抽出し、スタッツ画面のプルダウンにセットする
    */
   function populatePersonalSeasonFilter() {
     const seasonSelect = document.getElementById('personalSeasonFilter');
-    if (!seasonSelect || !window.allMatchResults || window.allMatchResults.length === 0) return;
+    if (!seasonSelect) return;
 
-    const seasons = [...new Set(window.allMatchResults.map(m => m.year || (m.date ? m.date.substring(0, 4) : null)).filter(Boolean))].sort((a, b) => b - a);
+    let seasons = [];
+    if (window.allMatchResults && window.allMatchResults.length > 0) {
+      seasons = [...new Set(window.allMatchResults.map(m => m.year || (m.date ? m.date.substring(0, 4) : null)).filter(Boolean))].sort((a, b) => b - a);
+    }
+    if (seasons.length === 0) {
+      seasons = [new Date().getFullYear().toString()];
+    }
 
+    const prevValue = seasonSelect.value;
     seasonSelect.innerHTML = '';
     seasons.forEach(s => {
       const opt = document.createElement('option');
@@ -44,7 +101,11 @@
       seasonSelect.appendChild(opt);
     });
 
-    if (seasons.length > 0) seasonSelect.value = seasons[0];
+    if (prevValue && seasons.includes(prevValue)) {
+      seasonSelect.value = prevValue;
+    } else if (seasons.length > 0) {
+      seasonSelect.value = seasons[0];
+    }
   }
 
   /**
@@ -710,3 +771,7 @@
       document.body.classList.remove('no-scroll');
     }
   }
+
+  window.switchStatsMainTab = switchStatsMainTab;
+  window.handleStatsFiltersChange = handleStatsFiltersChange;
+  window.updatePersonalStickyHeight = updatePersonalStickyHeight;

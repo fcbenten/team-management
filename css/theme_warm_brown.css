@@ -189,7 +189,8 @@ body,
 }
 
 #tab-bulletin .bulletin-filter-pills,
-#tab-schedule .schedule-filter-bar {
+#tab-schedule .schedule-filter-bar,
+#tab-personal .stats-main-subtabs {
   display: flex;
   align-items: center;
   gap: 18px;
@@ -201,13 +202,19 @@ body,
   max-width: 100%;
 }
 
+#tab-personal .stats-main-subtabs {
+  margin-bottom: 12px;
+}
+
 #tab-bulletin .bulletin-filter-pills::-webkit-scrollbar,
-#tab-schedule .schedule-filter-bar::-webkit-scrollbar {
+#tab-schedule .schedule-filter-bar::-webkit-scrollbar,
+#tab-personal .stats-main-subtabs::-webkit-scrollbar {
   display: none;
 }
 
 #tab-bulletin .bulletin-filter-pills .filter-pill-btn,
-#tab-schedule .schedule-filter-bar .filter-pill-btn {
+#tab-schedule .schedule-filter-bar .filter-pill-btn,
+#tab-personal .stats-main-subtabs .filter-pill-btn {
   background: transparent !important;
   border: none !important;
   border-bottom: 3px solid transparent !important;
@@ -223,7 +230,9 @@ body,
 #tab-bulletin .bulletin-filter-pills .filter-pill-btn:hover:not(.active),
 #tab-bulletin .bulletin-filter-pills .filter-pill-btn.is-touch-active:not(.active),
 #tab-schedule .schedule-filter-bar .filter-pill-btn:hover:not(.active),
-#tab-schedule .schedule-filter-bar .filter-pill-btn.is-touch-active:not(.active) {
+#tab-schedule .schedule-filter-bar .filter-pill-btn.is-touch-active:not(.active),
+#tab-personal .stats-main-subtabs .filter-pill-btn:hover:not(.active),
+#tab-personal .stats-main-subtabs .filter-pill-btn.is-touch-active:not(.active) {
   background: transparent !important;
   border-color: transparent !important;
   border-bottom-color: transparent !important;
@@ -233,7 +242,8 @@ body,
 }
 
 #tab-bulletin .bulletin-filter-pills .filter-pill-btn.active,
-#tab-schedule .schedule-filter-bar .filter-pill-btn.active {
+#tab-schedule .schedule-filter-bar .filter-pill-btn.active,
+#tab-personal .stats-main-subtabs .filter-pill-btn.active {
   background: transparent !important;
   border: none !important;
   border-bottom: 3px solid var(--text-heading) !important;
@@ -572,5 +582,9 @@ th.sort-active .sort-icon {
     gap: 18px !important;
     border-bottom: none !important;
     padding: 6px 0 !important;
+  }
+
+  #tab-personal .stats-main-subtabs {
+    margin-bottom: 8px;
   }
 }

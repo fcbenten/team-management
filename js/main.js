@@ -150,7 +150,10 @@
         tab = sessionStorage.getItem('fcb_active_tab') || '';
       } catch (e) {}
     }
-    const validTabs = ['home', 'schedule', 'results', 'bulletin', 'ranking', 'personal', 'equipment', 'accounting', 'members', 'notifications'];
+    if (tab === 'ranking') {
+      return 'personal';
+    }
+    const validTabs = ['home', 'schedule', 'results', 'bulletin', 'personal', 'equipment', 'accounting', 'members', 'notifications'];
     if (!validTabs.includes(tab)) {
       return 'home';
     }
@@ -2441,6 +2444,7 @@
    * @param {string} [animationDirection] - スライドアニメーション方向 ('next' | 'prev')
    */
   function switchTab(tabName, animationDirection) {
+    if (tabName === 'ranking') tabName = 'personal';
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
       try { document.activeElement.blur(); } catch (e) {}
     }
@@ -2553,16 +2557,13 @@
       if (typeof window.renderAgendaList === 'function') window.renderAgendaList();
     }
 
-    // ランキングタブに切り替えた場合は描画を確実に実行
-    if (tabName === 'ranking') {
-      if (typeof populateRankingSeasonFilter === 'function') populateRankingSeasonFilter();
-      if (typeof filterAndRenderRankings === 'function') filterAndRenderRankings();
-    }
-
-    // スタッツ（個人成績）タブに切り替えた場合は描画を確実に実行
+    // スタッツタブ（ランキング統合・初期表示ランキング）へ切り替えた場合は描画を実行
     if (tabName === 'personal') {
+      if (typeof switchStatsMainTab === 'function') switchStatsMainTab('ranking');
       if (typeof populatePersonalSeasonFilter === 'function') populatePersonalSeasonFilter();
+      if (typeof filterAndRenderRankings === 'function') filterAndRenderRankings();
       if (typeof filterAndRenderPersonalStats === 'function') filterAndRenderPersonalStats();
+      if (typeof updatePersonalStickyHeight === 'function') updatePersonalStickyHeight();
     }
 
     // ホームタブに切り替えた場合は最新描画を実行
@@ -2624,7 +2625,7 @@
    * @returns {string[]}
    */
   function getSwipeTabList() {
-    const tabs = ['home', 'schedule', 'results', 'bulletin', 'ranking', 'personal', 'equipment', 'accounting'];
+    const tabs = ['home', 'schedule', 'results', 'bulletin', 'personal', 'equipment', 'accounting'];
     if (isCurrentUserAdmin()) {
       tabs.push('members');
     }
@@ -2768,12 +2769,11 @@
         const m = (window.calMonth !== undefined) ? window.calMonth : new Date().getMonth();
         window.renderCalendar(y, m);
         if (typeof window.renderAgendaList === 'function') window.renderAgendaList();
-      } else if (tabName === 'ranking') {
-        if (typeof populateRankingSeasonFilter === 'function') populateRankingSeasonFilter();
-        if (typeof filterAndRenderRankings === 'function') filterAndRenderRankings();
       } else if (tabName === 'personal') {
         if (typeof populatePersonalSeasonFilter === 'function') populatePersonalSeasonFilter();
+        if (typeof filterAndRenderRankings === 'function') filterAndRenderRankings();
         if (typeof filterAndRenderPersonalStats === 'function') filterAndRenderPersonalStats();
+        if (typeof updatePersonalStickyHeight === 'function') updatePersonalStickyHeight();
       } else if (tabName === 'members') {
         if (typeof initMembersView === 'function') {
           const list = (window.adminMemberList && window.adminMemberList.length > 0) ? window.adminMemberList : window.scheduleRoster;
