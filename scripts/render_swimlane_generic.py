@@ -1639,9 +1639,9 @@ SWIMLANE_SPECS = {
                         "targets": [{"type": "direct_db", "to": "d-members", "label": "Direct通知設定取得・更新", "bidir": True}]
                     },
                     {
-                        "t": {"badge": "PW変更", "title": "「パスワード変更」選択 ➔ 「パスワードを更新」", "desc": "#userPasswordSettingsModal で現在・新規PWを直接更新"},
-                        "j": {"file": "js/main.js → supabase.js", "func": "openUserPasswordSettingsModal() → changePassword()", "desc": "Direct: members.password_hash 直接更新 (0.1s)"},
-                        "targets": [{"type": "direct_db", "to": "d-members", "label": "Directパスワード更新"}]
+                        "t": {"badge": "PW変更", "title": "「パスワード変更」選択 ➔ 「パスワードを更新」", "desc": "#userPasswordSettingsModal で現在・新規PW(6文字以上)を更新"},
+                        "j": {"file": "js/main.js → supabase.js", "func": "openUserPasswordSettingsModal() → changePassword()", "desc": "Supabase Auth: signInWithPassword検証 ＆ updateUser更新"},
+                        "targets": [{"type": "direct_db", "to": "d-members", "label": "Authパスワード更新"}]
                     }
                 ]
             }

@@ -6,16 +6,135 @@
  */
 class GasSupabaseService {
 
+  static setRequestAccessToken(token) {
+    this._requestAccessToken = String(token || '').trim();
+  }
+
+  static clearRequestAccessToken() {
+    this._requestAccessToken = '';
+  }
+
   /**
-   * Supabase REST API のリクエストヘッダーを取得
+   * 呼び出し元の Supabase JWT を検証し、現役メンバー情報を返す
+   * @param {string} accessToken
+   * @returns {{ valid: boolean, user?: Object, member?: Object, error?: string }}
+   */
+  static verifySupabaseUserJwt(accessToken) {
+    try {
+      const token = String(accessToken || '').trim();
+      if (!token) {
+        return { valid: false, error: '認証トークンがありません。再ログインしてください。' };
+      }
+
+      const authRes = UrlFetchApp.fetch(`${Config.SUPABASE.URL}/auth/v1/user`, {
+        method: 'get',
+        headers: {
+          'apikey': Config.SUPABASE.ANON_KEY,
+          'Authorization': 'Bearer ' + token
+        },
+        muteHttpExceptions: true
+      });
+      if (authRes.getResponseCode() !== 200) {
+        return { valid: false, error: 'セッションの有効期限が切れました。再ログインしてください。' };
+      }
+      const user = JSON.parse(authRes.getContentText());
+      if (!user || !user.id) {
+        return { valid: false, error: 'ユーザー認証に失敗しました。' };
+      }
+
+      const memUrl = `${Config.SUPABASE.URL}/rest/v1/members?auth_user_id=eq.${encodeURIComponent(user.id)}&is_past=eq.false&select=member_id,name,role&limit=1`;
+      const memRes = UrlFetchApp.fetch(memUrl, {
+        method: 'get',
+        headers: {
+          'apikey': Config.SUPABASE.ANON_KEY,
+          'Authorization': 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        },
+        muteHttpExceptions: true
+      });
+      if (memRes.getResponseCode() !== 200) {
+        return { valid: false, error: '現役メンバー権限を確認できませんでした。' };
+      }
+      const rows = JSON.parse(memRes.getContentText()) || [];
+      if (!rows || rows.length === 0) {
+        return { valid: false, error: '現役メンバーとして登録されていないため実行できません。' };
+      }
+
+      return { valid: true, user: user, member: rows[0] };
+    } catch (e) {
+      return { valid: false, error: '認証検証エラー: ' + e.toString() };
+    }
+  }
+
+  /**
+   * 特権通信用 (Service Role) ヘッダーを取得（Script Properties 未設定時はリクエストユーザーJWTにフォールバック）
    */
   static getHeaders() {
-    return {
-      'apikey': Config.SUPABASE.ANON_KEY,
-      'Authorization': 'Bearer ' + Config.SUPABASE.ANON_KEY,
-      'Content-Type': 'application/json',
-      'Prefer': 'return=representation'
-    };
+    const serviceKey = Config.SUPABASE.SERVICE_ROLE_KEY;
+    const reqToken = this._requestAccessToken || '';
+    if (serviceKey) {
+      return {
+        'apikey': serviceKey,
+        'Authorization': 'Bearer ' + serviceKey,
+        'Content-Type': 'application/json',
+        'Prefer': 'return=representation'
+      };
+    }
+    if (reqToken) {
+      return {
+        'apikey': Config.SUPABASE.ANON_KEY,
+        'Authorization': 'Bearer ' + reqToken,
+        'Content-Type': 'application/json',
+        'Prefer': 'return=representation'
+      };
+    }
+    throw new Error('SUPABASE_SERVICE_ROLE_KEY が GAS スクリプトプロパティに設定されていません。');
+  }
+
+  /**
+   * 部員のリフレッシュトークンおよび初回設定用ワンタイム証明トークンを保存する
+   * @param {string} email
+   * @param {string|null} refreshToken
+   * @param {string|null} registerToken
+   * @param {string|null} expiresAtIso
+   * @returns {boolean}
+   */
+  static saveOAuthVerification(email, refreshToken, registerToken, expiresAtIso) {
+    try {
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanEmail) return false;
+
+      const url = `${Config.SUPABASE.URL}/rest/v1/members?email=eq.${encodeURIComponent(cleanEmail)}`;
+      const payload = {
+        linked_at: new Date().toISOString()
+      };
+      if (refreshToken) {
+        payload.token = refreshToken;
+      }
+      if (registerToken && expiresAtIso) {
+        payload.oauth_register_token = registerToken;
+        payload.oauth_register_expires_at = expiresAtIso;
+      }
+
+      const res = UrlFetchApp.fetch(url, {
+        method: 'patch',
+        headers: this.getHeaders(),
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true
+      });
+
+      const code = res.getResponseCode();
+      if (code >= 200 && code < 300) {
+        SystemLogger.info(`[SupabaseService] Successfully saved OAuth verification for ${cleanEmail}`);
+        return true;
+      } else {
+        SystemLogger.error(`[SupabaseService] Failed to save OAuth verification for ${cleanEmail}: ${res.getContentText()}`);
+        return false;
+      }
+    } catch (e) {
+      SystemLogger.error('[SupabaseService] Error in saveOAuthVerification: ' + e.toString());
+      return false;
+    }
   }
 
   /**
@@ -88,14 +207,14 @@ class GasSupabaseService {
   /**
    * メールアドレスから部員情報を1件取得
    * @param {string} email
-   * @returns {Object|null} { member_id, name, email, token, password_hash, role, number }
+   * @returns {Object|null} { member_id, name, email, token, auth_user_id, role, number }
    */
   static getMemberByEmail(email) {
     try {
       const cleanEmail = String(email || '').trim().toLowerCase();
       if (!cleanEmail) return null;
 
-      const url = `${Config.SUPABASE.URL}/rest/v1/members?email=eq.${encodeURIComponent(cleanEmail)}&select=member_id,name,number,role,position,email,token,password_hash`;
+      const url = `${Config.SUPABASE.URL}/rest/v1/members?email=eq.${encodeURIComponent(cleanEmail)}&select=member_id,name,number,role,position,email,token,auth_user_id`;
       const res = UrlFetchApp.fetch(url, {
         method: 'get',
         headers: this.getHeaders(),
@@ -120,7 +239,7 @@ class GasSupabaseService {
    */
   static getAllMembers() {
     try {
-      const url = `${Config.SUPABASE.URL}/rest/v1/members?select=member_id,name,number,role,position,email,token,password_hash&order=number.asc`;
+      const url = `${Config.SUPABASE.URL}/rest/v1/members?select=member_id,name,number,role,position,email,has_calendar_link&order=number.asc`;
       const res = UrlFetchApp.fetch(url, {
         method: 'get',
         headers: this.getHeaders(),
@@ -287,10 +406,11 @@ class GasSupabaseService {
               }
             });
 
+            const serviceKey = Config.SUPABASE.SERVICE_ROLE_KEY;
             const edgeHeaders = {
               'Content-Type': 'application/json',
-              'apikey': Config.SUPABASE.ANON_KEY,
-              'Authorization': 'Bearer ' + Config.SUPABASE.ANON_KEY
+              'apikey': serviceKey || Config.SUPABASE.ANON_KEY,
+              'Authorization': 'Bearer ' + (serviceKey || Config.SUPABASE.ANON_KEY)
             };
 
             if (lineTargets.length > 0) {

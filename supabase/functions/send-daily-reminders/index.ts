@@ -83,6 +83,15 @@ interface CalendarEventItem {
   };
 }
 
+function constantTimeEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 function jsonResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
     status,
@@ -238,12 +247,46 @@ Deno.serve(async (req: Request) => {
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
     const reqBody = (await req.json().catch(() => ({}))) as ReminderRequestBody;
 
+    const internalSecret = (Deno.env.get("INTERNAL_API_SECRET") || "").trim();
+    const reqInternalSecret = (req.headers.get("x-internal-secret") || "").trim();
+    const authHeader = (req.headers.get("authorization") || "").trim();
+    const bearer = authHeader.replace(/^Bearer\s+/i, "").trim();
+
+    let isInternal = false;
+    let repCallerMemberId = "";
+
+    if ((internalSecret && constantTimeEqual(reqInternalSecret, internalSecret)) || constantTimeEqual(bearer, serviceRoleKey)) {
+      isInternal = true;
+    } else if (bearer) {
+      const { data: userData, error: userErr } = await supabaseAdmin.auth.getUser(bearer);
+      if (userErr || !userData?.user) {
+        return jsonResponse({ success: false, error: "Unauthorized" }, 401);
+      }
+      const { data: callerRows, error: callerErr } = await supabaseAdmin
+        .from("members")
+        .select("member_id, role")
+        .eq("auth_user_id", userData.user.id)
+        .eq("is_past", false)
+        .limit(1);
+      if (callerErr || !callerRows || callerRows.length === 0 || String(callerRows[0].role || "").trim() !== "代表") {
+        return jsonResponse({ success: false, error: "Forbidden: representative permission required" }, 403);
+      }
+      repCallerMemberId = String(callerRows[0].member_id || "");
+    } else {
+      return jsonResponse({ success: false, error: "Unauthorized" }, 401);
+    }
+
+    if (!isInternal && !reqBody.testOnly) {
+      return jsonResponse({ success: false, error: "Forbidden: scheduled batch is internal-only" }, 403);
+    }
+
     // 1. 代表の自分宛てテスト配信モード
-    if (reqBody.testOnly && reqBody.memberId) {
+    if (reqBody.testOnly && (reqBody.memberId || repCallerMemberId)) {
+      const targetTestMemberId = isInternal ? reqBody.memberId : repCallerMemberId;
       const { data: mRows, error: mErr } = await supabaseAdmin
         .from("members")
         .select("member_id, name, email, notification_type, line_user_id, push_subscription, notify_settings, is_past, member_type")
-        .eq("member_id", reqBody.memberId)
+        .eq("member_id", targetTestMemberId)
         .limit(1);
 
       if (mErr || !mRows || mRows.length === 0) {
@@ -342,8 +385,26 @@ Deno.serve(async (req: Request) => {
 
     // イベント一覧（GAS）＆ メンバー・出欠・備品データ（Supabase）を並列取得
     const gasUrl = Deno.env.get("GAS_ENDPOINT_URL") || DEFAULT_GAS_ENDPOINT_URL;
+    const gasInternalSecret = (Deno.env.get("GAS_INTERNAL_SECRET") || "").trim();
+    const fetchGasEvents = async () => {
+      if (gasInternalSecret) {
+        const res = await fetch(gasUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            functionName: "getCalendarEventsInternal",
+            args: [],
+            internalSecret: gasInternalSecret,
+          }),
+        }).then((r) => r.json()).catch(() => null);
+        if (res && res.success && res.data && Array.isArray(res.data.events)) {
+          return res.data;
+        }
+      }
+      return await fetch(`${gasUrl}?action=getEvents`).then((r) => r.json()).catch(() => null);
+    };
     const [eventsRes, membersRes, attRes, eqMasterRes, eqItemsRes, eqLogsRes] = await Promise.all([
-      fetch(`${gasUrl}?action=getEvents`).then((r) => r.json()).catch(() => null),
+      fetchGasEvents(),
       supabaseAdmin.from("members").select("*").eq("is_past", false).eq("member_type", "REGULAR"),
       supabaseAdmin.from("attendance").select("*"),
       supabaseAdmin.from("equipment_master").select("*"),

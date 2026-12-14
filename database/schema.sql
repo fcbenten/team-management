@@ -222,9 +222,15 @@ CREATE INDEX IF NOT EXISTS idx_announcements_target ON public.announcements(targ
 CREATE INDEX IF NOT EXISTS idx_announcement_reads_member ON public.announcement_reads(member_id);
 
 -- ==============================================================================
--- Row Level Security (RLS) 設定
--- Webアプリ（PWA）およびGAS移行バッチからの直接読み書きを許可
+-- 認証・認可カラムおよび Row Level Security (RLS) / RPC 設定
+-- Supabase Auth (auth.users) と連携し、現役メンバーのみに厳格な権限制御を適用
 -- ==============================================================================
+ALTER TABLE public.members
+    ADD COLUMN IF NOT EXISTS auth_user_id UUID UNIQUE REFERENCES auth.users(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS oauth_register_token TEXT,
+    ADD COLUMN IF NOT EXISTS oauth_register_expires_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS has_calendar_link BOOLEAN GENERATED ALWAYS AS (COALESCE(token, '') <> '') STORED;
+
 ALTER TABLE public.members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.matches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.score_logs ENABLE ROW LEVEL SECURITY;
@@ -265,7 +271,463 @@ VALUES
     ('system_error_alert', 'system', 'システムエラー通知', '想定外システムエラー検知時に代表へ通知', TRUE, TRUE, TRUE, NULL, NULL, 160)
 ON CONFLICT (rule_key) DO NOTHING;
 
--- 全テーブルに対して anon / authenticated ロールへの全権限ポリシーを設定
+-- 認可ヘルパー関数（RLS・RPC共通）
+CREATE OR REPLACE FUNCTION public.current_member_id()
+RETURNS VARCHAR
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT member_id
+    FROM public.members
+    WHERE auth_user_id = auth.uid()
+      AND COALESCE(is_past, FALSE) = FALSE
+    LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_active_member()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.members
+        WHERE auth_user_id = auth.uid()
+          AND COALESCE(is_past, FALSE) = FALSE
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION public.current_member_role()
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT CASE
+        WHEN TRIM(COALESCE(role, '')) = '代表' THEN '代表'
+        WHEN TRIM(COALESCE(role, '')) IN ('副代表', '管理者', 'admin', 'ADMIN') THEN '副代表'
+        ELSE 'メンバー'
+    END
+    FROM public.members
+    WHERE auth_user_id = auth.uid()
+      AND COALESCE(is_past, FALSE) = FALSE
+    LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_admin_member()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT COALESCE(public.current_member_role() IN ('代表', '副代表'), FALSE);
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_representative()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT COALESCE(public.current_member_role() = '代表', FALSE);
+$$;
+
+REVOKE ALL ON FUNCTION public.current_member_id() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_active_member() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.current_member_role() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_admin_member() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_representative() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.current_member_id() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.is_active_member() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.current_member_role() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.is_admin_member() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.is_representative() TO authenticated, service_role;
+
+-- 自分のプロフィール取得 RPC（機微カラム password_hash / token / 他人の連絡先は返却しない）
+CREATE OR REPLACE FUNCTION public.get_my_member_profile()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    m public.members%ROWTYPE;
+BEGIN
+    SELECT * INTO m
+    FROM public.members
+    WHERE auth_user_id = auth.uid()
+      AND COALESCE(is_past, FALSE) = FALSE
+    LIMIT 1;
+
+    IF NOT FOUND THEN
+        RETURN NULL;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'member_id', m.member_id,
+        'name', m.name,
+        'number', m.number,
+        'role', m.role,
+        'position', m.position,
+        'email', COALESCE(m.email, ''),
+        'phone', COALESCE(m.phone, ''),
+        'birthday', COALESCE(m.birthday, ''),
+        'avatar_url', COALESCE(m.avatar_url, ''),
+        'notification_type', COALESCE(m.notification_type, 'none'),
+        'notify_settings', m.notify_settings,
+        'has_calendar_link', COALESCE(m.token, '') <> '',
+        'line_linked', COALESCE(TRIM(m.line_user_id), '') <> '',
+        'push_linked', COALESCE(TRIM(m.push_subscription), '') <> '',
+        'is_past', COALESCE(m.is_past, FALSE),
+        'is_suspended', COALESCE(m.is_suspended, FALSE),
+        'member_type', COALESCE(m.member_type, 'REGULAR')
+    );
+END;
+$$;
+
+-- 本人用のプロフィール・通知設定更新 RPC（role や is_past 等の権限改ざんを構造上防止）
+CREATE OR REPLACE FUNCTION public.update_my_profile_settings(
+    p_avatar_url TEXT DEFAULT NULL,
+    p_clear_avatar BOOLEAN DEFAULT FALSE,
+    p_notification_type TEXT DEFAULT NULL,
+    p_notify_settings TEXT DEFAULT NULL,
+    p_push_subscription TEXT DEFAULT NULL,
+    p_clear_push BOOLEAN DEFAULT FALSE,
+    p_unlink_line BOOLEAN DEFAULT FALSE
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_member_id VARCHAR(50);
+BEGIN
+    SELECT member_id INTO v_member_id
+    FROM public.members
+    WHERE auth_user_id = auth.uid()
+      AND COALESCE(is_past, FALSE) = FALSE
+    LIMIT 1;
+
+    IF v_member_id IS NULL THEN
+        RAISE EXCEPTION 'Unauthorized: active member not found';
+    END IF;
+
+    UPDATE public.members
+    SET
+        avatar_url = CASE
+            WHEN p_clear_avatar THEN NULL
+            WHEN p_avatar_url IS NOT NULL THEN p_avatar_url
+            ELSE avatar_url
+        END,
+        notification_type = COALESCE(p_notification_type, notification_type),
+        notify_settings = COALESCE(p_notify_settings, notify_settings),
+        push_subscription = CASE
+            WHEN p_clear_push THEN NULL
+            WHEN p_push_subscription IS NOT NULL THEN p_push_subscription
+            ELSE push_subscription
+        END,
+        line_user_id = CASE
+            WHEN p_unlink_line THEN NULL
+            ELSE line_user_id
+        END,
+        updated_at = NOW()
+    WHERE member_id = v_member_id;
+
+    RETURN jsonb_build_object('success', TRUE, 'member_id', v_member_id);
+END;
+$$;
+
+-- 管理者用メンバー一覧取得 RPC（代表・副代表のみ実行可、token / password_hash は非公開）
+CREATE OR REPLACE FUNCTION public.get_admin_member_list()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_rows JSONB;
+BEGIN
+    IF NOT public.is_admin_member() THEN
+        RAISE EXCEPTION 'Forbidden: admin permission required';
+    END IF;
+
+    SELECT COALESCE(jsonb_agg(
+        jsonb_build_object(
+            'member_id', m.member_id,
+            'name', m.name,
+            'number', m.number,
+            'role', m.role,
+            'position', m.position,
+            'email', COALESCE(m.email, ''),
+            'phone', COALESCE(m.phone, ''),
+            'birthday', COALESCE(m.birthday, ''),
+            'avatar_url', COALESCE(m.avatar_url, ''),
+            'has_calendar_link', COALESCE(m.token, '') <> '',
+            'notification_type', COALESCE(m.notification_type, 'none'),
+            'is_past', COALESCE(m.is_past, FALSE),
+            'is_suspended', COALESCE(m.is_suspended, FALSE),
+            'member_type', COALESCE(m.member_type, 'REGULAR')
+        ) ORDER BY m.member_id
+    ), '[]'::jsonb)
+    INTO v_rows
+    FROM public.members m
+    WHERE COALESCE(m.member_type, 'REGULAR') <> 'SPECIAL'
+      AND m.member_id NOT IN ('MBR-SPECIAL-GUEST', 'MBR-SPECIAL-OG', 'MBR-SPECIAL-NONE')
+      AND m.name NOT IN ('助っ人', 'OG', 'なし');
+
+    RETURN v_rows;
+END;
+$$;
+
+-- 管理者用メンバー作成・更新 RPC（ロール階層をDB側でも強制）
+CREATE OR REPLACE FUNCTION public.admin_save_member(p_payload JSONB)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_actor_role TEXT;
+    v_actor_level INTEGER;
+    v_is_new BOOLEAN;
+    v_member_id VARCHAR(50);
+    v_orig_name TEXT;
+    v_name TEXT;
+    v_number TEXT;
+    v_role TEXT;
+    v_target_role_level INTEGER;
+    v_existing_role TEXT;
+    v_existing_level INTEGER;
+    v_position TEXT;
+    v_birthday TEXT;
+    v_phone TEXT;
+    v_email TEXT;
+    v_is_past BOOLEAN;
+    v_is_suspended BOOLEAN;
+    v_member_type VARCHAR(20);
+    v_max_num INTEGER := 0;
+    v_prev_is_past BOOLEAN := FALSE;
+    v_prev_is_suspended BOOLEAN := FALSE;
+BEGIN
+    IF NOT public.is_admin_member() THEN
+        RAISE EXCEPTION 'Forbidden: admin permission required';
+    END IF;
+
+    v_actor_role := public.current_member_role();
+    v_actor_level := CASE WHEN v_actor_role = '代表' THEN 2 WHEN v_actor_role = '副代表' THEN 1 ELSE 0 END;
+
+    v_is_new := COALESCE((p_payload->>'isNew')::boolean, FALSE);
+    v_member_id := NULLIF(TRIM(COALESCE(p_payload->>'memberId', '')), '');
+    v_orig_name := NULLIF(TRIM(COALESCE(p_payload->>'originalName', '')), '');
+    v_name := NULLIF(TRIM(COALESCE(p_payload->>'name', '')), '');
+    IF v_name IS NULL THEN
+        RAISE EXCEPTION '名前を入力してください。';
+    END IF;
+
+    v_number := NULLIF(TRIM(COALESCE(p_payload->>'number', '')), '');
+    v_role := NULLIF(TRIM(COALESCE(p_payload->>'role', '')), '');
+    IF v_role = '部員' THEN
+        v_role := 'メンバー';
+    END IF;
+    v_target_role_level := CASE
+        WHEN v_role = '代表' THEN 2
+        WHEN v_role IN ('副代表', '管理者', 'admin', 'ADMIN') THEN 1
+        ELSE 0
+    END;
+
+    IF v_target_role_level > v_actor_level THEN
+        RAISE EXCEPTION 'Forbidden: cannot assign role higher than your own';
+    END IF;
+
+    v_position := NULLIF(TRIM(COALESCE(p_payload->>'position', '')), '');
+    v_birthday := NULLIF(TRIM(COALESCE(p_payload->>'birthday', '')), '');
+    v_phone := NULLIF(TRIM(COALESCE(p_payload->>'phone', '')), '');
+    v_email := NULLIF(LOWER(TRIM(COALESCE(p_payload->>'email', ''))), '');
+    v_is_past := COALESCE((p_payload->>'isPast')::boolean, FALSE);
+    v_is_suspended := (NOT v_is_past) AND COALESCE((p_payload->>'isSuspended')::boolean, FALSE);
+    v_member_type := CASE WHEN v_is_past THEN 'PAST' ELSE 'REGULAR' END;
+
+    IF v_is_new THEN
+        SELECT COALESCE(MAX((substring(member_id from '^MBR-(\d+)$'))::integer), 0)
+        INTO v_max_num
+        FROM public.members
+        WHERE member_id ~ '^MBR-(\d+)$'
+          AND (substring(member_id from '^MBR-(\d+)$'))::integer < 900;
+
+        v_member_id := 'MBR-' || LPAD((v_max_num + 1)::text, 3, '0');
+
+        INSERT INTO public.members (
+            member_id, name, number, role, position, birthday, phone, email,
+            member_type, is_past, is_suspended, created_at, updated_at
+        ) VALUES (
+            v_member_id, v_name, v_number, v_role, v_position, v_birthday, v_phone, v_email,
+            v_member_type, v_is_past, v_is_suspended, NOW(), NOW()
+        );
+    ELSE
+        IF v_member_id IS NULL THEN
+            SELECT member_id INTO v_member_id
+            FROM public.members
+            WHERE name = COALESCE(v_orig_name, v_name)
+            LIMIT 1;
+        END IF;
+
+        IF v_member_id IS NULL THEN
+            RAISE EXCEPTION '対象メンバーが見つかりません。';
+        END IF;
+
+        SELECT role, COALESCE(is_past, FALSE), COALESCE(is_suspended, FALSE)
+        INTO v_existing_role, v_prev_is_past, v_prev_is_suspended
+        FROM public.members
+        WHERE member_id = v_member_id
+        LIMIT 1;
+
+        v_existing_level := CASE
+            WHEN TRIM(COALESCE(v_existing_role, '')) = '代表' THEN 2
+            WHEN TRIM(COALESCE(v_existing_role, '')) IN ('副代表', '管理者', 'admin', 'ADMIN') THEN 1
+            ELSE 0
+        END;
+
+        IF v_existing_level > v_actor_level THEN
+            RAISE EXCEPTION 'Forbidden: cannot edit member with higher role';
+        END IF;
+
+        UPDATE public.members
+        SET
+            name = v_name,
+            number = v_number,
+            role = v_role,
+            position = v_position,
+            birthday = v_birthday,
+            phone = v_phone,
+            email = v_email,
+            member_type = v_member_type,
+            is_past = v_is_past,
+            is_suspended = v_is_suspended,
+            updated_at = NOW()
+        WHERE member_id = v_member_id;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'success', TRUE,
+        'member_id', v_member_id,
+        'is_new', v_is_new,
+        'prev_is_past', v_prev_is_past,
+        'prev_is_suspended', v_prev_is_suspended
+    );
+END;
+$$;
+
+-- 管理者用 OB移動 RPC
+CREATE OR REPLACE FUNCTION public.admin_retire_member(p_member_id VARCHAR)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_actor_level INTEGER;
+    v_target_role TEXT;
+    v_target_level INTEGER;
+BEGIN
+    IF NOT public.is_admin_member() THEN
+        RAISE EXCEPTION 'Forbidden: admin permission required';
+    END IF;
+    IF p_member_id = public.current_member_id() THEN
+        RAISE EXCEPTION '自分自身をOBへ移動することはできません。';
+    END IF;
+
+    SELECT role INTO v_target_role FROM public.members WHERE member_id = p_member_id LIMIT 1;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION '対象メンバーが見つかりません。';
+    END IF;
+
+    v_actor_level := CASE WHEN public.current_member_role() = '代表' THEN 2 ELSE 1 END;
+    v_target_level := CASE
+        WHEN TRIM(COALESCE(v_target_role, '')) = '代表' THEN 2
+        WHEN TRIM(COALESCE(v_target_role, '')) IN ('副代表', '管理者', 'admin', 'ADMIN') THEN 1
+        ELSE 0
+    END;
+    IF v_target_level > v_actor_level THEN
+        RAISE EXCEPTION 'Forbidden: cannot retire member with higher role';
+    END IF;
+
+    UPDATE public.members
+    SET is_past = TRUE, member_type = 'PAST', is_suspended = FALSE, updated_at = NOW()
+    WHERE member_id = p_member_id;
+
+    RETURN jsonb_build_object('success', TRUE, 'member_id', p_member_id);
+END;
+$$;
+
+-- 管理者用 完全削除 RPC
+CREATE OR REPLACE FUNCTION public.admin_delete_member_permanently(p_member_id VARCHAR)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_actor_level INTEGER;
+    v_target_role TEXT;
+    v_target_level INTEGER;
+    v_auth_uid UUID;
+BEGIN
+    IF NOT public.is_admin_member() THEN
+        RAISE EXCEPTION 'Forbidden: admin permission required';
+    END IF;
+    IF p_member_id = public.current_member_id() THEN
+        RAISE EXCEPTION '自分自身を削除することはできません。';
+    END IF;
+
+    SELECT role, auth_user_id INTO v_target_role, v_auth_uid FROM public.members WHERE member_id = p_member_id LIMIT 1;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION '対象メンバーが見つかりません。';
+    END IF;
+
+    v_actor_level := CASE WHEN public.current_member_role() = '代表' THEN 2 ELSE 1 END;
+    v_target_level := CASE
+        WHEN TRIM(COALESCE(v_target_role, '')) = '代表' THEN 2
+        WHEN TRIM(COALESCE(v_target_role, '')) IN ('副代表', '管理者', 'admin', 'ADMIN') THEN 1
+        ELSE 0
+    END;
+    IF v_target_level > v_actor_level THEN
+        RAISE EXCEPTION 'Forbidden: cannot delete member with higher role';
+    END IF;
+
+    DELETE FROM public.members WHERE member_id = p_member_id;
+    IF v_auth_uid IS NOT NULL THEN
+        DELETE FROM auth.users WHERE id = v_auth_uid;
+    END IF;
+
+    RETURN jsonb_build_object('success', TRUE, 'member_id', p_member_id);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_my_member_profile() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.update_my_profile_settings(TEXT, BOOLEAN, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_admin_member_list() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_save_member(JSONB) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_retire_member(VARCHAR) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_delete_member_permanently(VARCHAR) FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION public.get_my_member_profile() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.update_my_profile_settings(TEXT, BOOLEAN, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_admin_member_list() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.admin_save_member(JSONB) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.admin_retire_member(VARCHAR) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.admin_delete_member_permanently(VARCHAR) TO authenticated, service_role;
+
+-- 既存の全開放ポリシー（Allow anon full access）を全テーブルから削除
 DO $$
 DECLARE
     tbl text;
@@ -274,9 +736,120 @@ BEGIN
         SELECT tablename FROM pg_tables WHERE schemaname = 'public'
     LOOP
         EXECUTE format('DROP POLICY IF EXISTS "Allow anon full access" ON public.%I', tbl);
-        EXECUTE format('CREATE POLICY "Allow anon full access" ON public.%I FOR ALL USING (true) WITH CHECK (true)', tbl);
     END LOOP;
 END $$;
+
+-- anon ロールの直接テーブル権限を完全剥奪
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon;
+
+-- members テーブルは非機微カラムのみ SELECT を許可（機微情報は RPC / service_role 経由）
+REVOKE ALL ON TABLE public.members FROM PUBLIC, anon, authenticated;
+GRANT SELECT (
+    member_id, name, number, role, position, avatar_url,
+    member_type, is_past, is_suspended, has_calendar_link,
+    linked_at, created_at, updated_at, auth_user_id
+) ON public.members TO authenticated;
+GRANT ALL ON TABLE public.members TO service_role;
+
+DROP POLICY IF EXISTS "Active members can view member directory" ON public.members;
+CREATE POLICY "Active members can view member directory" ON public.members
+    FOR SELECT TO authenticated
+    USING (public.is_active_member());
+
+-- チーム共同利用テーブル（現役メンバーのみ読み書き可）
+DO $$
+DECLARE
+    tbl text;
+BEGIN
+    FOREACH tbl IN ARRAY ARRAY[
+        'matches', 'score_logs', 'attendance', 'equipment_event_logs',
+        'bulletin_posts', 'bulletin_reads', 'bulletin_comments'
+    ]
+    LOOP
+        EXECUTE format('DROP POLICY IF EXISTS "Active members full access" ON public.%I', tbl);
+        EXECUTE format(
+            'CREATE POLICY "Active members full access" ON public.%I FOR ALL TO authenticated USING (public.is_active_member()) WITH CHECK (public.is_active_member())',
+            tbl
+        );
+    END LOOP;
+END $$;
+
+-- 管理者（代表・副代表）のみ編集可能なテーブル（閲覧は現役全員）
+DO $$
+DECLARE
+    tbl text;
+BEGIN
+    FOREACH tbl IN ARRAY ARRAY[
+        'equipment_master', 'equipment_items',
+        'annual_fee_settings', 'team_fee_payments',
+        'merchandise_orders', 'merchandise_order_items'
+    ]
+    LOOP
+        EXECUTE format('DROP POLICY IF EXISTS "Active members can read" ON public.%I', tbl);
+        EXECUTE format('DROP POLICY IF EXISTS "Admins can write" ON public.%I', tbl);
+        EXECUTE format(
+            'CREATE POLICY "Active members can read" ON public.%I FOR SELECT TO authenticated USING (public.is_active_member())',
+            tbl
+        );
+        EXECUTE format(
+            'CREATE POLICY "Admins can write" ON public.%I FOR ALL TO authenticated USING (public.is_admin_member()) WITH CHECK (public.is_admin_member())',
+            tbl
+        );
+    END LOOP;
+END $$;
+
+-- 通知ルール（閲覧は現役全員、変更は代表のみ）
+DROP POLICY IF EXISTS "Active members can read notification rules" ON public.notification_rules;
+CREATE POLICY "Active members can read notification rules" ON public.notification_rules
+    FOR SELECT TO authenticated USING (public.is_active_member());
+
+DROP POLICY IF EXISTS "Representative can manage notification rules" ON public.notification_rules;
+CREATE POLICY "Representative can manage notification rules" ON public.notification_rules
+    FOR ALL TO authenticated USING (public.is_representative()) WITH CHECK (public.is_representative());
+
+-- お知らせ（自分宛または全員宛のみ閲覧、発行は現役、管理操作は管理者）
+DROP POLICY IF EXISTS "Active members can read own announcements" ON public.announcements;
+CREATE POLICY "Active members can read own announcements" ON public.announcements
+    FOR SELECT TO authenticated
+    USING (public.is_active_member() AND (target_member_id IS NULL OR target_member_id = public.current_member_id()));
+
+DROP POLICY IF EXISTS "Active members can insert announcements" ON public.announcements;
+CREATE POLICY "Active members can insert announcements" ON public.announcements
+    FOR INSERT TO authenticated
+    WITH CHECK (public.is_active_member());
+
+DROP POLICY IF EXISTS "Admins can manage announcements" ON public.announcements;
+CREATE POLICY "Admins can manage announcements" ON public.announcements
+    FOR UPDATE TO authenticated
+    USING (public.is_admin_member()) WITH CHECK (public.is_admin_member());
+
+DROP POLICY IF EXISTS "Admins can delete announcements" ON public.announcements;
+CREATE POLICY "Admins can delete announcements" ON public.announcements
+    FOR DELETE TO authenticated
+    USING (public.is_admin_member());
+
+-- お知らせ既読（本人のレコードのみ操作可）
+DROP POLICY IF EXISTS "Members manage own announcement reads" ON public.announcement_reads;
+CREATE POLICY "Members manage own announcement reads" ON public.announcement_reads
+    FOR ALL TO authenticated
+    USING (public.is_active_member() AND member_id = public.current_member_id())
+    WITH CHECK (public.is_active_member() AND member_id = public.current_member_id());
+
+-- システムエラーログ（記録は現役全員、閲覧・削除は代表のみ）
+DROP POLICY IF EXISTS "Active members can insert error logs" ON public.system_error_logs;
+CREATE POLICY "Active members can insert error logs" ON public.system_error_logs
+    FOR INSERT TO authenticated
+    WITH CHECK (public.is_active_member());
+
+DROP POLICY IF EXISTS "Representative can manage error logs" ON public.system_error_logs;
+CREATE POLICY "Representative can manage error logs" ON public.system_error_logs
+    FOR ALL TO authenticated
+    USING (public.is_representative()) WITH CHECK (public.is_representative());
+
+-- リマインド送信履歴は service_role 専用
+REVOKE ALL ON TABLE public.reminder_dispatch_logs FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.reminder_dispatch_logs TO service_role;
 
 -- ==============================================================================
 -- プロフィール画像用ストレージバケット作成 (member-avatars)
@@ -285,9 +858,21 @@ INSERT INTO storage.buckets (id, name, public)
 VALUES ('member-avatars', 'member-avatars', true)
 ON CONFLICT (id) DO UPDATE SET public = true;
 
--- ストレージバケットへのパブリックアクセス許可ポリシー
+-- ストレージバケット: 画像閲覧のみ公開、アップロード・更新・削除は認証済み現役メンバー限定
 DROP POLICY IF EXISTS "Allow public avatar access" ON storage.objects;
-CREATE POLICY "Allow public avatar access" ON storage.objects FOR ALL USING (bucket_id = 'member-avatars') WITH CHECK (bucket_id = 'member-avatars');
+DROP POLICY IF EXISTS "Allow public avatar read" ON storage.objects;
+DROP POLICY IF EXISTS "Allow active member avatar insert" ON storage.objects;
+DROP POLICY IF EXISTS "Allow active member avatar update" ON storage.objects;
+DROP POLICY IF EXISTS "Allow active member avatar delete" ON storage.objects;
+
+CREATE POLICY "Allow public avatar read" ON storage.objects
+    FOR SELECT USING (bucket_id = 'member-avatars');
+CREATE POLICY "Allow active member avatar insert" ON storage.objects
+    FOR INSERT TO authenticated WITH CHECK (bucket_id = 'member-avatars' AND public.is_active_member());
+CREATE POLICY "Allow active member avatar update" ON storage.objects
+    FOR UPDATE TO authenticated USING (bucket_id = 'member-avatars' AND public.is_active_member()) WITH CHECK (bucket_id = 'member-avatars' AND public.is_active_member());
+CREATE POLICY "Allow active member avatar delete" ON storage.objects
+    FOR DELETE TO authenticated USING (bucket_id = 'member-avatars' AND public.is_active_member());
 
 
 -- ==============================================================================
@@ -364,7 +949,7 @@ CREATE TRIGGER trg_bulletin_posts_updated_at BEFORE UPDATE ON public.bulletin_po
 
 -- 3. 出欠・出席率のリアルタイム自動集計ビュー (深夜バッチ完全不要化)
 CREATE OR REPLACE VIEW public.view_player_attendance_stats AS
-SELECT 
+SELECT
     m.member_id,
     m.name AS member_name,
     m.number AS member_number,
@@ -375,11 +960,19 @@ SELECT
     COUNT(CASE WHEN a.status = 'yes' THEN 1 END) AS attended_events,
     COUNT(CASE WHEN a.status = 'no' THEN 1 END) AS absent_events,
     COUNT(CASE WHEN a.status = 'maybe' THEN 1 END) AS tentative_events,
-    CASE 
-        WHEN COUNT(a.event_id) > 0 THEN 
+    CASE
+        WHEN COUNT(a.event_id) > 0 THEN
             ROUND((COUNT(CASE WHEN a.status = 'yes' THEN 1 END)::numeric / COUNT(a.event_id)::numeric) * 100, 1)
         ELSE 0.0
-    END AS attendance_rate
+    END AS attendance_rate,
+    COUNT(CASE WHEN (a.category = '公式戦' OR a.event_title LIKE '%公式戦%' OR a.event_title LIKE '%都リーグ%' OR a.event_title LIKE '%選手権%' OR a.event_title LIKE '%カップ%') AND a.status = 'yes' THEN 1 END) AS attended_official,
+    COUNT(CASE WHEN a.category = '公式戦' OR a.event_title LIKE '%公式戦%' OR a.event_title LIKE '%都リーグ%' OR a.event_title LIKE '%選手権%' OR a.event_title LIKE '%カップ%' THEN 1 END) AS invited_official,
+    COUNT(CASE WHEN (a.category = 'TRM' OR a.event_title LIKE '%TRM%' OR a.event_title LIKE '%練習試合%' OR a.event_title LIKE '%vs%' OR a.event_title LIKE '%VS%') AND NOT (a.event_title LIKE '%公式戦%' OR a.event_title LIKE '%都リーグ%') AND a.status = 'yes' THEN 1 END) AS attended_trm,
+    COUNT(CASE WHEN (a.category = 'TRM' OR a.event_title LIKE '%TRM%' OR a.event_title LIKE '%練習試合%' OR a.event_title LIKE '%vs%' OR a.event_title LIKE '%VS%') AND NOT (a.event_title LIKE '%公式戦%' OR a.event_title LIKE '%都リーグ%') THEN 1 END) AS invited_trm,
+    COUNT(CASE WHEN (a.category = 'TR' OR a.event_title LIKE 'TR%' OR a.event_title LIKE '% TR' OR a.event_title LIKE '%トレーニング%' OR (a.event_title LIKE '%練習%' AND NOT a.event_title LIKE '%練習試合%')) AND a.status = 'yes' THEN 1 END) AS attended_tr,
+    COUNT(CASE WHEN a.category = 'TR' OR a.event_title LIKE 'TR%' OR a.event_title LIKE '% TR' OR a.event_title LIKE '%トレーニング%' OR (a.event_title LIKE '%練習%' AND NOT a.event_title LIKE '%練習試合%') THEN 1 END) AS invited_tr,
+    COUNT(CASE WHEN (a.category = 'その他' OR a.category = 'イベント') AND a.status = 'yes' THEN 1 END) AS attended_other,
+    COUNT(CASE WHEN a.category = 'その他' OR a.category = 'イベント' THEN 1 END) AS invited_other
 FROM public.members m
 LEFT JOIN public.attendance a ON m.member_id = a.member_id
 WHERE m.is_past = FALSE AND m.member_type = 'REGULAR'
@@ -411,6 +1004,13 @@ LEFT JOIN public.bulletin_reads r ON p.post_id = r.post_id
 LEFT JOIN public.bulletin_comments c ON p.post_id = c.post_id AND c.is_deleted = FALSE
 WHERE p.is_deleted = FALSE
 GROUP BY p.post_id, m.name, m.avatar_url;
+
+ALTER VIEW public.view_player_attendance_stats SET (security_invoker = true);
+ALTER VIEW public.view_bulletin_summary SET (security_invoker = true);
+REVOKE ALL ON public.view_player_attendance_stats FROM PUBLIC, anon;
+REVOKE ALL ON public.view_bulletin_summary FROM PUBLIC, anon;
+GRANT SELECT ON public.view_player_attendance_stats TO authenticated, service_role;
+GRANT SELECT ON public.view_bulletin_summary TO authenticated, service_role;
 
 -- ==============================================================================
 -- Google Places API 利用回数制限テーブル＆アトミック更新RPC（無料枠超過防止）
@@ -543,17 +1143,30 @@ ALTER TABLE public.team_fee_payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.merchandise_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.merchandise_order_items ENABLE ROW LEVEL SECURITY;
 
+-- 会計テーブルは閲覧のみ現役全員、更新は管理者（代表・副代表）のみ
 DROP POLICY IF EXISTS "Allow anon full access" ON public.annual_fee_settings;
-CREATE POLICY "Allow anon full access" ON public.annual_fee_settings FOR ALL USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Active members can read" ON public.annual_fee_settings;
+DROP POLICY IF EXISTS "Admins can write" ON public.annual_fee_settings;
+CREATE POLICY "Active members can read" ON public.annual_fee_settings FOR SELECT TO authenticated USING (public.is_active_member());
+CREATE POLICY "Admins can write" ON public.annual_fee_settings FOR ALL TO authenticated USING (public.is_admin_member()) WITH CHECK (public.is_admin_member());
 
 DROP POLICY IF EXISTS "Allow anon full access" ON public.team_fee_payments;
-CREATE POLICY "Allow anon full access" ON public.team_fee_payments FOR ALL USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Active members can read" ON public.team_fee_payments;
+DROP POLICY IF EXISTS "Admins can write" ON public.team_fee_payments;
+CREATE POLICY "Active members can read" ON public.team_fee_payments FOR SELECT TO authenticated USING (public.is_active_member());
+CREATE POLICY "Admins can write" ON public.team_fee_payments FOR ALL TO authenticated USING (public.is_admin_member()) WITH CHECK (public.is_admin_member());
 
 DROP POLICY IF EXISTS "Allow anon full access" ON public.merchandise_orders;
-CREATE POLICY "Allow anon full access" ON public.merchandise_orders FOR ALL USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Active members can read" ON public.merchandise_orders;
+DROP POLICY IF EXISTS "Admins can write" ON public.merchandise_orders;
+CREATE POLICY "Active members can read" ON public.merchandise_orders FOR SELECT TO authenticated USING (public.is_active_member());
+CREATE POLICY "Admins can write" ON public.merchandise_orders FOR ALL TO authenticated USING (public.is_admin_member()) WITH CHECK (public.is_admin_member());
 
 DROP POLICY IF EXISTS "Allow anon full access" ON public.merchandise_order_items;
-CREATE POLICY "Allow anon full access" ON public.merchandise_order_items FOR ALL USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Active members can read" ON public.merchandise_order_items;
+DROP POLICY IF EXISTS "Admins can write" ON public.merchandise_order_items;
+CREATE POLICY "Active members can read" ON public.merchandise_order_items FOR SELECT TO authenticated USING (public.is_active_member());
+CREATE POLICY "Admins can write" ON public.merchandise_order_items FOR ALL TO authenticated USING (public.is_admin_member()) WITH CHECK (public.is_admin_member());
 
 DROP TRIGGER IF EXISTS trg_annual_fee_settings_updated_at ON public.annual_fee_settings;
 CREATE TRIGGER trg_annual_fee_settings_updated_at BEFORE UPDATE ON public.annual_fee_settings FOR EACH ROW EXECUTE FUNCTION public.update_timestamp();

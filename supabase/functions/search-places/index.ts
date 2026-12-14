@@ -119,6 +119,33 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ success: false, error: "Method not allowed" }, 405);
   }
 
+  if (!supabaseAdmin) {
+    console.error("[search-places] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
+    return jsonResponse({ success: false, error: "Server configuration error" }, 500);
+  }
+
+  const authHeader = req.headers.get("authorization") || "";
+  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  if (!token) {
+    return jsonResponse({ success: false, error: "Unauthorized" }, 401);
+  }
+
+  const { data: userData, error: userErr } = await supabaseAdmin.auth.getUser(token);
+  if (userErr || !userData?.user) {
+    return jsonResponse({ success: false, error: "Invalid or expired session" }, 401);
+  }
+
+  const { data: memberRows, error: memErr } = await supabaseAdmin
+    .from("members")
+    .select("member_id")
+    .eq("auth_user_id", userData.user.id)
+    .eq("is_past", false)
+    .limit(1);
+
+  if (memErr || !memberRows || memberRows.length === 0) {
+    return jsonResponse({ success: false, error: "Forbidden: active member required" }, 403);
+  }
+
   try {
     const body = (await req.json().catch(() => ({}))) as AutocompleteRequestBody;
     if (body?.warmup) {

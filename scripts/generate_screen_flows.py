@@ -690,13 +690,13 @@ FLOW_DEFINITIONS = {
                 "flow_type": "write",
                 "badge_text": "ログインパスワード更新 (UPDATE)",
                 "arrow1_label": "PW更新送信",
-                "arrow2_label": "password_hash UPDATE",
+                "arrow2_label": "Auth updateUser",
                 "engine": "supabase",
                 "file_name": "js/main.js",
                 "func_name": "handlePasswordChange()",
                 "storage_type": "db",
-                "storage_name": "Supabase: members テーブル",
-                "storage_detail": "現在パスワード照合後、新しいパスワードのハッシュ値を直接更新",
+                "storage_name": "Supabase Auth (auth.users)",
+                "storage_detail": "現在パスワード再検証後、Supabase Auth 経由で新しいパスワード（6文字以上）へ更新",
                 "next_screen": "更新完了メッセージ表示"
             }
         ]

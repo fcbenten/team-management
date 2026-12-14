@@ -14,3 +14,6 @@ verify_jwt = false
 
 [functions.search-places]
 verify_jwt = false
+
+[functions.member-auth]
+verify_jwt = false

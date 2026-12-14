@@ -10,12 +10,90 @@
   function getClient() {
     if (!client) {
       if (typeof window.supabase !== 'undefined' && typeof window.supabase.createClient === 'function') {
-        client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: false
+          }
+        });
       } else {
         console.error('Supabase JS library is not loaded.');
       }
     }
     return client;
+  }
+
+  function formatMemberProfileToUser(p) {
+    if (!p || !p.member_id) return null;
+    const numVal = (p.number !== null && p.number !== undefined && p.number !== '' && !isNaN(p.number))
+      ? Number(p.number)
+      : 999;
+    return {
+      id: p.member_id,
+      memberId: p.member_id,
+      name: p.name || '',
+      number: numVal,
+      email: p.email || '',
+      role: p.role || '',
+      position: p.position || '',
+      avatarUrl: p.avatar_url || '',
+      hasCalendarLink: !!p.has_calendar_link,
+      notificationType: p.notification_type || 'none',
+      lineLinked: !!p.line_linked,
+      pushLinked: !!p.push_linked
+    };
+  }
+
+  function hasCachedAuthSession() {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.access_token) return true;
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  async function getAccessToken() {
+    const sb = getClient();
+    if (!sb || !sb.auth) return '';
+    try {
+      const { data } = await sb.auth.getSession();
+      return (data && data.session && data.session.access_token) || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  async function ensureActiveAuthSession() {
+    const sb = getClient();
+    if (!sb || !sb.auth) return null;
+    const token = await getAccessToken();
+    if (!token) return null;
+    try {
+      const { data: profile, error } = await sb.rpc('get_my_member_profile');
+      if (error || !profile || !profile.member_id) {
+        await sb.auth.signOut().catch(() => {});
+        return null;
+      }
+      return formatMemberProfileToUser(profile);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function signOutAuth() {
+    const sb = getClient();
+    if (!sb || !sb.auth) return;
+    try {
+      await sb.auth.signOut();
+    } catch (e) {}
   }
 
   // 2. ユーティリティ
@@ -462,7 +540,7 @@
    */
   async function fetchLatestEventsInBackground(idToMember, rawAttendance) {
     try {
-      const res = await fetch(`${GAS_ENDPOINT_URL}?action=getEvents`).then(r => r.json()).catch(() => null);
+      const res = await GasApi.getCalendarEvents().catch(() => null);
       if (res && res.success && Array.isArray(res.events)) {
         try { localStorage.setItem('fcb_cached_events', JSON.stringify(res.events)); } catch (e) { }
         const merged = mergeEventsWithAttendance(res.events, rawAttendance, idToMember);
@@ -767,6 +845,7 @@
 
       // 14テーブル＋ビューを並列一括フェッチ (Supabase のみ: 0.15〜0.25秒で即時完了)
       const [
+        resMyProfile,
         resMembers,
         resMatches,
         resScoreLogs,
@@ -783,7 +862,8 @@
         resOpenOrders,
         resOrderItems
       ] = await Promise.all([
-        sb.from('members').select('*').order('member_id'),
+        sb.rpc('get_my_member_profile'),
+        sb.from('members').select('member_id, name, number, role, position, avatar_url, member_type, is_past, is_suspended, has_calendar_link').order('member_id'),
         sb.from('matches').select('*').order('match_date', { ascending: false }),
         sb.from('score_logs').select('*'),
         sb.from('attendance').select('*'),
@@ -800,10 +880,14 @@
         sb.from('merchandise_order_items').select('item_id, order_id, member_id, amount, payment_status')
       ]);
 
+      const myProfile = (resMyProfile && !resMyProfile.error && resMyProfile.data) ? resMyProfile.data : null;
+      const formattedCurrentUser = formatMemberProfileToUser(myProfile);
+      const isCurrentAdmin = !!(myProfile && ['代表', '副代表', '管理者', 'admin'].includes(String(myProfile.role || '').trim()));
+
       const t1 = performance.now();
       console.log(`[Supabase] Parallel fetch completed in ${(t1 - t0).toFixed(1)} ms.`);
 
-      // メンバー辞書の作成
+      // メンバー辞書の作成（機微情報を含まない公開ディレクトリ項目のみ）
       const rawMembers = resMembers.data || [];
       const idToMember = {};
       const nameToMember = {};
@@ -827,16 +911,9 @@
           number: numVal !== null ? numVal : 999,
           role: m.role || '',
           position: m.position || '',
-          email: m.email || '',
-          phone: m.phone || '',
-          birthday: m.birthday || '',
           avatarUrl: m.avatar_url || '',
-          hasCalendarLink: !!m.token,
-          hasToken: !!m.token,
-          notificationType: m.notification_type || 'none',
-          lineUserId: m.line_user_id || '',
-          pushSubscription: m.push_subscription || '',
-          notifySettings: m.notify_settings ? (typeof m.notify_settings === 'string' ? JSON.parse(m.notify_settings) : m.notify_settings) : { emergency: true, attendance: true, bulletin: true },
+          hasCalendarLink: !!m.has_calendar_link,
+          hasToken: !!m.has_calendar_link,
           isPast: isPast,
           isSuspended: isSuspended,
           memberType: isSpecial ? 'SPECIAL' : (isPast ? 'PAST' : 'REGULAR')
@@ -845,16 +922,10 @@
         // 全レコードを逆引き用辞書には登録（試合ログや過去スタッツの選手名解決用）
         idToMember[m.member_id] = formatted;
         if (m.name) nameToMember[m.name] = formatted;
-        if (m.email) memberMap[m.email.toLowerCase()] = m.name;
         if (m.name && numVal !== null) {
           playerNumbers[m.name] = numVal;
           if (m.position) playerPositions[m.name] = m.position;
           playerAvatars[m.name] = m.avatar_url || '';
-        }
-
-        // 管理者用名簿（現役・休部・OBすべて、特殊枠のみ除外）
-        if (!isSpecial) {
-          adminRoster.push(formatted);
         }
 
         // 通常の名簿一覧（roster）には正規の現役メンバー（休部中の部員も含む！くくりは現役）
@@ -862,6 +933,15 @@
           roster.push(formatted);
         }
       });
+
+      if (isCurrentAdmin) {
+        try {
+          const adminListRes = await SupabaseService.getAdminMemberList();
+          if (adminListRes && adminListRes.success && Array.isArray(adminListRes.roster)) {
+            adminRoster.push(...adminListRes.roster);
+          }
+        } catch (e) { }
+      }
       window.nameToMember = nameToMember;
 
       // 試合記録 & 得点詳細の組み立て
@@ -1033,7 +1113,11 @@
       }, 50);
 
       try {
-        localStorage.setItem('fcb_cached_admin_roster', JSON.stringify(adminRoster));
+        if (adminRoster.length > 0) {
+          localStorage.setItem('fcb_cached_admin_roster', JSON.stringify(adminRoster));
+        } else {
+          localStorage.removeItem('fcb_cached_admin_roster');
+        }
       } catch (e) { }
 
       const accountingAlertsData = {
@@ -1047,6 +1131,7 @@
       // 最終返却ペイロード (既存フロントエンドがそのまま受け取れる完全互換構造)
       return {
         success: true,
+        currentUser: formattedCurrentUser,
         roster: roster,
         adminRoster: adminRoster,
         adminMemberList: adminRoster,
@@ -1385,17 +1470,21 @@
         }
       }
 
-      if (sb && (searchEmail || searchName)) {
+      if (sb) {
         try {
-          const { data: rows } = await sb.from('members').select('member_id, name, email').eq('is_past', false);
-          if (Array.isArray(rows)) {
-            const hit = rows.find(m =>
-              (searchEmail && m.email && String(m.email).trim().toLowerCase() === searchEmail) ||
-              (searchName && m.name && String(m.name).replace(/[\s\u3000]+/g, '').trim() === searchName)
-            );
-            if (hit && hit.member_id) {
-              if (window.currentUser) window.currentUser.memberId = hit.member_id;
-              return String(hit.member_id);
+          const { data: profile } = await sb.rpc('get_my_member_profile');
+          if (profile && profile.member_id) {
+            if (window.currentUser) window.currentUser.memberId = profile.member_id;
+            return String(profile.member_id);
+          }
+          if (searchName) {
+            const { data: rows } = await sb.from('members').select('member_id, name').eq('is_past', false);
+            if (Array.isArray(rows)) {
+              const hit = rows.find(m => m.name && String(m.name).replace(/[\s\u3000]+/g, '').trim() === searchName);
+              if (hit && hit.member_id) {
+                if (window.currentUser) window.currentUser.memberId = hit.member_id;
+                return String(hit.member_id);
+              }
             }
           }
         } catch (_e) {}
@@ -1799,18 +1888,12 @@
       if (!base64Data) throw new Error('画像データが指定されていません。');
 
       const u = window.currentUser || {};
-      const targetName = (userName || u.name || '').trim();
-      const targetEmail = (u.email || '').trim().toLowerCase();
       let memberId = (u.memberId || u.id || '').trim();
 
       if (!memberId) {
-        let findQ = sb.from('members').select('member_id');
-        if (targetEmail) findQ = findQ.eq('email', targetEmail);
-        else if (targetName) findQ = findQ.eq('name', targetName);
-        else throw new Error('対象ユーザーを特定できません。');
-        const { data: foundRows, error: findErr } = await findQ.limit(1);
-        if (findErr) throw findErr;
-        memberId = foundRows && foundRows[0] ? foundRows[0].member_id : '';
+        const { data: profile, error: profErr } = await sb.rpc('get_my_member_profile');
+        if (profErr) throw profErr;
+        memberId = profile && profile.member_id ? profile.member_id : '';
       }
       if (!memberId) throw new Error('メンバーIDを取得できませんでした。');
 
@@ -1836,10 +1919,9 @@
         : `${SUPABASE_URL}/storage/v1/object/public/member-avatars/${filePath}`;
       const avatarUrl = `${basePublicUrl}?t=${Date.now()}`;
 
-      const { error: updateErr } = await sb
-        .from('members')
-        .update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() })
-        .eq('member_id', memberId);
+      const { error: updateErr } = await sb.rpc('update_my_profile_settings', {
+        p_avatar_url: avatarUrl
+      });
       if (updateErr) throw updateErr;
 
       return { success: true, avatarUrl: avatarUrl };
@@ -1852,20 +1934,9 @@
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
-      const u = window.currentUser || {};
-      const targetName = (userName || u.name || '').trim();
-      const targetEmail = (u.email || '').trim().toLowerCase();
-
-      let query = sb.from('members').update({ avatar_url: null, updated_at: new Date().toISOString() });
-      if (targetEmail) {
-        query = query.eq('email', targetEmail);
-      } else if (targetName) {
-        query = query.eq('name', targetName);
-      } else {
-        throw new Error('対象ユーザーを特定できません。');
-      }
-
-      const { error } = await query;
+      const { error } = await sb.rpc('update_my_profile_settings', {
+        p_clear_avatar: true
+      });
       if (error) throw error;
       return { success: true };
     },
@@ -1877,26 +1948,9 @@
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
-      const u = window.currentUser || {};
-      const memberId = (u.id || u.memberId || '').trim();
-      const targetEmail = (userEmail || u.email || '').trim().toLowerCase();
-      const targetName = (userName || u.name || '').trim();
-
-      let query = sb.from('members').select('member_id, notification_type, line_user_id, push_subscription, notify_settings');
-      if (memberId) {
-        query = query.eq('member_id', memberId);
-      } else if (targetEmail) {
-        query = query.eq('email', targetEmail);
-      } else if (targetName) {
-        query = query.eq('name', targetName);
-      } else {
-        throw new Error('対象ユーザーを特定できません。');
-      }
-
-      const { data, error } = await query.limit(1);
+      const { data: row, error } = await sb.rpc('get_my_member_profile');
       if (error) throw error;
-      const row = (data && data[0]) || null;
-      if (!row) throw new Error('メンバー情報が見つかりません。');
+      if (!row || !row.member_id) throw new Error('メンバー情報が見つかりません。');
 
       let parsed = {};
       if (row.notify_settings) {
@@ -1908,8 +1962,8 @@
         success: true,
         settings: {
           notificationType: row.notification_type || 'none',
-          lineLinked: !!(row.line_user_id && String(row.line_user_id).trim()),
-          pushLinked: !!(row.push_subscription && String(row.push_subscription).trim()),
+          lineLinked: !!row.line_linked,
+          pushLinked: !!row.push_linked,
           linkCode: hasValidCode ? parsed.linkCode : '',
           linkCodeExpiresAt: hasValidCode ? Number(parsed.linkCodeExpiresAt) : 0,
           notifySettings: {
@@ -1929,13 +1983,9 @@
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
-      const u = window.currentUser || {};
-      const targetEmail = (userEmail || u.email || '').trim().toLowerCase();
-      const targetName = (userName || u.name || '').trim();
-
       let existingParsed = {};
       try {
-        const curRes = await this.getNotificationSettings(targetName, targetEmail);
+        const curRes = await this.getNotificationSettings(userName, userEmail);
         if (curRes && curRes.settings && curRes.settings.linkCode) {
           existingParsed.linkCode = curRes.settings.linkCode;
           existingParsed.linkCodeExpiresAt = curRes.settings.linkCodeExpiresAt;
@@ -1947,24 +1997,13 @@
         ...(payload.settings || payload.notifySettings || {})
       };
 
-      const updateObj = {
-        notification_type: payload.type || payload.notificationType || 'none',
-        notify_settings: JSON.stringify(mergedSettings),
-        updated_at: new Date().toISOString()
-      };
-      if (payload.lineUserId !== undefined) updateObj.line_user_id = payload.lineUserId;
-      if (payload.pushSubscription !== undefined) updateObj.push_subscription = payload.pushSubscription;
-
-      let query = sb.from('members').update(updateObj);
-      if (targetEmail) {
-        query = query.eq('email', targetEmail);
-      } else if (targetName) {
-        query = query.eq('name', targetName);
-      } else {
-        throw new Error('対象ユーザーを特定できません。');
-      }
-
-      const { error } = await query;
+      const { error } = await sb.rpc('update_my_profile_settings', {
+        p_notification_type: payload.type || payload.notificationType || 'none',
+        p_notify_settings: JSON.stringify(mergedSettings),
+        p_push_subscription: payload.pushSubscription !== undefined ? (payload.pushSubscription || null) : null,
+        p_clear_push: payload.pushSubscription === null,
+        p_unlink_line: payload.lineUserId === null
+      });
       if (error) throw error;
       return { success: true, message: '通知設定を保存しました' };
     },
@@ -1976,27 +2015,10 @@
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
-      const u = window.currentUser || {};
-      const memberId = (u.id || u.memberId || '').trim();
-      const targetEmail = (userEmail || u.email || '').trim().toLowerCase();
-      const targetName = (userName || u.name || '').trim();
-
-      let query = sb.from('members').update({
-        push_subscription: subscriptionJson || null,
-        updated_at: new Date().toISOString()
+      const { error } = await sb.rpc('update_my_profile_settings', {
+        p_push_subscription: subscriptionJson || null,
+        p_clear_push: !subscriptionJson
       });
-
-      if (memberId) {
-        query = query.eq('member_id', memberId);
-      } else if (targetEmail) {
-        query = query.eq('email', targetEmail);
-      } else if (targetName) {
-        query = query.eq('name', targetName);
-      } else {
-        return { success: false, skipped: true, reason: 'ログイン中のメンバーを特定できません。' };
-      }
-
-      const { error } = await query;
       if (error) throw error;
       return { success: true };
     },
@@ -2298,13 +2320,10 @@
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
-      const { data: rawMembers, error } = await sb.from('members').select('*').order('member_id');
+      const { data: rawMembers, error } = await sb.rpc('get_admin_member_list');
       if (error) throw error;
 
-      const adminRoster = (rawMembers || []).filter(m => {
-        const isSpecial = (m.member_type === 'SPECIAL' || ['MBR-SPECIAL-GUEST', 'MBR-SPECIAL-OG', 'MBR-SPECIAL-NONE'].includes(m.member_id) || ['助っ人', 'OG', 'なし'].includes(m.name));
-        return !isSpecial;
-      }).map(m => {
+      const adminRoster = (Array.isArray(rawMembers) ? rawMembers : []).map(m => {
         const numVal = (m.number !== null && m.number !== '' && !isNaN(m.number)) ? Number(m.number) : null;
         const isPast = !!m.is_past || m.member_type === 'PAST';
         const isSuspended = !isPast && (!!m.is_suspended || m.member_type === 'SUSPENDED');
@@ -2319,8 +2338,8 @@
           phone: m.phone || '',
           birthday: m.birthday || '',
           avatarUrl: m.avatar_url || '',
-          hasCalendarLink: !!m.token,
-          hasToken: !!m.token,
+          hasCalendarLink: !!m.has_calendar_link,
+          hasToken: !!m.has_calendar_link,
           notificationType: m.notification_type || 'none',
           isPast: isPast,
           isSuspended: isSuspended,
@@ -2336,7 +2355,7 @@
     },
 
     /**
-     * メンバー新規登録・編集 (Supabase Direct: 0.1秒, 非同期GAS同期)
+     * メンバー新規登録・編集 (Supabase RPC: ロール検証をDB側でも強制)
      */
     async saveMember(payload, actorEmail, actorName) {
       const sb = getClient();
@@ -2353,116 +2372,18 @@
       const email = payload.email ? String(payload.email).trim().toLowerCase() : null;
       const isPast = !!payload.isPast;
       const isSuspended = !isPast && !!payload.isSuspended;
-      const memberType = isPast ? 'PAST' : 'REGULAR';
 
       let memberId = payload.memberId || null;
 
-      if (isNew) {
-        // 新規メンバーID自動採番 (既存最大番号を走査)
-        const { data: allMems } = await sb.from('members').select('member_id');
-        let maxNum = 0;
-        (allMems || []).forEach(m => {
-          const match = String(m.member_id || '').match(/^MBR-(\d+)$/);
-          if (match) {
-            const n = parseInt(match[1], 10);
-            if (n > maxNum && n < 900) maxNum = n;
-          }
-        });
-        memberId = 'MBR-' + String(maxNum + 1).padStart(3, '0');
-
-        const { error: insErr } = await sb.from('members').insert({
-          member_id: memberId,
-          name: targetName,
-          number: numberVal !== null ? String(numberVal) : null,
-          role: role,
-          position: position,
-          birthday: birthday,
-          phone: phone,
-          email: email,
-          member_type: memberType,
-          is_past: isPast,
-          is_suspended: isSuspended,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        });
-        if (insErr) throw insErr;
-        console.log(`⚡ [Supabase] New member created: ${memberId} (${targetName}) [suspended: ${isSuspended}]`);
-
-        // 新規加入時は当年1月〜前月までを自動で「対象外 (NA)」に設定
-        if (!isPast) {
-          const now = new Date();
-          const curYear = now.getFullYear();
-          const curMonth = now.getMonth() + 1;
-          const nowIso = new Date().toISOString();
-          const naRecords = [];
-
-          for (let mo = 1; mo < curMonth; mo++) {
-            naRecords.push({
-              payment_id: `FEE-${curYear}-${memberId}-M${String(mo).padStart(2, '0')}`,
-              fiscal_year: curYear,
-              member_id: memberId,
-              fee_type: 'MONTHLY',
-              fee_month: mo,
-              status: 'NA',
-              is_lump_sum: false,
-              paid_date: null,
-              notes: '途中加入のため対象外',
-              updated_by_member_id: null,
-              updated_at: nowIso
-            });
-          }
-          if (isSuspended) {
-            for (let mo = curMonth; mo <= 12; mo++) {
-              naRecords.push({
-                payment_id: `FEE-${curYear}-${memberId}-M${String(mo).padStart(2, '0')}`,
-                fiscal_year: curYear,
-                member_id: memberId,
-                fee_type: 'MONTHLY',
-                fee_month: mo,
-                status: 'NA',
-                is_lump_sum: false,
-                paid_date: null,
-                notes: '休部により対象外',
-                updated_by_member_id: null,
-                updated_at: nowIso
-              });
-            }
-          }
-          if (naRecords.length > 0) {
-            const { error: naErr } = await sb
-              .from('team_fee_payments')
-              .upsert(naRecords, { onConflict: 'fiscal_year,member_id,fee_type,fee_month' });
-            if (naErr) console.warn('新規メンバー加入前月の対象外自動設定に失敗:', naErr);
-          }
-        }
-      } else {
-        // 既存メンバー更新（休部・退団切替検知のため変更前ステータスも取得）
-        let prevIsSuspended = false;
+      if (!isNew) {
         let prevIsPast = false;
-        if (!memberId) {
-          const { data: foundMem } = await sb
-            .from('members')
-            .select('member_id, is_past, is_suspended, member_type')
-            .eq('name', origName || targetName)
-            .limit(1);
-          if (foundMem && foundMem.length > 0) {
-            memberId = foundMem[0].member_id;
-            prevIsPast = !!foundMem[0].is_past || foundMem[0].member_type === 'PAST';
-            prevIsSuspended = !prevIsPast && (!!foundMem[0].is_suspended || foundMem[0].member_type === 'SUSPENDED');
-          }
-        } else {
-          const { data: foundMem } = await sb
-            .from('members')
-            .select('member_id, is_past, is_suspended, member_type')
-            .eq('member_id', memberId)
-            .limit(1);
-          if (foundMem && foundMem.length > 0) {
-            prevIsPast = !!foundMem[0].is_past || foundMem[0].member_type === 'PAST';
-            prevIsSuspended = !prevIsPast && (!!foundMem[0].is_suspended || foundMem[0].member_type === 'SUSPENDED');
-          }
+        let findQ = sb.from('members').select('member_id, is_past, is_suspended, member_type');
+        findQ = memberId ? findQ.eq('member_id', memberId) : findQ.eq('name', origName || targetName);
+        const { data: foundMem } = await findQ.limit(1);
+        if (foundMem && foundMem.length > 0) {
+          memberId = foundMem[0].member_id;
+          prevIsPast = !!foundMem[0].is_past || foundMem[0].member_type === 'PAST';
         }
-
-        // 退団 (OB) への変更時: 未返金の活動費または所持備品がある場合はブロック
         if (!prevIsPast && isPast && memberId) {
           const blockers = await this.checkMemberRetirementBlockers(memberId);
           if (blockers.hasBlocker) {
@@ -2474,34 +2395,78 @@
             };
           }
         }
+      }
 
-        const updateRecord = {
+      const { data: rpcRes, error: rpcErr } = await sb.rpc('admin_save_member', {
+        p_payload: {
+          isNew,
+          memberId,
+          originalName: origName,
           name: targetName,
           number: numberVal !== null ? String(numberVal) : null,
-          role: role,
-          position: position,
-          birthday: birthday,
-          phone: phone,
-          email: email,
-          member_type: memberType,
-          is_past: isPast,
-          is_suspended: isSuspended,
-          updated_at: new Date().toISOString()
-        };
-
-        if (memberId) {
-          const { error: updErr } = await sb.from('members').update(updateRecord).eq('member_id', memberId);
-          if (updErr) throw updErr;
-          console.log(`⚡ [Supabase] Member updated: ${memberId} (${targetName}) [suspended: ${isSuspended}]`);
-        } else {
-          const { error: updErr2 } = await sb.from('members').update(updateRecord).eq('name', origName || targetName);
-          if (updErr2) throw updErr2;
-          console.log(`⚡ [Supabase] Member updated by name: ${origName || targetName} [suspended: ${isSuspended}]`);
+          role,
+          position,
+          birthday,
+          phone,
+          email,
+          isPast,
+          isSuspended
         }
+      });
+      if (rpcErr) throw rpcErr;
 
-        // 現役 → 休部 に変更された場合、当年の残月を自動で「対象外」または「要返金（支払済の場合）」へ更新
+      memberId = (rpcRes && rpcRes.member_id) || memberId;
+      const prevIsPast = !!(rpcRes && rpcRes.prev_is_past);
+      const prevIsSuspended = !!(rpcRes && rpcRes.prev_is_suspended);
+
+      if (isNew && !isPast && memberId) {
+        const now = new Date();
+        const curYear = now.getFullYear();
+        const curMonth = now.getMonth() + 1;
+        const nowIso = new Date().toISOString();
+        const naRecords = [];
+
+        for (let mo = 1; mo < curMonth; mo++) {
+          naRecords.push({
+            payment_id: `FEE-${curYear}-${memberId}-M${String(mo).padStart(2, '0')}`,
+            fiscal_year: curYear,
+            member_id: memberId,
+            fee_type: 'MONTHLY',
+            fee_month: mo,
+            status: 'NA',
+            is_lump_sum: false,
+            paid_date: null,
+            notes: '途中加入のため対象外',
+            updated_by_member_id: null,
+            updated_at: nowIso
+          });
+        }
+        if (isSuspended) {
+          for (let mo = curMonth; mo <= 12; mo++) {
+            naRecords.push({
+              payment_id: `FEE-${curYear}-${memberId}-M${String(mo).padStart(2, '0')}`,
+              fiscal_year: curYear,
+              member_id: memberId,
+              fee_type: 'MONTHLY',
+              fee_month: mo,
+              status: 'NA',
+              is_lump_sum: false,
+              paid_date: null,
+              notes: '休部により対象外',
+              updated_by_member_id: null,
+              updated_at: nowIso
+            });
+          }
+        }
+        if (naRecords.length > 0) {
+          const { error: naErr } = await sb
+            .from('team_fee_payments')
+            .upsert(naRecords, { onConflict: 'fiscal_year,member_id,fee_type,fee_month' });
+          if (naErr) console.warn('新規メンバー加入前月の対象外自動設定に失敗:', naErr);
+        }
+      } else if (!isNew && memberId) {
         var suspendedFeeSync = null;
-        if (!prevIsSuspended && isSuspended && memberId) {
+        if (!prevIsSuspended && isSuspended) {
           const now = new Date();
           const curYear = now.getFullYear();
           const curMonth = now.getMonth() + 1;
@@ -2563,9 +2528,7 @@
               const { error: syncErr } = await sb
                 .from('team_fee_payments')
                 .upsert(upsertRecords, { onConflict: 'fiscal_year,member_id,fee_type,fee_month' });
-              if (syncErr) {
-                console.warn('休部変更時の残月会計自動更新に失敗:', syncErr);
-              } else {
+              if (!syncErr) {
                 suspendedFeeSync = {
                   year: curYear,
                   startMonth: curMonth,
@@ -2577,8 +2540,7 @@
           }
         }
 
-        // 退団 (OB) 確定時: 当年の未払残月を自動で「対象外 (NA)」へ整理
-        if (!prevIsPast && isPast && memberId) {
+        if (!prevIsPast && isPast) {
           const now = new Date();
           const curYear = now.getFullYear();
           const curMonth = now.getMonth() + 1;
@@ -2622,7 +2584,6 @@
         }
       }
 
-      // 最新の管理者名簿を取得して即返却
       const latestRosterRes = await this.getAdminMemberList();
       return {
         success: true,
@@ -2748,7 +2709,6 @@
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
       const targetName = String(target.name || '').trim();
-      const targetEmail = String(target.email || '').trim().toLowerCase();
       let targetId = target.memberId || target.id || null;
 
       if (!targetId && targetName) {
@@ -2763,28 +2723,11 @@
         }
       }
 
-      // member_id を特定して is_past = true, member_type = 'PAST', is_suspended = false に更新
-      if (targetId) {
-        const { error } = await sb.from('members').update({
-          is_past: true,
-          member_type: 'PAST',
-          is_suspended: false,
-          updated_at: new Date().toISOString()
-        }).eq('member_id', targetId);
-        if (error) throw error;
-      } else {
-        const { error } = await sb.from('members').update({
-          is_past: true,
-          member_type: 'PAST',
-          is_suspended: false,
-          updated_at: new Date().toISOString()
-        }).eq('name', targetName);
-        if (error) throw error;
-      }
+      const { error } = await sb.rpc('admin_retire_member', { p_member_id: targetId });
+      if (error) throw error;
 
       console.log(`⚡ [Supabase] Member marked as PAST/OB: ${targetName}`);
 
-      // 最新の管理者名簿を取得して返却
       const latestRosterRes = await this.getAdminMemberList();
       return {
         success: true,
@@ -2794,7 +2737,7 @@
     },
 
     /**
-     * メンバー完全データ削除 (個人情報・連絡先等の完全消去) (Supabase Direct: 0.1秒)
+     * メンバー完全データ削除 (個人情報・連絡先等の完全消去) (Supabase RPC)
      * ※活動記録（試合・得点・MOM等）は外部結合で維持され、選手名は「不明」としてフォールバック表示
      */
     async deleteMemberPermanently(target, actorEmail, actorName) {
@@ -2802,7 +2745,6 @@
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
       const targetName = String(target.name || '').trim();
-      const targetEmail = String(target.email || '').trim().toLowerCase();
       let targetId = target.memberId || target.id || null;
 
       if (!targetId && targetName) {
@@ -2822,18 +2764,8 @@
         }
       }
 
-      // members テーブルから完全削除 (個人情報・電話番号・メールアドレス等の完全消去)
-      // ※ score_logs, matches は ON DELETE SET NULL により得点記録・試合結果は消えずに保持されます
-      if (targetId) {
-        const { error } = await sb.from('members').delete().eq('member_id', targetId);
-        if (error) throw error;
-      } else if (targetEmail) {
-        const { error } = await sb.from('members').delete().eq('email', targetEmail);
-        if (error) throw error;
-      } else {
-        const { error } = await sb.from('members').delete().eq('name', targetName);
-        if (error) throw error;
-      }
+      const { error } = await sb.rpc('admin_delete_member_permanently', { p_member_id: targetId });
+      if (error) throw error;
 
       const latestRosterRes = await this.getAdminMemberList();
       return {
@@ -2844,7 +2776,7 @@
     },
 
     /**
-     * ログイン画面用の部員リスト取得 (Supabase Direct: 0.1秒)
+     * 画面用部員リスト取得 (機微情報を含まない公開項目のみ)
      * @returns {Promise<Array>}
      */
     async getMemberListForLogin() {
@@ -2853,7 +2785,7 @@
 
       const { data, error } = await sb
         .from('members')
-        .select('number, name, email, role, position, token, is_past')
+        .select('number, name, role, position, has_calendar_link, is_past')
         .eq('is_past', false)
         .order('number', { ascending: true, nullsFirst: false });
 
@@ -2862,16 +2794,15 @@
       return (data || []).map(m => ({
         number: m.number ? Number(m.number) : 999,
         name: m.name,
-        email: m.email || '',
         role: m.role || '',
         position: m.position || '',
-        hasCalendarLink: !!m.token
+        hasCalendarLink: !!m.has_calendar_link
       }));
     },
 
     /**
-     * ログイン認証処理 (Supabase Direct: 0.1秒)
-     * @param {string} identifier メールアドレスまたは選手名
+     * ログイン認証処理 (Supabase Auth JWT セッション発行)
+     * @param {string} identifier メールアドレス
      * @param {string} password パスワード
      * @returns {Promise<{success: boolean, user?: Object, error?: string}>}
      */
@@ -2879,191 +2810,79 @@
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
-      const cleanId = String(identifier || '').trim().toLowerCase();
-      const cleanIdNoSpace = cleanId.replace(/[\s\u3000]+/g, '').replace(/^#\d+/, '');
+      const cleanEmail = String(identifier || '').trim().toLowerCase();
       const inputPw = String(password || '').trim();
 
-      if (!cleanId || !inputPw) {
-        return { success: false, error: 'メールアドレスまたは選手名、およびパスワードを入力してください。' };
+      if (!cleanEmail || !cleanEmail.includes('@') || !inputPw) {
+        return { success: false, error: 'Gmailアドレスとパスワードを入力してください。' };
       }
 
-      // members テーブルから全部員を取得（高々数十名、インメモリで確実かつ柔軟に照合）
-      const { data: members, error } = await sb
-        .from('members')
-        .select('*')
-        .eq('is_past', false);
+      const { data: authData, error: authErr } = await sb.auth.signInWithPassword({
+        email: cleanEmail,
+        password: inputPw
+      });
 
-      if (error) throw error;
-
-      let member = null;
-      if (members && members.length > 0) {
-        member = members.find(m => {
-          const mEmail = String(m.email || '').trim().toLowerCase();
-          const mNameClean = String(m.name || '').replace(/[\s\u3000]+/g, '').toLowerCase().replace(/^#\d+/, '');
-          if (cleanId.includes('@')) {
-            return mEmail === cleanId;
-          }
-          return mNameClean === cleanIdNoSpace || (mEmail && mEmail === cleanId);
-        });
+      if (authErr || !authData || !authData.session) {
+        return {
+          success: false,
+          error: 'メールアドレスまたはパスワードが正しくありません。未設定または再設定が必要な場合は「初めての方はこちら（新規登録・連携）」から設定してください。'
+        };
       }
 
-      if (!member) {
-        return { success: false, error: 'メールアドレスまたはパスワードが正しくありません。' };
+      const { data: profile, error: profErr } = await sb.rpc('get_my_member_profile');
+      if (profErr || !profile || !profile.member_id) {
+        await sb.auth.signOut().catch(() => {});
+        return {
+          success: false,
+          error: '現役部員の名簿と紐づいていないためログインできません。管理者にお問い合わせください。'
+        };
       }
-
-      // パスワード照合
-      const hashedInput = await (async function (str) {
-        try {
-          const buf = new TextEncoder().encode(str);
-          const hash = await crypto.subtle.digest('SHA-256', buf);
-          return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
-        } catch (e) {
-          return str;
-        }
-      })(inputPw);
-
-      const dbHash = String(member.password_hash || '').trim();
-      let isMatch = false;
-
-      if (dbHash) {
-        // 平文照合または SHA-256 ハッシュ照合
-        if (dbHash === inputPw || dbHash.toLowerCase() === hashedInput.toLowerCase()) {
-          isMatch = true;
-        }
-      } else {
-        // Supabase に password_hash が未設定の場合（初期移行時）:
-        // GAS の apiLoginUser に照合をフォールバックし、成功したら Supabase へ自動同期
-        try {
-          const gasRes = await fetch(GAS_ENDPOINT_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ functionName: 'apiLoginUser', args: [cleanId, inputPw] })
-          }).then(r => r.json());
-
-          if (gasRes && gasRes.success && gasRes.data && gasRes.data.success) {
-            isMatch = true;
-            // 次回から 0.1s Direct ログインできるようパスワードを Supabase に自動保存
-            try {
-              await sb.from('members').update({ password_hash: inputPw }).eq('member_id', member.member_id);
-              console.log('⚡ [AuthMigration] Successfully migrated password to Supabase Direct for', member.name);
-            } catch (migErr) {
-              console.warn('[AuthMigration] Password save warning:', migErr);
-            }
-          }
-        } catch (gasErr) {
-          console.warn('[apiLoginUser] GAS fallback error:', gasErr);
-        }
-      }
-
-      if (!isMatch) {
-        return { success: false, error: 'メールアドレスまたはパスワードが正しくありません。' };
-      }
-
-      const user = {
-        memberId: member.member_id,
-        name: member.name,
-        number: member.number ? Number(member.number) : 999,
-        email: member.email || '',
-        role: member.role || '',
-        position: member.position || '',
-        avatarUrl: member.avatar_url || '',
-        hasCalendarLink: !!member.token
-      };
 
       return {
         success: true,
-        user: user
+        user: formatMemberProfileToUser(profile)
       };
     },
 
     /**
-     * パスワード変更処理 (Supabase Direct: 0.1秒)
+     * パスワード変更処理 (Supabase Auth)
      * @param {string} identifier メールアドレスまたは選手名
      * @param {string} oldPassword 現在のパスワード
-     * @param {string} newPassword 新しいパスワード
+     * @param {string} newPassword 新しいパスワード（6文字以上）
      * @returns {Promise<{success: boolean, message?: string, error?: string}>}
      */
     async changePassword(identifier, oldPassword, newPassword) {
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
-      const cleanId = String(identifier || '').trim().toLowerCase();
-      const cleanIdNoSpace = cleanId.replace(/[\s\u3000]+/g, '').replace(/^#\d+/, '');
       const inputOldPw = String(oldPassword || '').trim();
       const inputNewPw = String(newPassword || '').trim();
 
-      if (!inputNewPw || inputNewPw.length < 4) {
-        return { success: false, error: '新しいパスワードは4文字以上で設定してください。' };
+      if (!inputNewPw || inputNewPw.length < 6) {
+        return { success: false, error: '新しいパスワードは6文字以上で設定してください。' };
       }
 
-      const { data: members, error } = await sb
-        .from('members')
-        .select('*')
-        .eq('is_past', false);
+      const { data: userRes, error: uErr } = await sb.auth.getUser();
+      const authEmail = (userRes && userRes.user && userRes.user.email)
+        ? String(userRes.user.email).trim().toLowerCase()
+        : String((window.currentUser && window.currentUser.email) || '').trim().toLowerCase();
 
-      if (error) throw error;
-
-      let member = null;
-      if (members && members.length > 0) {
-        member = members.find(m => {
-          const mEmail = String(m.email || '').trim().toLowerCase();
-          const mNameClean = String(m.name || '').replace(/[\s\u3000]+/g, '').toLowerCase().replace(/^#\d+/, '');
-          if (cleanId.includes('@')) {
-            return mEmail === cleanId;
-          }
-          return mNameClean === cleanIdNoSpace || (mEmail && mEmail === cleanId);
-        });
+      if (uErr || !authEmail) {
+        return { success: false, error: 'ログインセッションを確認できません。再ログインしてください。' };
       }
 
-      if (!member) {
-        return { success: false, error: '部員情報が見つかりませんでした。' };
-      }
-
-      // 現在のパスワード照合
-      const hashedOld = await (async function (str) {
-        try {
-          const buf = new TextEncoder().encode(str);
-          const hash = await crypto.subtle.digest('SHA-256', buf);
-          return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
-        } catch (e) {
-          return str;
-        }
-      })(inputOldPw);
-
-      const dbHash = String(member.password_hash || '').trim();
-      let isOldPwValid = false;
-
-      if (dbHash) {
-        if (dbHash === inputOldPw || dbHash.toLowerCase() === hashedOld.toLowerCase()) {
-          isOldPwValid = true;
-        }
-      } else {
-        try {
-          const gasRes = await fetch(GAS_ENDPOINT_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ functionName: 'apiLoginUser', args: [cleanId, inputOldPw] })
-          }).then(r => r.json());
-          if (gasRes && gasRes.success && gasRes.data && gasRes.data.success) {
-            isOldPwValid = true;
-          }
-        } catch (e) { }
-      }
-
-      if (!isOldPwValid) {
+      const { error: verifyErr } = await sb.auth.signInWithPassword({
+        email: authEmail,
+        password: inputOldPw
+      });
+      if (verifyErr) {
         return { success: false, error: '現在のパスワードが正しくありません。' };
       }
 
-      // Supabase members.password_hash を直接更新 (0.1秒)
-      const { error: updateErr } = await sb
-        .from('members')
-        .update({
-          password_hash: inputNewPw,
-          updated_at: new Date().toISOString()
-        })
-        .eq('member_id', member.member_id);
-
-      if (updateErr) throw updateErr;
+      const { error: updateErr } = await sb.auth.updateUser({ password: inputNewPw });
+      if (updateErr) {
+        return { success: false, error: updateErr.message || 'パスワードの更新に失敗しました。' };
+      }
 
       return {
         success: true,
@@ -3072,79 +2891,80 @@
     },
 
     /**
-     * 初回登録・新規パスワード設定処理 (Supabase Direct: 0.1秒)
+     * 初回登録・パスワード再設定処理 (Google OAuth証明検証 + Supabase Auth作成)
      * @param {string} email メールアドレス
-     * @param {string} newPassword 新しいパスワード
+     * @param {string} newPassword 新しいパスワード（6文字以上）
+     * @param {string} oauthProof Google OAuth 完了時に発行されたワンタイム証明トークン
      * @returns {Promise<{success: boolean, user?: Object, message?: string, error?: string}>}
      */
-    async registerMember(email, newPassword) {
+    async registerMember(email, newPassword, oauthProof) {
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
       const cleanEmail = String(email || '').trim().toLowerCase();
       const inputPw = String(newPassword || '').trim();
 
-      if (!cleanEmail) {
+      if (!cleanEmail || !cleanEmail.includes('@')) {
         return { success: false, error: 'メールアドレスを入力してください。' };
       }
-      if (!inputPw || inputPw.length < 4) {
-        return { success: false, error: 'パスワードは4文字以上で設定してください。' };
+      if (!inputPw || inputPw.length < 6) {
+        return { success: false, error: 'パスワードは6文字以上で設定してください。' };
       }
 
-      const { data: members, error } = await sb
-        .from('members')
-        .select('*')
-        .eq('email', cleanEmail)
-        .limit(1);
-
-      if (error) throw error;
-      if (!members || members.length === 0) {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/member-auth`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+        },
+        body: JSON.stringify({
+          action: 'register',
+          email: cleanEmail,
+          password: inputPw,
+          oauthProof: oauthProof || ''
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.success) {
         return {
           success: false,
-          error: '指定されたメールアドレスの部員が見つかりません。名簿に登録されているGmailアドレスを入力してください。'
+          error: (data && data.error) || '登録処理に失敗しました。'
         };
       }
 
-      const member = members[0];
+      const { error: signInErr } = await sb.auth.signInWithPassword({
+        email: cleanEmail,
+        password: inputPw
+      });
+      if (signInErr) {
+        return {
+          success: false,
+          error: 'アカウント設定は完了しましたがログインに失敗しました。ログイン画面からログインしてください。'
+        };
+      }
 
-      // Supabase members.password_hash を直接更新 (0.1秒)
-      const { error: updateErr } = await sb
-        .from('members')
-        .update({
-          password_hash: inputPw,
-          updated_at: new Date().toISOString()
-        })
-        .eq('member_id', member.member_id);
-
-      if (updateErr) throw updateErr;
-
-      const user = {
-        memberId: member.member_id,
-        name: member.name,
-        number: member.number ? Number(member.number) : 999,
-        email: member.email,
-        role: member.role || '',
-        position: member.position || '',
-        avatarUrl: member.avatar_url || '',
-        hasCalendarLink: !!member.token
-      };
+      const { data: profile, error: profErr } = await sb.rpc('get_my_member_profile');
+      if (profErr || !profile || !profile.member_id) {
+        return {
+          success: false,
+          error: 'プロフィール情報の取得に失敗しました。再ログインしてください。'
+        };
+      }
 
       return {
         success: true,
-        user: user,
+        user: formatMemberProfileToUser(profile),
         message: 'パスワード設定が完了しました。'
       };
     },
 
     /**
-     * Google OAuth連携前のメールアドレス名簿存在チェック（Supabase Direct）
+     * Google OAuth連携前のメールアドレス名簿存在チェック（member-auth Edge Function経由）
      * @param {string} email 入力されたGmailアドレス
-     * @returns {Promise<{success: boolean, registered: boolean, email?: string, name?: string, hasPassword?: boolean, error?: string}>}
+     * @returns {Promise<{success: boolean, registered: boolean, email?: string, hasPassword?: boolean, error?: string}>}
      */
     async checkMemberEmailForOAuth(email) {
-      const sb = getClient();
-      if (!sb) throw new Error('Supabase クライアントが利用できません。');
-
       const cleanEmail = String(email || '').trim().toLowerCase();
       if (!cleanEmail || !cleanEmail.includes('@')) {
         return {
@@ -3154,29 +2974,27 @@
         };
       }
 
-      const { data: members, error } = await sb
-        .from('members')
-        .select('member_id, name, email, password_hash, is_past')
-        .eq('is_past', false);
-
-      if (error) throw error;
-
-      const hit = (members || []).find(m => String(m.email || '').trim().toLowerCase() === cleanEmail);
-      if (!hit) {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/member-auth`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+        },
+        body: JSON.stringify({
+          action: 'precheck',
+          email: cleanEmail
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
         return {
           success: false,
           registered: false,
-          error: '入力されたメールアドレスは名簿に登録されていません。管理者にメールアドレスの登録を依頼してください。'
+          error: (data && data.error) || '名簿の確認に失敗しました。'
         };
       }
-
-      return {
-        success: true,
-        registered: true,
-        email: String(hit.email || cleanEmail).trim(),
-        name: hit.name || '',
-        hasPassword: Boolean(hit.password_hash)
-      };
+      return data;
     },
 
     /**
@@ -3185,12 +3003,14 @@
      */
     async warmupPlacesSearch() {
       try {
+        const token = await getAccessToken();
+        if (!token) return;
         await fetch(`${SUPABASE_URL}/functions/v1/search-places`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'apikey': SUPABASE_ANON_KEY,
-            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+            'Authorization': `Bearer ${token}`
           },
           body: JSON.stringify({ warmup: true })
         });
@@ -3213,12 +3033,16 @@
         return { success: true, configured: true, rateLimited: false, reason: '', suggestions: [] };
       }
       try {
+        const token = await getAccessToken();
+        if (!token) {
+          return { success: false, configured: true, rateLimited: false, reason: '', suggestions: [] };
+        }
         const res = await fetch(`${SUPABASE_URL}/functions/v1/search-places`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'apikey': SUPABASE_ANON_KEY,
-            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+            'Authorization': `Bearer ${token}`
           },
           body: JSON.stringify({
             input: clean.slice(0, 120),
@@ -3612,7 +3436,12 @@
         .single();
       if (error) throw error;
       return { success: true, item: data };
-    }
+    },
+
+    hasCachedAuthSession,
+    getAccessToken,
+    ensureActiveAuthSession,
+    signOut: signOutAuth
   };
 
   window.SupabaseService = SupabaseService;
@@ -3626,6 +3455,7 @@
   const ALLOWED_GAS_FUNCTIONS = new Set([
     'saveCalendarEvent',
     'deleteCalendarEvent',
+    'getCalendarEventsForUser',
     'apiGetOAuthAuthUrl',
     'apiExchangeOAuthCode'
   ]);
@@ -3635,10 +3465,15 @@
       if (!ALLOWED_GAS_FUNCTIONS.has(functionName)) {
         throw new Error(`許可されていない GAS RPC 呼び出しです: ${functionName}`);
       }
+      const needsUserJwt = ['saveCalendarEvent', 'deleteCalendarEvent', 'getCalendarEventsForUser'].includes(functionName);
+      const accessToken = needsUserJwt ? await getAccessToken() : '';
+      if (needsUserJwt && !accessToken) {
+        throw new Error('ログインセッションが確認できません。再ログインしてください。');
+      }
       const res = await fetch(GAS_ENDPOINT_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ functionName, args })
+        body: JSON.stringify({ functionName, args, accessToken })
       });
       const result = await res.json();
       if (result && result.success) {
@@ -3648,6 +3483,7 @@
     },
     saveCalendarEvent(payload) { return this.call('saveCalendarEvent', payload); },
     deleteCalendarEvent(payload) { return this.call('deleteCalendarEvent', payload); },
+    getCalendarEvents() { return this.call('getCalendarEventsForUser'); },
     getOAuthAuthUrl(email) { return this.call('apiGetOAuthAuthUrl', email); },
     exchangeOAuthCode(code, redirectUri) { return this.call('apiExchangeOAuthCode', code, redirectUri); }
   };
@@ -3674,8 +3510,8 @@
       const sb = getClient();
       if (!sb) return;
 
-      // 1. Google カレンダーの最新イベントを取得
-      const resGCal = await fetch(`${GAS_ENDPOINT_URL}?action=getEvents`).then(r => r.json()).catch(() => null);
+      // 1. Google カレンダーの最新イベントを取得（Supabase JWT 認可付き POST）
+      const resGCal = await GasApi.getCalendarEvents().catch(() => null);
       const rawEvents = (resGCal && resGCal.success && Array.isArray(resGCal.events)) ? resGCal.events : null;
 
       // 2. Supabase の出欠テーブルから最新レコードを取得
@@ -3683,10 +3519,6 @@
 
       if (rawEvents) {
         try { localStorage.setItem('fcb_cached_events', JSON.stringify(rawEvents)); } catch (e) { }
-
-        const myEmail = window.currentUser ? String(window.currentUser.email || '').toLowerCase().trim() : '';
-        const myName = window.currentUser ? String(window.currentUser.name || '').trim() : '';
-        const myId = window.currentUser ? (window.currentUser.memberId || window.currentUser.id || '') : '';
 
         const attendanceByEvent = {};
         (rawAttendance || []).forEach(att => {
@@ -3697,48 +3529,67 @@
 
         // カレンダー側で変更された全メンバーの最新ステータスを Supabase に自動一括同期
         const emailToMember = {};
+        const nameToMemberLocal = {};
         try {
           const cachedRoster = localStorage.getItem('fcb_cached_roster');
           if (cachedRoster) {
             const rList = JSON.parse(cachedRoster);
             (rList || []).forEach(m => {
               if (m.email && m.id) emailToMember[String(m.email).trim().toLowerCase()] = m;
+              if (m.name && m.id) {
+                const cleanN = String(m.name).replace(/[\s\u3000]+/g, '').toLowerCase();
+                if (cleanN) nameToMemberLocal[cleanN] = m;
+              }
             });
           }
         } catch (e) { }
 
+        const hasEmailMap = Object.keys(emailToMember).length > 0;
         const upsertBatch = [];
         for (const ev of rawEvents) {
           const cleanEvId = String(ev.id || '').split('@')[0];
           const detail = ev.attendeesDetail || {};
           const eventAtts = attendanceByEvent[cleanEvId] || attendanceByEvent[ev.id] || [];
 
-          const processList = (emails, status) => {
-            (emails || []).forEach(em => {
-              const cleanEm = String(em).toLowerCase().trim();
-              const mem = emailToMember[cleanEm];
-              if (!mem) return;
-              const mId = mem.id || mem.memberId;
-              if (!mId) return;
+          const pushUpsert = (mem, status) => {
+            if (!mem) return;
+            const mId = mem.id || mem.memberId;
+            if (!mId) return;
+            const existing = eventAtts.find(a => a.member_id === mId);
+            if (!existing || existing.status !== status) {
+              upsertBatch.push({
+                event_id: cleanEvId,
+                member_id: mId,
+                event_date: ev.date || null,
+                event_title: ev.title || null,
+                category: ev.category || 'その他',
+                status: status,
+                updated_at: new Date().toISOString()
+              });
+            }
+          };
 
-              const existing = eventAtts.find(a => a.member_id === mId);
-              if (!existing || existing.status !== status) {
-                upsertBatch.push({
-                  event_id: cleanEvId,
-                  member_id: mId,
-                  event_date: ev.date || null,
-                  event_title: ev.title || null,
-                  category: ev.category || 'その他',
-                  status: status,
-                  updated_at: new Date().toISOString()
-                });
-              }
+          const processEmailList = (emails, status) => {
+            (emails || []).forEach(em => {
+              pushUpsert(emailToMember[String(em).toLowerCase().trim()], status);
+            });
+          };
+          const processNameList = (names, status) => {
+            (names || []).forEach(nm => {
+              const cleanN = String(nm).replace(/[\s\u3000]+/g, '').toLowerCase();
+              pushUpsert(nameToMemberLocal[cleanN], status);
             });
           };
 
-          processList(detail.yesEmails, 'yes');
-          processList(detail.noEmails, 'no');
-          processList(detail.maybeEmails, 'maybe');
+          if (hasEmailMap) {
+            processEmailList(detail.yesEmails, 'yes');
+            processEmailList(detail.noEmails, 'no');
+            processEmailList(detail.maybeEmails, 'maybe');
+          } else {
+            processNameList(detail.yes, 'yes');
+            processNameList(detail.no, 'no');
+            processNameList(detail.maybe, 'maybe');
+          }
         }
 
         if (upsertBatch.length > 0) {
@@ -3937,6 +3788,10 @@
 
   async function invokeEdgeFunction(fnName, bodyPayload) {
     const endpoint = `${SUPABASE_URL}/functions/v1/${fnName}`;
+    const token = await getAccessToken();
+    if (!token) {
+      throw new Error('ログインセッションが確認できません。再ログインしてください。');
+    }
     let res;
     try {
       res = await fetch(endpoint, {
@@ -3944,7 +3799,7 @@
         headers: {
           'Content-Type': 'application/json',
           'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify(bodyPayload || {})
       });
@@ -4007,13 +3862,9 @@
   async function getLineLinkStatus(user) {
     const sb = getClient();
     if (!sb) throw new Error('Supabase クライアントが利用できません。');
-    const { query } = applyMemberFilter(sb.from('members').select('member_id, name, line_user_id, notify_settings'), user);
-    if (!query) throw new Error('ログイン中のメンバーを特定できません。');
-
-    const { data, error } = await query.limit(1);
+    const { data: row, error } = await sb.rpc('get_my_member_profile');
     if (error) throw error;
-    const row = (data && data[0]) || null;
-    if (!row) throw new Error('メンバー情報が見つかりません。');
+    if (!row || !row.member_id) throw new Error('メンバー情報が見つかりません。');
 
     let parsedSettings = {};
     if (row.notify_settings) {
@@ -4024,8 +3875,8 @@
     return {
       memberId: row.member_id,
       name: row.name,
-      linked: !!(row.line_user_id && String(row.line_user_id).trim()),
-      lineUserId: row.line_user_id || '',
+      linked: !!row.line_linked,
+      lineUserId: '',
       linkCode: hasValidCode ? parsedSettings.linkCode : '',
       linkCodeExpiresAt: hasValidCode ? Number(parsedSettings.linkCodeExpiresAt) : 0,
       settings: parsedSettings
@@ -4046,13 +3897,9 @@
       linkCodeExpiresAt: expiresAt
     };
 
-    const { error } = await sb
-      .from('members')
-      .update({
-        notify_settings: JSON.stringify(nextSettings),
-        updated_at: new Date().toISOString()
-      })
-      .eq('member_id', status.memberId);
+    const { error } = await sb.rpc('update_my_profile_settings', {
+      p_notify_settings: JSON.stringify(nextSettings)
+    });
 
     if (error) throw error;
     return { memberId: status.memberId, code, expiresAt };
@@ -4061,14 +3908,9 @@
   async function unlinkLine(user) {
     const sb = getClient();
     if (!sb) throw new Error('Supabase クライアントが利用できません。');
-    const status = await getLineLinkStatus(user);
-    const { error } = await sb
-      .from('members')
-      .update({
-        line_user_id: null,
-        updated_at: new Date().toISOString()
-      })
-      .eq('member_id', status.memberId);
+    const { error } = await sb.rpc('update_my_profile_settings', {
+      p_unlink_line: true
+    });
 
     if (error) throw error;
     return { success: true };
@@ -4164,19 +4006,19 @@
 
     if (ruleAllowsAnnouncement || shouldNotifyExternal) {
       try {
-        const { data: reps, error: repErr } = await sb
-          .from('members')
-          .select('member_id, notification_type, line_user_id, push_subscription')
-          .eq('role', '代表')
-          .eq('is_past', false);
+        const title = `【システムエラー】${entry.screen || '画面不明'}`;
+        const actorText = entry.memberName || '未ログイン/不明';
+        const shortErr = String(entry.errorMessage || '').slice(0, 180);
+        const body = `操作者: ${actorText}\n処理: ${entry.actionName || '-'}\n内容: ${shortErr}`;
 
-        if (!repErr && Array.isArray(reps) && reps.length > 0) {
-          const title = `【システムエラー】${entry.screen || '画面不明'}`;
-          const actorText = entry.memberName || '未ログイン/不明';
-          const shortErr = String(entry.errorMessage || '').slice(0, 180);
-          const body = `操作者: ${actorText}\n処理: ${entry.actionName || '-'}\n内容: ${shortErr}`;
+        if (ruleAllowsAnnouncement) {
+          const { data: reps, error: repErr } = await sb
+            .from('members')
+            .select('member_id')
+            .eq('role', '代表')
+            .eq('is_past', false);
 
-          if (ruleAllowsAnnouncement) {
+          if (!repErr && Array.isArray(reps) && reps.length > 0) {
             const nowTs = Date.now();
             const annRows = reps
               .filter(r => Boolean(r.member_id))
@@ -4196,54 +4038,38 @@
               }
             }
           }
+        }
 
-          if (shouldNotifyExternal) {
-            const lineTargets = [];
-            const pushTargets = [];
-            reps.forEach(r => {
-              if (!r.member_id) return;
-              const nType = String(r.notification_type || 'none').toLowerCase();
-              if (nType === 'none') return;
-              if ((nType === 'line' || nType === 'both') && r.line_user_id) {
-                lineTargets.push(r.member_id);
-              }
-              if ((nType === 'push' || nType === 'both') && r.push_subscription) {
-                pushTargets.push(r.member_id);
-              }
+        if (shouldNotifyExternal) {
+          const rawAppUrl = (typeof window !== 'undefined' && window.location && /^https:/i.test(window.location.href))
+            ? window.location.href.split('#')[0]
+            : undefined;
+          const appUrl = toExternalBrowserLineUrl(rawAppUrl);
+
+          try {
+            const lineRes = await invokeEdgeFunction('send-line-push', {
+              dispatchByRule: true,
+              ruleKey: 'system_error_alert',
+              title,
+              body,
+              appUrl
             });
-
-            const rawAppUrl = (typeof window !== 'undefined' && window.location && /^https:/i.test(window.location.href))
-              ? window.location.href.split('#')[0]
-              : undefined;
-            const appUrl = toExternalBrowserLineUrl(rawAppUrl);
-
-            if (lineTargets.length > 0) {
-              try {
-                const lineRes = await invokeEdgeFunction('send-line-push', {
-                  memberIds: lineTargets,
-                  title,
-                  body,
-                  appUrl
-                });
-                if (lineRes && lineRes.success) notified = true;
-              } catch (lineErr) {
-                console.warn('[SystemErrorLogger] LINE notification skipped:', lineErr);
-              }
-            }
-            if (pushTargets.length > 0) {
-              try {
-                const pushRes = await invokeEdgeFunction('send-web-push', {
-                  memberIds: pushTargets,
-                  title,
-                  body,
-                  url: './#notifications',
-                  tag: 'fcb-system-error-alert'
-                });
-                if (pushRes && pushRes.success) notified = true;
-              } catch (pushErr) {
-                console.warn('[SystemErrorLogger] WebPush notification skipped:', pushErr);
-              }
-            }
+            if (lineRes && lineRes.sentCount > 0) notified = true;
+          } catch (lineErr) {
+            console.warn('[SystemErrorLogger] LINE notification skipped:', lineErr);
+          }
+          try {
+            const pushRes = await invokeEdgeFunction('send-web-push', {
+              dispatchByRule: true,
+              ruleKey: 'system_error_alert',
+              title,
+              body,
+              url: './#notifications',
+              tag: 'fcb-system-error-alert'
+            });
+            if (pushRes && pushRes.sentCount > 0) notified = true;
+          } catch (pushErr) {
+            console.warn('[SystemErrorLogger] WebPush notification skipped:', pushErr);
           }
         }
       } catch (notifyErr) {
@@ -4410,46 +4236,9 @@
   }
 
   async function dispatchExternalNotification({ ruleKey, ruleCategory, title, body, targetTab, targetId, targetMemberId, actorMemberId }) {
-    const sb = getClient();
-    if (!sb) return { lineSent: 0, pushSent: 0 };
     if (typeof window !== 'undefined' && window.location && !/^https:/i.test(window.location.protocol)) {
       return { lineSent: 0, pushSent: 0, skippedNonHttps: true };
     }
-
-    let query = sb
-      .from('members')
-      .select('member_id, notification_type, line_user_id, push_subscription, notify_settings')
-      .eq('is_past', false)
-      .eq('member_type', 'REGULAR');
-
-    if (targetMemberId) {
-      query = query.eq('member_id', targetMemberId);
-    }
-
-    const { data: members, error } = await query;
-    if (error || !Array.isArray(members)) return { lineSent: 0, pushSent: 0 };
-
-    const lineTargets = [];
-    const pushTargets = [];
-
-    members.forEach(m => {
-      if (!m.member_id || (actorMemberId && m.member_id === actorMemberId)) return;
-      const nType = String(m.notification_type || 'none').toLowerCase();
-      if (nType === 'none') return;
-
-      let prefs = {};
-      if (m.notify_settings) {
-        try { prefs = typeof m.notify_settings === 'string' ? JSON.parse(m.notify_settings) : m.notify_settings; } catch (e) { }
-      }
-      if (!isMemberRulePrefEnabled(prefs, ruleKey, ruleCategory)) return;
-
-      if ((nType === 'line' || nType === 'both') && m.line_user_id) {
-        lineTargets.push(m.member_id);
-      }
-      if ((nType === 'push' || nType === 'both') && m.push_subscription) {
-        pushTargets.push(m.member_id);
-      }
-    });
 
     const baseHref = (typeof window !== 'undefined' && window.location && /^https:/i.test(window.location.href))
       ? window.location.href.split('#')[0]
@@ -4462,33 +4251,43 @@
 
     let lineSent = 0;
     let pushSent = 0;
-    if (lineTargets.length > 0) {
-      try {
-        const r = await invokeEdgeFunction('send-line-push', {
-          memberIds: lineTargets,
-          title,
-          body,
-          appUrl: lineUrl
-        });
-        lineSent = (r && r.sentCount) || lineTargets.length;
-      } catch (e) {
-        console.warn('[ExternalNotify] LINE send warning:', e);
-      }
+
+    const [lineOutcome, pushOutcome] = await Promise.allSettled([
+      invokeEdgeFunction('send-line-push', {
+        dispatchByRule: true,
+        ruleKey,
+        ruleCategory,
+        targetMemberId: targetMemberId || null,
+        actorMemberId: actorMemberId || null,
+        title,
+        body,
+        appUrl: lineUrl
+      }),
+      invokeEdgeFunction('send-web-push', {
+        dispatchByRule: true,
+        ruleKey,
+        ruleCategory,
+        targetMemberId: targetMemberId || null,
+        actorMemberId: actorMemberId || null,
+        title,
+        body,
+        url: pushUrl,
+        tag: 'fcb-' + ruleKey
+      })
+    ]);
+
+    if (lineOutcome.status === 'fulfilled' && lineOutcome.value) {
+      lineSent = Number(lineOutcome.value.sentCount || 0);
+    } else if (lineOutcome.status === 'rejected') {
+      console.warn('[ExternalNotify] LINE send warning:', lineOutcome.reason);
     }
-    if (pushTargets.length > 0) {
-      try {
-        const r = await invokeEdgeFunction('send-web-push', {
-          memberIds: pushTargets,
-          title,
-          body,
-          url: pushUrl,
-          tag: 'fcb-' + ruleKey
-        });
-        pushSent = (r && r.sentCount) || pushTargets.length;
-      } catch (e) {
-        console.warn('[ExternalNotify] WebPush send warning:', e);
-      }
+
+    if (pushOutcome.status === 'fulfilled' && pushOutcome.value) {
+      pushSent = Number(pushOutcome.value.sentCount || 0);
+    } else if (pushOutcome.status === 'rejected') {
+      console.warn('[ExternalNotify] WebPush send warning:', pushOutcome.reason);
     }
+
     return { lineSent, pushSent };
   }
 

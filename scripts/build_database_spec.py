@@ -114,7 +114,7 @@ def build_toc_sheet(wb, tables_meta):
         ("対象システム", "FC Benten チーム管理システム (TeamManagement)", "作成日", "2026/11/10"),
         ("データベース基盤", "Supabase (PostgreSQL 17.11 / Tokyo Region ap-northeast-1)", "バージョン", "Ver 2.0.0 (Supabase移行版)"),
         ("ホスティング & 通信", "GitHub Pages (PWA) ➔ PostgREST (HTTPS REST API / JSON 応答: 0.3〜0.5秒)", "ステータス", "テーブル構築完了・本番移行準備中"),
-        ("セキュリティ & RLS", "Row Level Security (RLS) 有効 / 各テーブル anon & authenticated 完全制御", "ストレージ", "Supabase Storage (member-avatars)")
+        ("セキュリティ & RLS", "Supabase Auth (JWT) + Strict RLS (anon全拒否 / authenticated現役メンバー・ロール別制御)", "ストレージ", "Supabase Storage (member-avatars)")
     ]
     curr_r = 4
     for row in meta:
@@ -170,7 +170,7 @@ def build_toc_sheet(wb, tables_meta):
         ("共通監査カラム", "全テーブルに `created_at` (登録日時: TIMESTAMPTZ DEFAULT NOW()) を配備。\n更新が頻発するテーブルには `updated_at` (最終更新日時: TIMESTAMPTZ DEFAULT NOW()) を配備。"),
         ("論理削除方針", "活動記録 (bulletin_posts) やコメント (bulletin_comments) は、ユーザー体験保護のため物理削除ではなく `is_deleted` (BOOLEAN DEFAULT FALSE) による論理削除を採用。"),
         ("外部キー制約 (FK)", "親子関係が強固なテーブル（matches ➔ score_logs、bulletin_posts ➔ comments/reads）は ON DELETE CASCADE を設定し整合性を保証。"),
-        ("セキュリティ (RLS)", "全テーブルで Row Level Security (RLS) を有効化。PWAからの高速RESTアクセスをPostgREST経由で安全に仲介。")
+        ("セキュリティ (RLS)", "全テーブルで Row Level Security (RLS) を有効化し、anon の直接アクセスを完全遮断。\nSupabase Auth (JWT) による現役メンバー判定・管理者(代表/副代表)判定・RPC/カラム保護を物理強制。")
     ]
     for r_title, r_desc in rules:
         line_cnt = len(r_desc.split('\n'))
@@ -433,7 +433,8 @@ def build_storage_sheet(wb):
     curr_r += 1
 
     pol_data = [
-        ("Allow public avatar access", "public / anon", "SELECT, INSERT, UPDATE", "bucket_id = 'member-avatars'", "PWAアプリからの画像参照および個人プロフィール設定画面からのアイコン画像アップロードを許可。"),
+        ("Allow public avatar read", "public", "SELECT", "bucket_id = 'member-avatars'", "アバター画像の公開CDN読み取り（<img>表示用）のみ許可。"),
+        ("Allow active member avatar insert / update / delete", "authenticated", "INSERT, UPDATE, DELETE", "bucket_id = 'member-avatars' AND is_active_member()", "認証済み現役メンバーによる個人アイコン画像の登録・更新・削除のみ許可。"),
         ("Allow service_role full access", "service_role", "ALL (完全制御)", "true", "管理バッチ・データ移行スクリプトによる一括画像取り込み・最適化処理用。")
     ]
     for idx, p in enumerate(pol_data):
@@ -488,8 +489,12 @@ TABLES_DATA = [
             ("生年月日", "birthday", "VARCHAR(20)", "生年月日", "-", "NULL", "なし", "-", "yyyy/MM/dd 形式。画面側で現在日付から満年齢を動的計算・表示。"),
             ("メールアドレス", "email", "VARCHAR(255)", "メールアドレス", "-", "NULL", "なし", "-", "ログイン認証照合キーおよびGoogleカレンダー招待メール紐付けキー。"),
             ("電話番号", "phone", "VARCHAR(50)", "電話番号", "-", "NULL", "なし", "-", "緊急連絡先電話番号。"),
-            ("パスワードハッシュ", "password_hash", "TEXT", "認証ハッシュ", "-", "NULL", "なし", "-", "SHA-256暗号化ハッシュ値。旧システムから完全移行し再設定不要。"),
-            ("連携トークン", "token", "TEXT", "セッショントークン", "-", "NULL", "なし", "-", "Google OAuth初回認証トークンおよび長期セッション情報。"),
+            ("パスワードハッシュ (旧互換)", "password_hash", "TEXT", "旧認証列(廃止)", "-", "NULL", "NULL", "-", "Supabase Auth (auth.users) 移行に伴い原則NULL。平文・旧ハッシュ非保持。"),
+            ("連携トークン", "token", "TEXT", "セッショントークン", "-", "NULL", "NULL", "-", "Google OAuthリフレッシュトークン。REVOKE SELECTによりブラウザからは直接参照不可。"),
+            ("認証ユーザーID", "auth_user_id", "UUID", "Auth UID", "UNIQUE/FK", "NULL", "NULL", "-", "Supabase Auth (auth.users.id) との紐付けUUID。RLS本人判定・現役判定に使用。"),
+            ("OAuth証明トークン", "oauth_register_token", "TEXT", "一時検証トークン", "-", "NULL", "NULL", "-", "Google OAuth完了時に発行する初回設定用ワンタイム証明トークン（REVOKE SELECTで非公開）。"),
+            ("OAuth証明期限", "oauth_register_expires_at", "TIMESTAMPTZ", "証明有効期限", "-", "NULL", "NULL", "-", "oauth_register_token の有効期限（発行から15分）。"),
+            ("カレンダー連携済フラグ", "has_calendar_link", "BOOLEAN", "連携済判定", "-", "GENERATED", "COALESCE(token,'')<>''", "-", "token 非空を示す生成カラム（token本体を公開せず連携有無のみUIへ返却）。"),
             ("連携日時", "linked_at", "TIMESTAMPTZ", "Google連携日時", "-", "NULL", "なし", "-", "Googleカレンダー連携が完了したタイムスタンプ。"),
             ("アバター画像URL", "avatar_url", "TEXT", "プロフィール画像", "-", "NULL", "なし", "-", "Supabase Storage (member-avatars) 上のCDN公開画像URL。"),
             ("希望通知種別", "notification_type", "VARCHAR(50)", "通知種別", "-", "NULL", "なし", "-", "LINE, Push, Email 等の優先通知方法。"),
@@ -507,7 +512,7 @@ TABLES_DATA = [
             ("idx_members_is_past", "is_past", "B-Tree", "No", "現役メンバー (is_past = FALSE) の一括絞り込み高速化用。")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "PWAアプリからの高速直接アクセス（一覧取得・自己プロフィール更新）を許可。")
+            ("Active members can view member directory", "authenticated", "SELECT (公開ディレクトリ列のみ)", "is_active_member()", "非機微列（ID・名前・背番号・役職・ポジション・画像・在籍区分・has_calendar_link）のみ参照許可。PII/token等はRPC経由。")
         ],
         "migration": [
             ("選手名簿SS (01.名簿)", "名簿", "名前(D列)〜通知設定", "membersテーブル各列", "ヘッダー列動的マッピングにより各列を正確に抽出・投入。"),
@@ -540,7 +545,7 @@ TABLES_DATA = [
             ("idx_matches_date", "match_date DESC", "B-Tree", "No", "試合結果画面 (SCR03) における直近試合順の超高速ソート・表示用。")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "PWAアプリからの戦績一覧取得およびスコア入力画面からの即時書き込みを許可。")
+            ("Active members full access", "authenticated", "ALL", "is_active_member()", "認証済み現役メンバーによる戦績一覧取得およびスコア入力画面からの書き込みを許可（anon拒否）。")
         ],
         "migration": [
             ("試合記録SS (02.活動・試合記録)", "試合記録", "A列〜J列 (10列)", "matchesテーブル各列", "全過去試合レコードをPostgreSQLに移行（MOMはmember_idへ紐付け）。")
@@ -569,7 +574,7 @@ TABLES_DATA = [
             ("idx_score_logs_member", "member_id", "B-Tree", "No", "個人別得点・ランキング集計の超高速化インデックス。")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "PWAアプリからのログ読み込み・試合入力画面からのトランザクション保存用。")
+            ("Active members full access", "authenticated", "ALL", "is_active_member()", "認証済み現役メンバーによるログ読み込み・試合入力画面からのトランザクション保存用（anon拒否）。")
         ],
         "migration": [
             ("試合記録SS (02.活動・試合記録)", "得点・カード詳細", "A列〜G列 (7列)", "score_logsテーブル各列", "選手名テキストをmember_idに正規化マッピングして移行。")
@@ -597,7 +602,7 @@ TABLES_DATA = [
             ("idx_attendance_member", "member_id", "B-Tree", "No", "選手ごとの通算出席率集計（ビュー高速化）用インデックス。")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "PWAアプリからの0秒楽観的UI更新および直接保存用。")
+            ("Active members full access", "authenticated", "ALL", "is_active_member()", "認証済み現役メンバーによる出欠確認・直接保存用（anon拒否）。")
         ],
         "migration": [
             ("Google Calendar API", "カレンダー予定Attendees", "responseStatus, comment", "attendanceテーブル", "カレンダーの既存出欠・メモを初期移行バッチで一括ロード。")
@@ -624,7 +629,8 @@ TABLES_DATA = [
         ],
         "indexes": [],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "PWAアプリからの備品マスタ読み込みおよび管理者による品目追加用。")
+            ("Active members can read", "authenticated", "SELECT", "is_active_member()", "認証済み現役メンバーによる備品マスタ参照を許可（anon拒否）。"),
+            ("Admins can write", "authenticated", "INSERT/UPDATE/DELETE", "is_admin_member()", "代表・副代表のみ備品マスタの作成・更新・削除を許可。")
         ],
         "migration": [
             ("備品管理SS (03.備品管理)", "備品マスタ", "A列〜G列 (7列)", "equipment_masterテーブル", "マーカーと作戦ボードの分離補正済みデータを完全移行。")
@@ -651,7 +657,8 @@ TABLES_DATA = [
             ("idx_equipment_items_code", "equipment_code", "B-Tree", "No", "品目別の現物検索・在庫数集計の高速化用。")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "PWAアプリからの備品所持状況一覧取得および保管者引き継ぎ更新用。")
+            ("Active members can read", "authenticated", "SELECT", "is_active_member()", "認証済み現役メンバーによる備品所持状況一覧参照を許可（anon拒否）。"),
+            ("Admins can write", "authenticated", "INSERT/UPDATE/DELETE", "is_admin_member()", "代表・副代表のみ備品アイテムの登録・更新・削除を許可。")
         ],
         "migration": [
             ("備品管理SS (03.備品管理)", "備品管理テーブル", "A列〜G列 (7列)", "equipment_itemsテーブル", "保管者IDとステータスをそのまま投入（氏名・背番号はmembersへ正規化）。")
@@ -678,7 +685,7 @@ TABLES_DATA = [
             ("idx_equipment_logs_event", "event_id", "B-Tree", "No", "該当活動における備品当番割当・持参チェックの高速取得用。")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "PWAアプリからの当番確認および部員による代理解決ボタン押下用。")
+            ("Active members full access", "authenticated", "ALL", "is_active_member()", "認証済み現役メンバーによる当番確認および代理解決ボタン押下用（anon拒否）。")
         ],
         "migration": [
             ("備品管理SS (03.備品管理)", "備品当番割当", "A列〜G列 (7列)", "equipment_event_logsテーブル", "過去割当履歴および直近の割当ログを投入（担当者名はmembersへ正規化）。")
@@ -711,7 +718,7 @@ TABLES_DATA = [
             ("idx_bulletin_posts_list", "(is_pinned DESC, created_at DESC)", "B-Tree", "No", "掲示板タイムライン (SCR09) およびホーム (SCR02) のピン留め優先・最新順爆速取得用。")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "PWAアプリからのタイムライン高速取得および部員によるWiki共同編集保存用。")
+            ("Active members full access", "authenticated", "ALL", "is_active_member()", "認証済み現役メンバーによるタイムライン取得および投稿・編集用（anon拒否）。")
         ],
         "migration": [
             ("試合記録SS (02.活動・試合記録)", "活動記録", "A列〜O列 (15列)", "bulletin_postsテーブル", "既存の活動記録・お知らせ全件を完全移行（投稿者名はmembersへ正規化）。")
@@ -736,7 +743,7 @@ TABLES_DATA = [
             ("uq_post_member_read", "(post_id, member_id)", "B-Tree", "Yes (一意制約)", "同一部員が同一投稿で重複して既読レコードを作成するのをDBレベルで防止。")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "PWAアプリからの自動既読登録および未読バッジ判定用。")
+            ("Active members full access", "authenticated", "ALL", "is_active_member()", "認証済み現役メンバーによる自動既読登録および未読バッジ判定用（anon拒否）。")
         ],
         "migration": [
             ("試合記録SS (02.活動・試合記録)", "活動記録_既読", "A列〜E列 (5列)", "bulletin_readsテーブル", "既存の既読記録を完全移行（閲覧者名はmembersへ正規化）。")
@@ -762,7 +769,7 @@ TABLES_DATA = [
             ("idx_bulletin_comments_post", "post_id", "B-Tree", "No", "投稿詳細画面におけるコメントスレッドの時系列順爆速ロード用。")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "PWAアプリからのコメントスレッド取得および書き込み用。")
+            ("Active members full access", "authenticated", "ALL", "is_active_member()", "認証済み現役メンバーによるコメントスレッド取得および書き込み用（anon拒否）。")
         ],
         "migration": [
             ("試合記録SS (02.活動・試合記録)", "活動記録_コメント", "A列〜G列 (7列)", "bulletin_commentsテーブル", "既存コメント全件を完全移行。")
@@ -793,7 +800,8 @@ TABLES_DATA = [
             ("idx_system_error_logs_created", "created_at DESC", "B-Tree", "No", "最新のシステムエラー履歴の時系列降順参照用。")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "PWA画面およびGASバックエンドからのシステムエラー自動記録用。")
+            ("Active members can insert error logs", "authenticated", "INSERT", "is_active_member()", "認証済み現役メンバーからのエラー記録のみ許可（anon拒否）。"),
+            ("Representative can manage error logs", "authenticated", "SELECT/UPDATE/DELETE", "is_representative()", "エラーログの閲覧・削除は代表アカウントのみ許可。")
         ],
         "migration": [
             ("新規構築 (GAS SystemLogger)", "標準consoleログ", "-", "system_error_logsテーブル", "サーバーローカルファイル不要の永続ログ保存先および代表LINE通知履歴として新規作成。")
@@ -822,7 +830,8 @@ TABLES_DATA = [
         ],
         "indexes": [],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "全ブラウザからのルール参照および代表画面からのルール更新用。")
+            ("Active members can read notification rules", "authenticated", "SELECT", "is_active_member()", "認証済み現役メンバーからの通知ルール参照を許可（anon拒否）。"),
+            ("Representative can manage notification rules", "authenticated", "INSERT/UPDATE/DELETE", "is_representative()", "通知ルールの作成・更新・削除は代表アカウントのみ許可。")
         ],
         "migration": [
             ("新規構築 (通知管理画面)", "-", "-", "notification_rulesテーブル", "お知らせ包含モデルおよび外部通知・リマインド時刻制御用のルールマスターとして新規作成（全18件シード）。")
@@ -851,7 +860,9 @@ TABLES_DATA = [
             ("idx_announcements_target", "target_member_id, created_at DESC", "B-Tree", "No", "全員宛て(NULL)および個人宛てお知らせの高速絞り込み用。")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "PWAアプリ全体でのお知らせ登録・閲覧用。")
+            ("Active members can read own announcements", "authenticated", "SELECT", "is_active_member() AND (target_member_id IS NULL OR target_member_id = current_member_id())", "自分宛または全員宛のお知らせのみ閲覧可（anon拒否）。"),
+            ("Active members can insert announcements", "authenticated", "INSERT", "is_active_member()", "認証済み現役メンバーによるアプリ内お知らせ登録用。"),
+            ("Admins can manage/delete announcements", "authenticated", "UPDATE/DELETE", "is_admin_member()", "お知らせの更新・削除は管理者（代表・副代表）のみ許可。")
         ],
         "migration": [
             ("新規構築 (お知らせベル機能)", "-", "-", "announcementsテーブル", "スケジュール・活動記録・試合結果・備品・リマインドを集約するアプリ内お知らせフィードとして新規作成。")
@@ -876,7 +887,7 @@ TABLES_DATA = [
             ("uq_announcement_member_read", "announcement_id, member_id", "Unique Constraint", "Yes", "同一お知らせ×同一部員の既読重複登録防止。")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "ログインユーザー本人分の未読/既読状態読み書き用。")
+            ("Members manage own announcement reads", "authenticated", "ALL", "is_active_member() AND member_id = current_member_id()", "ログインユーザー本人分の未読/既読状態のみ読み書き可（anon拒否）。")
         ],
         "migration": [
             ("新規構築 (お知らせ既読判定)", "-", "-", "announcement_readsテーブル", "他者へ誰が読んだかを公開せず、本人のUI背景色・未読バッジ件数のみを管理するために新規作成。")
@@ -902,7 +913,7 @@ TABLES_DATA = [
             ("uq_reminder_once", "rule_key, event_id, member_id, target_date", "Unique Constraint", "Yes", "毎時pg_cron起動時の同一日・同一予定・同一部員への二重送信完全防止用。")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "Edge Function（Service Role）およびテスト配信ログ制御用。")
+            ("RLS有効・service_role専用", "service_role のみ", "ALL", "REVOKE ALL FROM PUBLIC, anon, authenticated", "クライアントからの直接アクセスを完全遮断し、Edge Function (Service Role) 専用で制御。")
         ],
         "migration": [
             ("新規構築 (定時リマインドバッチ)", "-", "-", "reminder_dispatch_logsテーブル", "notification_rulesで変更可能な通知時刻に追従するpg_cron＋Edge Functionの冪等性保証用として新規作成。")
@@ -948,7 +959,8 @@ TABLES_DATA = [
         ],
         "indexes": [],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "全員閲覧可（UI側で代表・副代表のみ更新許可）。")
+            ("Active members can read", "authenticated", "SELECT", "is_active_member()", "認証済み現役メンバーのみ閲覧可（anon拒否）。"),
+            ("Admins can write", "authenticated", "INSERT/UPDATE/DELETE", "is_admin_member()", "作成・更新・削除はDBレベルで代表・副代表のみ許可。")
         ],
         "migration": [
             ("新規構築 (会計管理画面)", "-", "-", "annual_fee_settingsテーブル", "年度ごとに変動する活動費・一括払い額・リーグ参加費を画面から変更可能とするため新規作成。")
@@ -979,7 +991,8 @@ TABLES_DATA = [
             ("idx_team_fee_payments_year", "fiscal_year, member_id", "B-Tree", "No", "年度・部員別の高速取得用")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "全員閲覧可（UI側で代表・副代表のみ更新許可）。")
+            ("Active members can read", "authenticated", "SELECT", "is_active_member()", "認証済み現役メンバーのみ閲覧可（anon拒否）。"),
+            ("Admins can write", "authenticated", "INSERT/UPDATE/DELETE", "is_admin_member()", "作成・更新・削除はDBレベルで代表・副代表のみ許可。")
         ],
         "migration": [
             ("新規構築 (会計管理画面)", "-", "-", "team_fee_paymentsテーブル", "Excelで行っていた月別・リーグ参加費の支払状況および年間一括払い管理をDB化。")
@@ -1006,7 +1019,8 @@ TABLES_DATA = [
         ],
         "indexes": [],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "全員閲覧可（作成・更新・削除は代表・副代表のみ）。")
+            ("Active members can read", "authenticated", "SELECT", "is_active_member()", "認証済み現役メンバーのみ閲覧可（anon拒否）。"),
+            ("Admins can write", "authenticated", "INSERT/UPDATE/DELETE", "is_admin_member()", "作成・更新・削除はDBレベルで代表・副代表のみ許可。")
         ],
         "migration": [
             ("新規構築 (臨時集金)", "-", "-", "merchandise_ordersテーブル", "突発支払い・ユニ代発注などの案件および受渡管理有無を一元管理。")
@@ -1037,7 +1051,8 @@ TABLES_DATA = [
             ("idx_merch_order_items_member", "member_id", "B-Tree", "No", "部員別明細照会用")
         ],
         "rls": [
-            ("Allow anon full access", "anon, authenticated", "ALL", "true", "全員閲覧可（更新は代表・副代表のみ）。")
+            ("Active members can read", "authenticated", "SELECT", "is_active_member()", "認証済み現役メンバーのみ閲覧可（anon拒否）。"),
+            ("Admins can write", "authenticated", "INSERT/UPDATE/DELETE", "is_admin_member()", "作成・更新・削除はDBレベルで代表・副代表のみ許可。")
         ],
         "migration": [
             ("新規構築 (臨時集金明細)", "-", "-", "merchandise_order_itemsテーブル", "支払い状況と現物受渡状況を分離して追跡可能にするため新規作成。")

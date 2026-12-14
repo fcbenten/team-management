@@ -33,9 +33,17 @@ const Config = {
   // 本番PWA (GitHub Pages) URL
   PWA_URL: 'https://fcbenten.github.io/team-management/',
 
-  // Supabase 設定
+  // Supabase 設定 (SERVICE_ROLE_KEY / GAS_INTERNAL_SECRET は GAS Script Properties から取得)
   SUPABASE: {
     URL: 'https://pkufnywvnuicragvobaq.supabase.co',
-    ANON_KEY: 'sb_publishable_Ryi3mETQr8QfgwSGyAcD-A_fiQe_abr'
+    ANON_KEY: 'sb_publishable_Ryi3mETQr8QfgwSGyAcD-A_fiQe_abr',
+    get SERVICE_ROLE_KEY() {
+      return (typeof PropertiesService !== 'undefined' && PropertiesService.getScriptProperties().getProperty('SUPABASE_SERVICE_ROLE_KEY')) || '';
+    }
+  },
+
+  // Edge Function / cron 等との内部通信シークレット
+  get GAS_INTERNAL_SECRET() {
+    return (typeof PropertiesService !== 'undefined' && PropertiesService.getScriptProperties().getProperty('GAS_INTERNAL_SECRET')) || '';
   }
 };

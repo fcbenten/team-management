@@ -167,26 +167,33 @@ class CalendarService {
 
         const memberName = member.name;
 
-        // 3. 名簿に存在する場合、リフレッシュトークンを Supabase に保存
-        if (json.refresh_token) {
-          try {
-            GasSupabaseService.saveMemberToken(cleanEmail, json.refresh_token);
-          } catch (supErr) {
-            SystemLogger.warn('Supabase token save error: ' + supErr.toString());
-          }
+        // 3. 名簿に存在する場合、リフレッシュトークンおよび初回パスワード設定用ワンタイム証明を保存
+        const oauthProof = Utilities.getUuid() + '-' + Utilities.getUuid().slice(0, 12);
+        const expiresAtIso = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+        let saved = false;
+        try {
+          saved = GasSupabaseService.saveOAuthVerification(
+            cleanEmail,
+            json.refresh_token || null,
+            oauthProof,
+            expiresAtIso
+          );
+        } catch (supErr) {
+          SystemLogger.warn('Supabase OAuth verification save error: ' + supErr.toString());
         }
-        
-        const hasPw = Boolean(member.password_hash);
+
+        const hasPw = Boolean(member.auth_user_id);
         return {
           success: true,
           email: cleanEmail,
           name: memberName,
           hasPassword: hasPw,
+          oauthProof: saved ? oauthProof : '',
           user: {
             id: member.member_id,
             name: memberName,
             email: cleanEmail,
-            role: member.role || '選手',
+            role: member.role || 'メンバー',
             number: member.number || '',
             hasCalendarLink: true
           }

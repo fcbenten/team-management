@@ -13,10 +13,43 @@ interface RequestBody {
   memberId?: string;
   memberIds?: string[];
   targetAll?: boolean;
+  dispatchByRule?: boolean;
+  ruleKey?: string;
+  ruleCategory?: string;
+  targetMemberId?: string | null;
+  actorMemberId?: string | null;
   title?: string;
   body?: string;
   url?: string;
   tag?: string;
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function isAdminRole(role: string | null | undefined): boolean {
+  const r = String(role || "").trim();
+  return r === "代表" || r === "副代表" || r === "管理者" || r.toLowerCase() === "admin";
+}
+
+function isMemberRulePrefEnabled(
+  prefs: Record<string, unknown> | null,
+  ruleKey: string,
+): boolean {
+  if (!prefs || typeof prefs !== "object") return true;
+  const rulesObj = prefs.rules as Record<string, unknown> | undefined;
+  if (rulesObj && typeof rulesObj === "object" && Object.prototype.hasOwnProperty.call(rulesObj, ruleKey)) {
+    return rulesObj[ruleKey] !== false;
+  }
+  if (ruleKey === "reminder_attendance") return prefs.attendance !== false;
+  if (ruleKey === "reminder_equipment_duty") return prefs.equipment !== false;
+  return prefs.general !== false;
 }
 
 interface TargetSubscription {
@@ -131,22 +164,124 @@ Deno.serve(async (req: Request) => {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const internalSecret = (Deno.env.get("INTERNAL_API_SECRET") || "").trim();
     const supabaseAdmin = (supabaseUrl && serviceRoleKey)
       ? createClient(supabaseUrl, serviceRoleKey)
       : null;
 
+    if (!supabaseAdmin) {
+      return jsonResponse({ success: false, error: "Supabase 管理クライアントを初期化できません。" }, 500);
+    }
+
+    const reqInternalSecret = (req.headers.get("x-internal-secret") || "").trim();
+    const authHeader = (req.headers.get("authorization") || "").trim();
+    const bearer = authHeader.replace(/^Bearer\s+/i, "").trim();
+
+    let isInternal = false;
+    let callerMemberId = "";
+    let callerRole = "";
+
+    if ((internalSecret && constantTimeEqual(reqInternalSecret, internalSecret)) || (serviceRoleKey && constantTimeEqual(bearer, serviceRoleKey))) {
+      isInternal = true;
+    } else if (bearer) {
+      const { data: userData, error: userErr } = await supabaseAdmin.auth.getUser(bearer);
+      if (userErr || !userData?.user) {
+        return jsonResponse({ success: false, error: "Unauthorized" }, 401);
+      }
+      const { data: callerRows, error: callerErr } = await supabaseAdmin
+        .from("members")
+        .select("member_id, role")
+        .eq("auth_user_id", userData.user.id)
+        .eq("is_past", false)
+        .limit(1);
+      if (callerErr || !callerRows || callerRows.length === 0) {
+        return jsonResponse({ success: false, error: "Forbidden: active member required" }, 403);
+      }
+      callerMemberId = String(callerRows[0].member_id || "");
+      callerRole = String(callerRows[0].role || "");
+    } else {
+      return jsonResponse({ success: false, error: "Unauthorized" }, 401);
+    }
+
     const targets: TargetSubscription[] = [];
 
-    if (body.subscription) {
+    if (body.dispatchByRule && body.ruleKey) {
+      const ruleKey = String(body.ruleKey).trim();
+      const { data: ruleRows, error: ruleErr } = await supabaseAdmin
+        .from("notification_rules")
+        .select("announcement_enabled, external_enabled")
+        .eq("rule_key", ruleKey)
+        .limit(1);
+      if (ruleErr || !ruleRows || ruleRows.length === 0) {
+        return jsonResponse({ success: true, sentCount: 0, skipped: true });
+      }
+      if (ruleRows[0].announcement_enabled === false || ruleRows[0].external_enabled === false) {
+        return jsonResponse({ success: true, sentCount: 0, skipped: true });
+      }
+
+      let memQ = supabaseAdmin
+        .from("members")
+        .select("member_id, name, notification_type, push_subscription, notify_settings")
+        .eq("is_past", false);
+
+      if (ruleKey === "system_error_alert") {
+        memQ = memQ.eq("role", "代表");
+      } else {
+        memQ = memQ.eq("member_type", "REGULAR");
+        if (body.targetMemberId) {
+          memQ = memQ.eq("member_id", body.targetMemberId);
+        }
+      }
+
+      const { data: rows, error } = await memQ;
+      if (error) {
+        return jsonResponse({ success: false, error: error.message }, 500);
+      }
+
+      const actorId = isInternal ? (body.actorMemberId || "") : callerMemberId;
+      for (const row of rows || []) {
+        if (!row.member_id) continue;
+        if (ruleKey !== "system_error_alert" && actorId && row.member_id === actorId) continue;
+        const nType = String(row.notification_type || "none").toLowerCase();
+        if (nType !== "push" && nType !== "both") continue;
+
+        let prefs: Record<string, unknown> = {};
+        if (row.notify_settings) {
+          try {
+            prefs = typeof row.notify_settings === "string"
+              ? JSON.parse(row.notify_settings)
+              : (row.notify_settings as Record<string, unknown>);
+          } catch { /* ignore */ }
+        }
+        if (ruleKey !== "system_error_alert" && !isMemberRulePrefEnabled(prefs, ruleKey)) continue;
+
+        const parsed = parseSubscription(row.push_subscription);
+        if (parsed) {
+          targets.push({
+            memberId: row.member_id,
+            memberName: row.name,
+            subscription: parsed,
+          });
+        }
+      }
+
+      if (targets.length === 0) {
+        return jsonResponse({ success: true, sentCount: 0, failedCount: 0, skipped: true }, 200);
+      }
+    } else if (body.subscription) {
       const parsed = parseSubscription(body.subscription);
       if (!parsed) {
         return jsonResponse({ success: false, error: "subscription の形式が不正です。" }, 400);
       }
       targets.push({ subscription: parsed });
     } else {
-      if (!supabaseAdmin) {
-        return jsonResponse({ success: false, error: "Supabase 管理クライアントを初期化できません。" }, 500);
+      if ((body.targetAll || (body.memberIds && body.memberIds.length > 0)) && !isInternal && !isAdminRole(callerRole)) {
+        return jsonResponse({ success: false, error: "Forbidden: admin permission required" }, 403);
       }
+      if (body.memberId && !isInternal && !isAdminRole(callerRole) && body.memberId !== callerMemberId) {
+        return jsonResponse({ success: false, error: "Forbidden: cannot send to other members" }, 403);
+      }
+
       let query = supabaseAdmin
         .from("members")
         .select("member_id, name, push_subscription")

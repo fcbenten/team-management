@@ -208,14 +208,19 @@
     }
 
     let savedUser = null;
+    const hasAuthHint = window.SupabaseService && typeof window.SupabaseService.hasCachedAuthSession === 'function'
+      ? window.SupabaseService.hasCachedAuthSession()
+      : false;
     try {
       const raw = localStorage.getItem('fcb_auth_user');
-      if (raw) {
+      if (raw && hasAuthHint) {
         savedUser = JSON.parse(raw);
         if (savedUser && savedUser.name) {
           window.currentUser = savedUser;
           if (typeof updateAdminNavVisibility === 'function') updateAdminNavVisibility();
         }
+      } else if (raw && !hasAuthHint) {
+        localStorage.removeItem('fcb_auth_user');
       }
     } catch (e) {}
 
@@ -279,7 +284,7 @@
   /**
    * 画面ロード時の初期化処理
    */
-  window.onload = function () {
+  window.onload = async function () {
     updateMobileHeaderHeight();
     initPullToRefresh();
     initAvatarLightbox();
@@ -287,15 +292,22 @@
     if (handledOAuthCallbackOnStartup) {
       return;
     }
-    // 1. ローカルストレージにログインセッションが残っているか確認
-    let savedUser = null;
-    try {
-      const raw = localStorage.getItem('fcb_auth_user');
-      if (raw) savedUser = JSON.parse(raw);
-    } catch (e) {}
 
-    if (savedUser && savedUser.name) {
-      window.currentUser = savedUser;
+    // 1. Supabase Auth の有効セッションと現役メンバー権限を確認
+    let activeUser = null;
+    try {
+      if (window.SupabaseService && typeof window.SupabaseService.ensureActiveAuthSession === 'function') {
+        activeUser = await window.SupabaseService.ensureActiveAuthSession();
+      }
+    } catch (e) {
+      console.warn('Session verification failed:', e);
+    }
+
+    if (activeUser && activeUser.name) {
+      window.currentUser = activeUser;
+      try {
+        localStorage.setItem('fcb_auth_user', JSON.stringify(activeUser));
+      } catch (e) {}
       if (typeof updateAdminNavVisibility === 'function') {
         updateAdminNavVisibility();
         const bellBtn = document.getElementById('headerBellBtn');
@@ -306,6 +318,8 @@
       applyInitialActiveTab();
       loadAppInitialData();
     } else {
+      try { localStorage.removeItem('fcb_auth_user'); } catch (e) {}
+      window.currentUser = null;
       showLoginScreen();
     }
   };
@@ -428,8 +442,8 @@
     if (!input) return true;
     const val = input.value.trim();
 
-    if (!val || val.length < 4) {
-      setLoginFieldError('oauthNewPwInput', 'パスワードは4文字以上で設定してください。');
+    if (!val || val.length < 6) {
+      setLoginFieldError('oauthNewPwInput', 'パスワードは6文字以上で設定してください。');
       return false;
     }
 
@@ -594,6 +608,7 @@
 
   let oauthPendingEmail = '';
   let oauthPendingName = '';
+  let oauthPendingProof = '';
 
   /**
    * 画面ロード時に Google OAuth からの直接リダイレクト（?code=...）があるか検証・自動処理
@@ -625,13 +640,17 @@
     const redirectUri = window.location.origin + window.location.pathname;
 
     window.GasApi.exchangeOAuthCode(code, redirectUri)
-      .then(res => {
+      .then(async res => {
         if (res && res.success) {
-          if (res.hasPassword) {
-            // パスワード設定済み部員は即時自動ログイン
-            window.currentUser = res.user;
+          const activeSessionUser = (window.SupabaseService && typeof window.SupabaseService.ensureActiveAuthSession === 'function')
+            ? await window.SupabaseService.ensureActiveAuthSession().catch(() => null)
+            : null;
+          if (activeSessionUser && activeSessionUser.email && String(activeSessionUser.email).toLowerCase() === String(res.email || '').toLowerCase()) {
+            // 既にSupabase Authでログイン済み（アプリ内からのカレンダー連携更新）
+            activeSessionUser.hasCalendarLink = true;
+            window.currentUser = activeSessionUser;
             try {
-              localStorage.setItem('fcb_auth_user', JSON.stringify(res.user));
+              localStorage.setItem('fcb_auth_user', JSON.stringify(activeSessionUser));
             } catch (e) {}
             hideLoginScreen();
             if (typeof window.resetBulletinState === 'function') window.resetBulletinState();
@@ -639,8 +658,8 @@
             loadAppInitialData();
             showAppAlert({ title: '連携完了', message: 'Googleカレンダーとの連携を完了しました！', icon: 'check_circle' });
           } else {
-            // 新規登録部員はパスワード初期設定カードを表示
-            openOAuthPasswordCard(res.email, res.name);
+            // 未ログイン・初回登録・再設定はパスワード設定カード（6文字以上）へ
+            openOAuthPasswordCard(res.email, res.name, res.oauthProof || '');
           }
         } else {
           setLoginCardView('loginCard');
@@ -659,9 +678,10 @@
     return true;
   }
 
-  function openOAuthPasswordCard(email, name) {
+  function openOAuthPasswordCard(email, name, oauthProof) {
     oauthPendingEmail = email;
     oauthPendingName = name;
+    oauthPendingProof = oauthProof || '';
 
     const screen = document.getElementById('loginScreen');
     if (screen) screen.style.display = 'flex';
@@ -700,8 +720,8 @@
       submitBtn.textContent = '登録中...';
     }
 
-    // Supabase Direct (0.1秒) でパスワードを保存
-    window.SupabaseService.registerMember(oauthPendingEmail, p1)
+    // Edge Function + Supabase Auth で安全に登録・ログイン
+    window.SupabaseService.registerMember(oauthPendingEmail, p1, oauthPendingProof)
       .then(res => {
         if (submitBtn) {
           submitBtn.disabled = false;
@@ -936,8 +956,19 @@
             renderHeaderUser();
           }
         }
-        if (data.currentUser && data.currentUser.avatarUrl && window.currentUser) {
-          window.currentUser.avatarUrl = data.currentUser.avatarUrl;
+        if (data.currentUser && window.currentUser) {
+          if (data.currentUser.memberId) {
+            window.currentUser.memberId = data.currentUser.memberId;
+            window.currentUser.id = data.currentUser.memberId;
+          }
+          if (data.currentUser.email) window.currentUser.email = data.currentUser.email;
+          if (data.currentUser.role) window.currentUser.role = data.currentUser.role;
+          if (data.currentUser.position) window.currentUser.position = data.currentUser.position;
+          if (data.currentUser.number !== undefined && data.currentUser.number !== 999) {
+            window.currentUser.number = data.currentUser.number;
+          }
+          if (data.currentUser.avatarUrl !== undefined) window.currentUser.avatarUrl = data.currentUser.avatarUrl;
+          window.currentUser.hasCalendarLink = !!data.currentUser.hasCalendarLink;
           try { localStorage.setItem('fcb_auth_user', JSON.stringify(window.currentUser)); } catch (e) {}
           renderHeaderUser();
         }
@@ -977,7 +1008,7 @@
             if (matchedMember) {
               window.currentUser.memberId = matchedMember.id || matchedMember.memberId || '';
               window.currentUser.id = matchedMember.id || matchedMember.memberId || '';
-              window.currentUser.email = matchedMember.email || '';
+              if (matchedMember.email) window.currentUser.email = matchedMember.email;
               window.currentUser.hasCalendarLink = !!matchedMember.hasCalendarLink;
               if (matchedMember.role) window.currentUser.role = matchedMember.role;
               if (matchedMember.number !== undefined && matchedMember.number !== 999) {
@@ -1019,7 +1050,7 @@
         try { if (data.events) initEvents(data.events); } catch (e) { console.error('Events Init Error:', e); }
         try { if (typeof initScheduleView === 'function') initScheduleView(data.events, data.roster); } catch (e) { console.error('Schedule Init Error:', e); }
         try { if (typeof initPersonalView === 'function') initPersonalView(); } catch (e) { console.error('Personal Init Error:', e); }
-        try { if (typeof initMembersView === 'function' && isCurrentUserAdmin()) initMembersView(data.adminRoster || data.roster); } catch (e) { console.error('Members Init Error:', e); }
+        try { if (typeof initMembersView === 'function' && isCurrentUserAdmin()) initMembersView(data.adminRoster && data.adminRoster.length > 0 ? data.adminRoster : null); } catch (e) { console.error('Members Init Error:', e); }
         try { if (typeof initEquipmentView === 'function') initEquipmentView(); } catch (e) { console.error('Equipment Init Error:', e); }
 
         revealAllTabContents();
@@ -1101,8 +1132,8 @@
       return;
     }
 
-    if (newPw.length < 4) {
-      setPwMsg('新しいパスワードは4文字以上で設定してください。', 'error');
+    if (newPw.length < 6) {
+      setPwMsg('新しいパスワードは6文字以上で設定してください。', 'error');
       return;
     }
 
@@ -2287,6 +2318,9 @@
     }
 
     try {
+      if (window.SupabaseService && typeof window.SupabaseService.signOut === 'function') {
+        window.SupabaseService.signOut().catch(() => {});
+      }
       localStorage.removeItem('fcb_auth_user');
       sessionStorage.clear();
       if (window.location.hash) {
