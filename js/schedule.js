@@ -459,6 +459,112 @@ function formatCalEventSummary(ev, catInfo) {
  * @param {Array<Object>} roster - 名簿部員一覧
  * @returns {void}
  */
+function getScheduleRosterPool() {
+  const seen = new Set();
+  const merged = [];
+  const pools = [
+    window.scheduleRoster,
+    window.adminMemberList,
+    window.initialFullData && window.initialFullData.roster
+  ];
+  pools.forEach(list => {
+    if (!Array.isArray(list)) return;
+    list.forEach(m => {
+      if (!m || !m.name) return;
+      const key = m.memberId || m.id || String(m.email || '').trim().toLowerCase() || m.name;
+      if (seen.has(key)) {
+        const existing = merged.find(x => (x.memberId || x.id || String(x.email || '').trim().toLowerCase() || x.name) === key);
+        if (existing && !existing.email && m.email) existing.email = String(m.email).trim();
+        if (existing && !existing.avatarUrl && m.avatarUrl) existing.avatarUrl = m.avatarUrl;
+        return;
+      }
+      seen.add(key);
+      merged.push(Object.assign({}, m));
+    });
+  });
+  return merged;
+}
+
+function resolveScheduleMemberByEmail(email) {
+  const cleanLower = String(email || '').trim().toLowerCase();
+  if (!cleanLower) return null;
+  const pool = getScheduleRosterPool();
+  return pool.find(m => m && m.email && String(m.email).trim().toLowerCase() === cleanLower) || null;
+}
+
+function getActiveGuestMembersForEvent() {
+  return getScheduleRosterPool()
+    .filter(m => {
+      if (!m) return false;
+      const isSpecial = m.memberType === 'SPECIAL' || ['助っ人', 'OG', 'なし'].includes(m.name);
+      const isPast = Boolean(m.isPast) || m.memberType === 'PAST' || m.role === 'OB';
+      const isSuspended = Boolean(m.isSuspended) || m.memberType === 'SUSPENDED';
+      const email = String(m.email || '').trim();
+      return !isSpecial && !isPast && !isSuspended && email.includes('@');
+    })
+    .sort((a, b) => (Number(a.number) || 999) - (Number(b.number) || 999));
+}
+
+function parseGuestInputValue(rawVal) {
+  const val = String(rawVal || '').trim();
+  if (!val) return { name: '', email: '' };
+
+  // 「名前 (email)」 / 「名前(email)」 / 「名前 <email>」 形式を抽出
+  const bracketMatch = val.match(/^(.+?)\s*[(<（]\s*([^()\s<>（）]+@[^()\s<>（）]+)\s*[)>）]\s*$/);
+  if (bracketMatch) {
+    return {
+      name: String(bracketMatch[1] || '').trim(),
+      email: String(bracketMatch[2] || '').trim()
+    };
+  }
+
+  const pool = getScheduleRosterPool();
+  const lowerVal = val.toLowerCase();
+  const normVal = val.replace(/[\s\u3000]+/g, '').toLowerCase();
+  const member = pool.find(m => {
+    const mEmail = String(m.email || '').trim().toLowerCase();
+    const mName = String(m.name || '').trim();
+    const mNormName = mName.replace(/[\s\u3000]+/g, '').toLowerCase();
+    return (mEmail && mEmail === lowerVal) || (mName && (mName === val || mNormName === normVal));
+  });
+
+  if (member) {
+    return {
+      name: member.name || '',
+      email: String(member.email || '').trim(),
+      member: member
+    };
+  }
+
+  if (val.includes('@')) {
+    return { name: '', email: val };
+  }
+  return { name: val, email: '', notInRoster: true };
+}
+
+function mergeActiveMembersIntoEditGuests() {
+  if (!Array.isArray(window.currentEditGuests)) {
+    window.currentEditGuests = [];
+  }
+  const activeMembers = getActiveGuestMembersForEvent();
+  activeMembers.forEach(m => {
+    const cleanEm = String(m.email || '').trim();
+    const lowerEm = cleanEm.toLowerCase();
+    const existing = window.currentEditGuests.find(g => String(g.email || '').trim().toLowerCase() === lowerEm);
+    if (!existing) {
+      window.currentEditGuests.push({
+        email: cleanEm,
+        name: m.name || '',
+        photoUrl: m.avatarUrl || '',
+        status: 'UNKNOWN'
+      });
+    } else {
+      if (!existing.name && m.name) existing.name = m.name;
+      if (!existing.photoUrl && m.avatarUrl) existing.photoUrl = m.avatarUrl;
+    }
+  });
+}
+
 function updateScheduleMemberListOptions(roster) {
   if (!roster || !Array.isArray(roster)) return;
   window.scheduleRoster = roster;
@@ -466,10 +572,10 @@ function updateScheduleMemberListOptions(roster) {
   if (dataList) {
     dataList.replaceChildren();
     roster.forEach(member => {
-      if (member.email) {
+      if (member.email && String(member.email).includes('@')) {
         const opt = document.createElement('option');
-        opt.value = member.email;
-        opt.textContent = member.name;
+        opt.value = member.name ? `${member.name} (${member.email})` : member.email;
+        opt.textContent = member.email;
         dataList.appendChild(opt);
       }
     });
@@ -504,16 +610,20 @@ function initScheduleView(events, initialRoster) {
     } catch (e) {}
     
     const roster = initialRoster || window.scheduleRoster;
-    if (roster && Array.isArray(roster) && roster.length > 0) {
-      // ⚡ 初期データに同封されている名簿を即座に利用（追加通信ゼロ）
+    if (roster && Array.isArray(roster) && roster.length > 0 && roster.some(m => m && m.email)) {
+      // ⚡ 初期データに同封されている名簿（メールアドレス付き）を即座に利用
       updateScheduleMemberListOptions(roster);
-    } else {
-      // フォールバック（初期データに含まれていなかった場合のみSupabaseから取得）
-      if (window.SupabaseService && typeof window.SupabaseService.getMemberListForLogin === 'function') {
-        window.SupabaseService.getMemberListForLogin()
-          .then(r => updateScheduleMemberListOptions(r))
-          .catch(err => console.warn('getMemberListForLogin warning:', err));
+    } else if (window.SupabaseService && typeof window.SupabaseService.getScheduleGuestDirectory === 'function') {
+      if (roster && Array.isArray(roster) && roster.length > 0) {
+        updateScheduleMemberListOptions(roster);
       }
+      window.SupabaseService.getScheduleGuestDirectory()
+        .then(r => { if (Array.isArray(r) && r.length > 0) updateScheduleMemberListOptions(r); })
+        .catch(err => console.warn('getScheduleGuestDirectory warning:', err));
+    } else if (window.SupabaseService && typeof window.SupabaseService.getMemberListForLogin === 'function') {
+      window.SupabaseService.getMemberListForLogin()
+        .then(r => updateScheduleMemberListOptions(r))
+        .catch(err => console.warn('getMemberListForLogin warning:', err));
     }
 
   } catch (err) {
@@ -1737,8 +1847,39 @@ function openEventEditModal(ev, isDuplicate, defaultDate) {
       });
     });
   }
+  // 既存ゲストの名前・アバターを名簿情報で補完
+  window.currentEditGuests.forEach(g => {
+    const matched = resolveScheduleMemberByEmail(g.email);
+    if (matched) {
+      if (!g.name || String(g.name).trim().toLowerCase() === String(g.email || '').trim().toLowerCase()) {
+        g.name = matched.name || '';
+      }
+      if (!g.photoUrl && matched.avatarUrl) {
+        g.photoUrl = matched.avatarUrl;
+      }
+    }
+  });
   if (isDuplicate) {
     window.currentEditGuests.forEach(g => { g.status = 'UNKNOWN'; });
+  }
+  // 新規作成・複製時は現役メンバー全員を初期追加状態から開始
+  if (isNew || isDuplicate) {
+    mergeActiveMembersIntoEditGuests();
+    const hasRosterEmails = getActiveGuestMembersForEvent().length > 0;
+    if (!hasRosterEmails && window.SupabaseService && typeof window.SupabaseService.getScheduleGuestDirectory === 'function') {
+      window.SupabaseService.getScheduleGuestDirectory()
+        .then(dir => {
+          if (!Array.isArray(dir) || dir.length === 0) return;
+          updateScheduleMemberListOptions(dir);
+          const editOverlay = document.getElementById('eventEditModalOverlay');
+          const dupVal = document.getElementById('eeIsDuplicate');
+          if (editOverlay && editOverlay.classList.contains('active') && dupVal && dupVal.value === '1') {
+            mergeActiveMembersIntoEditGuests();
+            renderEditGuestList();
+          }
+        })
+        .catch(err => console.warn('getScheduleGuestDirectory error:', err));
+    }
   }
   renderEditGuestList();
 
@@ -1799,39 +1940,47 @@ window.currentEditRemovedGuests = [];
     if (!input) return;
     const val = input.value.trim();
     if (!val) return;
-    
-    let targetEmail = val;
-    let targetName = val;
-    
-    // 名簿から検索
-    if (window.scheduleRoster) {
-      const member = window.scheduleRoster.find(m => m.name === val || m.email === val);
-      if (member) {
-        targetEmail = member.email;
-        targetName = member.name;
-      } else if (!val.includes('@')) {
-        setFieldError('eeGuestInput', '名簿にない名前です。メールアドレスを入力してください。');
-        return;
-      }
-    } else if (!val.includes('@')) {
+
+    const parsed = parseGuestInputValue(val);
+    if (parsed.notInRoster) {
+      const msg = getScheduleRosterPool().length > 0
+        ? '名簿にない名前です。メールアドレスを入力してください。'
+        : '有効なメールアドレスを入力してください。';
+      setFieldError('eeGuestInput', msg);
+      return;
+    }
+
+    const targetEmail = String(parsed.email || '').trim();
+    if (!targetEmail || !targetEmail.includes('@')) {
       setFieldError('eeGuestInput', '有効なメールアドレスを入力してください。');
       return;
     }
-    
-    if (targetEmail && targetEmail.includes('@')) {
-      clearFieldError('eeGuestInput');
-      const cleanLower = targetEmail.trim().toLowerCase();
-      if (Array.isArray(window.currentEditRemovedGuests)) {
-        window.currentEditRemovedGuests = window.currentEditRemovedGuests.filter(e => String(e || '').trim().toLowerCase() !== cleanLower);
-      }
-      if (!window.currentEditGuests.find(g => String(g.email || '').trim().toLowerCase() === cleanLower)) {
-        window.currentEditGuests.push({ email: targetEmail.trim(), name: targetName !== targetEmail ? targetName : '', status: 'UNKNOWN' });
-        renderEditGuestList();
-      }
-      input.value = '';
-    } else {
-      setFieldError('eeGuestInput', '有効なメールアドレスを入力してください。');
+
+    const matchedMember = parsed.member || resolveScheduleMemberByEmail(targetEmail);
+    const resolvedName = (matchedMember && matchedMember.name)
+      ? matchedMember.name
+      : (parsed.name && parsed.name.toLowerCase() !== targetEmail.toLowerCase() ? parsed.name : '');
+    const resolvedPhoto = (matchedMember && matchedMember.avatarUrl) ? matchedMember.avatarUrl : '';
+
+    clearFieldError('eeGuestInput');
+    const cleanLower = targetEmail.toLowerCase();
+    if (Array.isArray(window.currentEditRemovedGuests)) {
+      window.currentEditRemovedGuests = window.currentEditRemovedGuests.filter(e => String(e || '').trim().toLowerCase() !== cleanLower);
     }
+    const existing = window.currentEditGuests.find(g => String(g.email || '').trim().toLowerCase() === cleanLower);
+    if (!existing) {
+      window.currentEditGuests.push({
+        email: targetEmail,
+        name: resolvedName,
+        photoUrl: resolvedPhoto,
+        status: 'UNKNOWN'
+      });
+    } else {
+      if (!existing.name && resolvedName) existing.name = resolvedName;
+      if (!existing.photoUrl && resolvedPhoto) existing.photoUrl = resolvedPhoto;
+    }
+    renderEditGuestList();
+    input.value = '';
   }
 
   /**
@@ -1874,14 +2023,21 @@ window.currentEditRemovedGuests = [];
 
     const tplGuest = document.getElementById('tpl-guest-item');
     window.currentEditGuests.forEach(guest => {
-      const initial = (guest.name || guest.email).charAt(0).toUpperCase();
+      const cleanEmail = String(guest.email || '').trim().toLowerCase();
+      const matchedMember = resolveScheduleMemberByEmail(cleanEmail);
+      const rawName = String(guest.name || '').trim();
+      const resolvedName = (matchedMember && matchedMember.name)
+        ? matchedMember.name
+        : (rawName && rawName.toLowerCase() !== cleanEmail ? rawName : '');
+      const photoUrl = guest.photoUrl || (matchedMember && matchedMember.avatarUrl) || '';
+
       let statusText = '';
       if (guest.status === 'YES') statusText = '出席';
       else if (guest.status === 'NO') statusText = '欠席';
       else if (guest.status === 'MAYBE') statusText = '未定';
-      
-      const displayName = guest.name ? `${guest.name} (${guest.email})` : guest.email;
-      
+
+      const displayName = resolvedName ? `${resolvedName} (${guest.email})` : guest.email;
+
       if (tplGuest) {
         const clone = tplGuest.content.cloneNode(true);
         const avatarEl = clone.querySelector('.guest-avatar');
@@ -1890,8 +2046,8 @@ window.currentEditRemovedGuests = [];
         const removeBtn = clone.querySelector('.btn-remove-guest');
 
         if (avatarEl) {
-          if (guest.photoUrl) {
-            avatarEl.innerHTML = `<img src="${guest.photoUrl}" alt="" class="guest-avatar-img">`;
+          if (photoUrl) {
+            avatarEl.innerHTML = `<img src="${photoUrl}" alt="" class="guest-avatar-img">`;
           } else {
             avatarEl.innerHTML = `<span class="material-symbols-outlined guest-avatar-icon">person</span>`;
           }

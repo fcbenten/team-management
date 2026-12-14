@@ -1181,13 +1181,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 6px 0;
   border-bottom: 1px solid var(--border-color);
 }
 .guest-item-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
 }
 .guest-avatar {
   width: 28px;
@@ -1215,6 +1218,10 @@
 .guest-email {
   font-size: var(--fs-sm);
   color: var(--text-heading);
+  min-width: 0;
+  flex: 1;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 .guest-status {
   font-size: var(--fs-xs);
@@ -1222,6 +1229,8 @@
   background: var(--bg-muted, #f1f5f9);
   padding: 2px 6px;
   border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .btn-remove-guest {
   background: none;
@@ -1233,6 +1242,7 @@
   justify-content: center;
   padding: 4px;
   border-radius: 4px;
+  flex-shrink: 0;
   transition: all 0.15s ease;
 }
 .btn-remove-guest:hover {

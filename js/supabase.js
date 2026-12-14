@@ -851,6 +851,7 @@
       const [
         resMyProfile,
         resMembers,
+        resGuestDir,
         resMatches,
         resScoreLogs,
         resAttendance,
@@ -868,6 +869,7 @@
       ] = await Promise.all([
         sb.rpc('get_my_member_profile'),
         sb.from('members').select('member_id, name, number, role, position, avatar_url, member_type, is_past, is_suspended, has_calendar_link').order('member_id'),
+        sb.rpc('get_schedule_guest_directory'),
         sb.from('matches').select('*').order('match_date', { ascending: false }),
         sb.from('score_logs').select('*'),
         sb.from('attendance').select('*'),
@@ -891,7 +893,15 @@
       const t1 = performance.now();
       console.log(`[Supabase] Parallel fetch completed in ${(t1 - t0).toFixed(1)} ms.`);
 
-      // メンバー辞書の作成（機微情報を含まない公開ディレクトリ項目のみ）
+      // メンバー辞書の作成（機微情報を含まない公開ディレクトリ＋予定招待用メール）
+      const guestEmailById = {};
+      const guestDirRows = (resGuestDir && !resGuestDir.error && Array.isArray(resGuestDir.data)) ? resGuestDir.data : [];
+      guestDirRows.forEach(gd => {
+        if (gd && gd.member_id && gd.email) {
+          guestEmailById[gd.member_id] = String(gd.email).trim();
+        }
+      });
+
       const rawMembers = resMembers.data || [];
       const idToMember = {};
       const nameToMember = {};
@@ -908,6 +918,7 @@
         const isSuspended = !isPast && (!!m.is_suspended || m.member_type === 'SUSPENDED');
 
         const numVal = (m.number !== null && m.number !== '' && !isNaN(m.number)) ? Number(m.number) : null;
+        const memberEmail = guestEmailById[m.member_id] || '';
         const formatted = {
           memberId: m.member_id,
           id: m.member_id,
@@ -915,6 +926,7 @@
           number: numVal !== null ? numVal : 999,
           role: m.role || '',
           position: m.position || '',
+          email: memberEmail,
           avatarUrl: m.avatar_url || '',
           hasCalendarLink: !!m.has_calendar_link,
           hasToken: !!m.has_calendar_link,
@@ -926,6 +938,9 @@
         // 全レコードを逆引き用辞書には登録（試合ログや過去スタッツの選手名解決用）
         idToMember[m.member_id] = formatted;
         if (m.name) nameToMember[m.name] = formatted;
+        if (memberEmail && m.name) {
+          memberMap[memberEmail.toLowerCase()] = m.name;
+        }
         if (m.name && numVal !== null) {
           playerNumbers[m.name] = numVal;
           if (m.position) playerPositions[m.name] = m.position;
@@ -2802,6 +2817,39 @@
         position: m.position || '',
         hasCalendarLink: !!m.has_calendar_link
       }));
+    },
+
+    /**
+     * 予定招待（Googleカレンダーゲスト追加）用の現役・休部名簿を取得
+     * @returns {Promise<Array>}
+     */
+    async getScheduleGuestDirectory() {
+      const sb = getClient();
+      if (!sb) throw new Error('Supabase クライアントが利用できません。');
+
+      const { data, error } = await sb.rpc('get_schedule_guest_directory');
+      if (error) throw error;
+
+      return (Array.isArray(data) ? data : []).map(m => {
+        const isPast = !!m.is_past || m.member_type === 'PAST';
+        const isSuspended = !isPast && (!!m.is_suspended || m.member_type === 'SUSPENDED');
+        const numVal = (m.number !== null && m.number !== '' && !isNaN(m.number)) ? Number(m.number) : null;
+        return {
+          memberId: m.member_id,
+          id: m.member_id,
+          name: m.name,
+          number: numVal !== null ? numVal : 999,
+          role: m.role || '',
+          position: m.position || '',
+          email: String(m.email || '').trim(),
+          avatarUrl: m.avatar_url || '',
+          hasCalendarLink: !!m.has_calendar_link,
+          hasToken: !!m.has_calendar_link,
+          isPast: isPast,
+          isSuspended: isSuspended,
+          memberType: m.member_type || 'REGULAR'
+        };
+      });
     },
 
     /**

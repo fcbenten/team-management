@@ -489,6 +489,47 @@ BEGIN
 END;
 $$;
 
+-- 予定招待（Googleカレンダーゲスト追加）用の現役・休部名簿（名前＋Googleメールのみ）
+CREATE OR REPLACE FUNCTION public.get_schedule_guest_directory()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_rows JSONB;
+BEGIN
+    IF NOT public.is_active_member() THEN
+        RAISE EXCEPTION '権限がありません。';
+    END IF;
+
+    SELECT COALESCE(jsonb_agg(
+        jsonb_build_object(
+            'member_id', m.member_id,
+            'name', m.name,
+            'number', m.number,
+            'role', m.role,
+            'position', m.position,
+            'email', COALESCE(m.email, ''),
+            'avatar_url', COALESCE(m.avatar_url, ''),
+            'has_calendar_link', COALESCE(m.token, '') <> '',
+            'is_past', COALESCE(m.is_past, FALSE),
+            'is_suspended', COALESCE(m.is_suspended, FALSE),
+            'member_type', COALESCE(m.member_type, 'REGULAR')
+        ) ORDER BY m.number ASC NULLS LAST, m.member_id ASC
+    ), '[]'::jsonb)
+    INTO v_rows
+    FROM public.members m
+    WHERE COALESCE(m.is_past, FALSE) = FALSE
+      AND COALESCE(m.member_type, 'REGULAR') NOT IN ('PAST', 'SPECIAL')
+      AND m.member_id NOT IN ('MBR-SPECIAL-GUEST', 'MBR-SPECIAL-OG', 'MBR-SPECIAL-NONE')
+      AND m.name NOT IN ('助っ人', 'OG', 'なし');
+
+    RETURN v_rows;
+END;
+$$;
+
 -- 管理者用メンバー作成・更新 RPC（ロール階層をDB側でも強制）
 CREATE OR REPLACE FUNCTION public.admin_save_member(p_payload JSONB)
 RETURNS JSONB
@@ -716,6 +757,7 @@ $$;
 REVOKE ALL ON FUNCTION public.get_my_member_profile() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.update_my_profile_settings(TEXT, BOOLEAN, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.get_admin_member_list() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_schedule_guest_directory() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_save_member(JSONB) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_retire_member(VARCHAR) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_delete_member_permanently(VARCHAR) FROM PUBLIC;
@@ -723,6 +765,7 @@ REVOKE ALL ON FUNCTION public.admin_delete_member_permanently(VARCHAR) FROM PUBL
 GRANT EXECUTE ON FUNCTION public.get_my_member_profile() TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.update_my_profile_settings(TEXT, BOOLEAN, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.get_admin_member_list() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_schedule_guest_directory() TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.admin_save_member(JSONB) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.admin_retire_member(VARCHAR) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.admin_delete_member_permanently(VARCHAR) TO authenticated, service_role;

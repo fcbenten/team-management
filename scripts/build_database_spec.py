@@ -512,7 +512,7 @@ TABLES_DATA = [
             ("idx_members_is_past", "is_past", "B-Tree", "No", "現役メンバー (is_past = FALSE) の一括絞り込み高速化用。")
         ],
         "rls": [
-            ("Active members can view member directory", "authenticated", "SELECT (公開ディレクトリ列のみ)", "is_active_member()", "非機微列（ID・名前・背番号・役職・ポジション・画像・在籍区分・has_calendar_link）のみ参照許可。PII/token等はRPC経由。")
+            ("Active members can view member directory", "authenticated", "SELECT (公開ディレクトリ列のみ)", "is_active_member()", "非機微列（ID・名前・背番号・役職・ポジション・画像・在籍区分・has_calendar_link）のみ参照許可。予定ゲスト招待用メールは get_schedule_guest_directory() 経由、その他PII/token等は本人・管理者RPC経由。")
         ],
         "migration": [
             ("選手名簿SS (01.名簿)", "名簿", "名前(D列)〜通知設定", "membersテーブル各列", "ヘッダー列動的マッピングにより各列を正確に抽出・投入。"),
