@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261214-190156";</script>
+  <script>window.APP_BUILD_VERSION = "20261214-212114";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -79,6 +79,8 @@ html {
   overflow-y: scroll;
   overflow-x: hidden;
   scrollbar-gutter: stable;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -7499,7 +7501,8 @@ th.sort-active .sort-icon {
 .event-detail-val {
   padding-left: 12px;
   font-size: var(--fs-sm);
-  color: var(--text-heading);
+  font-weight: var(--fw-normal);
+  color: var(--text-main);
   line-height: 1.5;
 }
 
@@ -7543,8 +7546,8 @@ th.sort-active .sort-icon {
 
 .event-location-name {
   font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  color: var(--text-heading);
+  font-weight: var(--fw-normal);
+  color: var(--text-main);
   line-height: 1.45;
   word-break: break-word;
 }
@@ -7603,7 +7606,7 @@ th.sort-active .sort-icon {
 .edm-bulletin-title {
   font-size: var(--fs-sm);
   font-weight: var(--fw-normal);
-  color: var(--text-heading);
+  color: var(--text-main);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7635,6 +7638,10 @@ th.sort-active .sort-icon {
   border-radius: 4px;
   padding: 12px 14px;
   margin-top: 4px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-normal);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 .attend-group {
@@ -7648,6 +7655,7 @@ th.sort-active .sort-icon {
 .attend-group-title {
   font-weight: var(--fw-medium);
   font-size: var(--fs-sm);
+  line-height: 1.5;
   margin-bottom: 4px;
   display: flex;
   align-items: center;
@@ -7659,6 +7667,7 @@ th.sort-active .sort-icon {
   line-height: 1.5;
   color: var(--text-main);
   font-size: var(--fs-sm);
+  font-weight: var(--fw-normal);
 }
 
 .text-success { color: #16a34a; }
@@ -18358,6 +18367,9 @@ th.sort-active .sort-icon {
     return sortedUpcoming.map(({ ev, dStr, diffDays }) => {
       const cleanEvId = String(ev.id || '').split('@')[0];
       const category = classifyScheduleEventCategory(ev);
+      if (category !== '公式戦' && category !== 'TRM' && category !== 'TR') {
+        return null;
+      }
 
       const details = ev.attendeesDetail || {};
       const yesNameSet = new Set((details.yes || []).map(normalizePersonKey).filter(Boolean));
@@ -18381,9 +18393,10 @@ th.sort-active .sort-icon {
       validLogs.forEach(log => {
         const cleanLogId = String(log.event_id || '').split('@')[0];
         const logDate = normalizeDateStr(log.event_date);
-        const idMatch = cleanEvId && cleanLogId && cleanEvId === cleanLogId;
-        const dateMatch = dStr && logDate && dStr === logDate;
-        if (!idMatch && !dateMatch) return;
+        const matchesEvent = (cleanEvId && cleanLogId)
+          ? (cleanEvId === cleanLogId)
+          : (dStr && logDate && dStr === logDate);
+        if (!matchesEvent) return;
 
         const linkedItem = log.item_id ? itemById[log.item_id] : null;
         const eqCode = linkedItem ? linkedItem.equipment_code : '';
@@ -18608,7 +18621,7 @@ th.sort-active .sort-icon {
         hasAlert: equipmentStatus.some(st => st.isAlert),
         equipmentStatus
       };
-    }).filter(item => item.equipmentStatus && item.equipmentStatus.length > 0);
+    }).filter(item => item && item.equipmentStatus && item.equipmentStatus.length > 0);
   }
 
   function syncUpcomingEquipmentToUI(events) {
@@ -32451,18 +32464,32 @@ function renderModalEquipmentStatus(ev) {
     return;
   }
 
+  // 区分が「その他」等の場合は備品欄を表示しない
+  const catInfo = (typeof resolveEventCategory === 'function')
+    ? resolveEventCategory(ev)
+    : { category: (ev.category && ev.category !== 'イベント') ? ev.category : 'その他' };
+  if (catInfo.category !== '公式戦' && catInfo.category !== 'TRM' && catInfo.category !== 'TR') {
+    rowEl.classList.add('hidden');
+    contentEl.replaceChildren();
+    return;
+  }
+
   const upcoming = (window.equipmentState && window.equipmentState.upcomingEquipment && window.equipmentState.upcomingEquipment.length > 0)
     ? window.equipmentState.upcomingEquipment
     : (window.initialFullData && window.initialFullData.equipmentData && window.initialFullData.equipmentData.upcomingEquipment ? window.initialFullData.equipmentData.upcomingEquipment : []);
 
   const cleanEvId = String(ev.id || '').split('@')[0];
   const evDateStr = String(ev.date || '').replace(/-/g, '/');
-  const evEq = upcoming.find(item => {
-    if (!item) return false;
-    const cleanItemId = String(item.eventId || '').split('@')[0];
-    const itemDateStr = String(item.eventDate || '').replace(/-/g, '/');
-    return (cleanEvId && cleanItemId && cleanEvId === cleanItemId) || (evDateStr && itemDateStr && evDateStr === itemDateStr);
-  });
+  const evEq = (cleanEvId
+    ? upcoming.find(item => item && String(item.eventId || '').split('@')[0] === cleanEvId)
+    : null)
+    || upcoming.find(item => {
+      if (!item) return false;
+      const cleanItemId = String(item.eventId || '').split('@')[0];
+      if (cleanEvId && cleanItemId) return false;
+      const itemDateStr = String(item.eventDate || '').replace(/-/g, '/');
+      return Boolean(evDateStr && itemDateStr && evDateStr === itemDateStr && (!item.eventCategory || item.eventCategory === catInfo.category));
+    });
 
   if (!evEq || !evEq.equipmentStatus || evEq.equipmentStatus.length === 0) {
     rowEl.classList.add('hidden');
@@ -36750,7 +36777,7 @@ function markEquipmentResolvedLocally(eventId, eventDate, itemCode) {
     list.forEach(function(ev) {
       const dStr = String(ev.eventDate || ev.date || '').replace(/-/g, '/').trim();
       const eId = String(ev.eventId || ev.id || '').split('@')[0];
-      const matches = (cleanId && eId && cleanId === eId) || (evDateStr && dStr && evDateStr === dStr);
+      const matches = (cleanId && eId) ? (cleanId === eId) : (evDateStr && dStr && evDateStr === dStr);
       if (matches && ev.equipmentStatus) {
         ev.equipmentStatus.forEach(function(st) {
           if (st.code === itemCode || (itemCode === 'BALL_TEAM' && (st.code === 'BALL_PERSONAL' || String(st.name || '').includes('ボール')))) {
