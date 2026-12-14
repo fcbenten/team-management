@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261209-154651";</script>
+  <script>window.APP_BUILD_VERSION = "20261214-103016";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -5797,9 +5797,6 @@ th.sort-active .sort-icon {
     padding: 0 !important;
     margin-top: 0 !important;
     margin-bottom: 16px !important;
-    border-top: none !important;
-    border-top-left-radius: 0 !important;
-    border-top-right-radius: 0 !important;
     overflow: visible !important;
   }
 
@@ -5844,7 +5841,7 @@ th.sort-active .sort-icon {
   .stats-table thead,
   .stats-table thead th {
     position: sticky !important;
-    top: calc(var(--sidebar-height, 56px) + 72px) !important;
+    top: calc(var(--sidebar-height, 56px) + var(--personal-sticky-height, 108px)) !important;
     z-index: 985 !important;
     background-color: #ffffff !important;
   }
@@ -14398,7 +14395,8 @@ body,
 }
 
 #tab-bulletin .bulletin-filter-pills,
-#tab-schedule .schedule-filter-bar {
+#tab-schedule .schedule-filter-bar,
+#tab-personal .stats-main-subtabs {
   display: flex;
   align-items: center;
   gap: 18px;
@@ -14410,13 +14408,19 @@ body,
   max-width: 100%;
 }
 
+#tab-personal .stats-main-subtabs {
+  margin-bottom: 12px;
+}
+
 #tab-bulletin .bulletin-filter-pills::-webkit-scrollbar,
-#tab-schedule .schedule-filter-bar::-webkit-scrollbar {
+#tab-schedule .schedule-filter-bar::-webkit-scrollbar,
+#tab-personal .stats-main-subtabs::-webkit-scrollbar {
   display: none;
 }
 
 #tab-bulletin .bulletin-filter-pills .filter-pill-btn,
-#tab-schedule .schedule-filter-bar .filter-pill-btn {
+#tab-schedule .schedule-filter-bar .filter-pill-btn,
+#tab-personal .stats-main-subtabs .filter-pill-btn {
   background: transparent !important;
   border: none !important;
   border-bottom: 3px solid transparent !important;
@@ -14432,7 +14436,9 @@ body,
 #tab-bulletin .bulletin-filter-pills .filter-pill-btn:hover:not(.active),
 #tab-bulletin .bulletin-filter-pills .filter-pill-btn.is-touch-active:not(.active),
 #tab-schedule .schedule-filter-bar .filter-pill-btn:hover:not(.active),
-#tab-schedule .schedule-filter-bar .filter-pill-btn.is-touch-active:not(.active) {
+#tab-schedule .schedule-filter-bar .filter-pill-btn.is-touch-active:not(.active),
+#tab-personal .stats-main-subtabs .filter-pill-btn:hover:not(.active),
+#tab-personal .stats-main-subtabs .filter-pill-btn.is-touch-active:not(.active) {
   background: transparent !important;
   border-color: transparent !important;
   border-bottom-color: transparent !important;
@@ -14442,7 +14448,8 @@ body,
 }
 
 #tab-bulletin .bulletin-filter-pills .filter-pill-btn.active,
-#tab-schedule .schedule-filter-bar .filter-pill-btn.active {
+#tab-schedule .schedule-filter-bar .filter-pill-btn.active,
+#tab-personal .stats-main-subtabs .filter-pill-btn.active {
   background: transparent !important;
   border: none !important;
   border-bottom: 3px solid var(--text-heading) !important;
@@ -14781,6 +14788,10 @@ th.sort-active .sort-icon {
     gap: 18px !important;
     border-bottom: none !important;
     padding: 6px 0 !important;
+  }
+
+  #tab-personal .stats-main-subtabs {
+    margin-bottom: 8px;
   }
 }
 
@@ -15489,10 +15500,6 @@ th.sort-active .sort-icon {
             <span class="material-symbols-outlined mr-3">article</span>
             投稿
           </a>
-          <a class="nav-item" onclick="switchTab('ranking')">
-            <span class="material-symbols-outlined mr-3">leaderboard</span>
-            ランキング
-          </a>
           <a class="nav-item" onclick="switchTab('personal')">
             <span class="material-symbols-outlined mr-3">bar_chart</span>
             スタッツ
@@ -15670,7 +15677,7 @@ th.sort-active .sort-icon {
             </div>
           </div>
           <div class="kpi-card-footer kpi-footer-end">
-            <a class="home-section-link" onclick="switchTab('ranking')">ランキング &rarr;</a>
+            <a class="home-section-link" onclick="switchTab('personal')">スタッツ &rarr;</a>
           </div>
         </div>
       </div>
@@ -16089,21 +16096,26 @@ th.sort-active .sort-icon {
     <div class="tl-action-title input-action-title-right"></div>
   </div>
 </template>
-      <div id="tab-ranking" class="content-area">
+      <div id="tab-personal" class="content-area">
   <div class="tab-loading-placeholder"><div class="loading">読み込み中...</div></div>
   <div class="tab-main-content hidden">
 
   <!-- =========================================
-       固定ヘッダーエリア（検索・フィルター ＋ サブナビゲーション）
+       固定ヘッダーエリア（サブタブ切り替え ＋ 共通シーズン/カテゴリフィルター）
        ========================================= -->
-  <div class="ranking-sticky-header">
-    <div class="card-box filter-box filter-compact mb-16 ranking-filter-box">
+  <div class="personal-sticky-header sticky-filter-header">
+    <div class="stats-main-subtabs" role="tablist" aria-label="表示切り替え">
+      <button type="button" id="statsMainTabRanking" class="filter-pill-btn active" onclick="switchStatsMainTab('ranking', this)">ランキング</button>
+      <button type="button" id="statsMainTabPersonal" class="filter-pill-btn" onclick="switchStatsMainTab('personal', this)">スタッツ</button>
+    </div>
+
+    <div class="card-box filter-box filter-compact mb-16 personal-filter-box">
       <div class="filter-row">
         <div class="form-group mb-0 filter-select-group">
-          <select id="rankingSeasonFilter" class="filter-select" onchange="filterAndRenderRankings()"></select>
+          <select id="personalSeasonFilter" class="filter-select" onchange="handleStatsFiltersChange()"></select>
         </div>
         <div class="form-group mb-0 filter-select-group">
-          <select id="rankingCategoryFilter" class="filter-select" onchange="filterAndRenderRankings()">
+          <select id="personalCategoryFilter" class="filter-select" onchange="handleStatsFiltersChange()">
             <option value="all">全カテゴリ</option>
             <option value="公式戦">公式戦</option>
             <option value="TRM">TRM</option>
@@ -16111,7 +16123,12 @@ th.sort-active .sort-icon {
         </div>
       </div>
     </div>
+  </div>
 
+  <!-- =========================================
+       1. ランキング表示パネル（初期表示）
+       ========================================= -->
+  <div id="statsPanelRanking" class="stats-main-panel">
     <!-- ランキングサブナビゲーション（モバイル用） -->
     <div class="sub-tab-container">
       <div class="sub-tab active" onclick="switchSubTab('goals', this)">得点</div>
@@ -16119,129 +16136,77 @@ th.sort-active .sort-icon {
       <div class="sub-tab" onclick="switchSubTab('mom', this)">MVP</div>
       <div class="sub-tab" onclick="switchSubTab('games', this)">参加数</div>
     </div>
-  </div>
 
-  <!-- =========================================
-       ランキンググリッドエリア（PC: 横並び4列 / モバイル: タブ表示）
-       ========================================= -->
-  <div class="ranking-grid-container">
-    <!-- 得点ランキング -->
-    <div id="subtab-goals" class="subtab-content active">
-      <div class="ranking-column-header">
-        <span class="ranking-column-title">得点</span>
-        <span class="ranking-column-badge badge-goals">GOALS</span>
-      </div>
-      <div id="rankGoals" class="rank-list"><div class="loading">読み込み中...</div></div>
-      <div class="rank-load-more-container" id="toggleWrap-goals">
-        <button id="btn-toggle-goals" class="btn btn-load-more" onclick="toggleRankList('goals')">
-          <span class="material-symbols-outlined">expand_more</span>
-          <span class="btn-toggle-text">全件を表示</span>
-        </button>
-      </div>
-    </div>
-    
-    <!-- アシストランキング -->
-    <div id="subtab-assists" class="subtab-content">
-      <div class="ranking-column-header">
-        <span class="ranking-column-title">アシスト</span>
-        <span class="ranking-column-badge badge-assists">ASSISTS</span>
-      </div>
-      <div id="rankAssists" class="rank-list"><div class="loading">読み込み中...</div></div>
-      <div class="rank-load-more-container" id="toggleWrap-assists">
-        <button id="btn-toggle-assists" class="btn btn-load-more" onclick="toggleRankList('assists')">
-          <span class="material-symbols-outlined">expand_more</span>
-          <span class="btn-toggle-text">全件を表示</span>
-        </button>
-      </div>
-    </div>
-    
-    <!-- MVPランキング -->
-    <div id="subtab-mom" class="subtab-content">
-      <div class="ranking-column-header">
-        <span class="ranking-column-title">MVP</span>
-        <span class="ranking-column-badge badge-mom">MVP</span>
-      </div>
-      <div id="rankMom" class="rank-list"><div class="loading">読み込み中...</div></div>
-      <div class="rank-load-more-container" id="toggleWrap-mom">
-        <button id="btn-toggle-mom" class="btn btn-load-more" onclick="toggleRankList('mom')">
-          <span class="material-symbols-outlined">expand_more</span>
-          <span class="btn-toggle-text">全件を表示</span>
-        </button>
-      </div>
-    </div>
-    
-    <!-- 参加数ランキング -->
-    <div id="subtab-games" class="subtab-content">
-      <div class="ranking-column-header">
-        <span class="ranking-column-title">参加数</span>
-        <span class="ranking-column-badge badge-games">ATTEND</span>
-      </div>
-      <div id="rankGames" class="rank-list"><div class="loading">読み込み中...</div></div>
-      <div class="rank-load-more-container" id="toggleWrap-games">
-        <button id="btn-toggle-games" class="btn btn-load-more" onclick="toggleRankList('games')">
-          <span class="material-symbols-outlined">expand_more</span>
-          <span class="btn-toggle-text">全件を表示</span>
-        </button>
-      </div>
-    </div>
-  </div>
-  
-
-  </div>
-</div>
-
-<!-- =========================================
-     ランキングアイテム描画用 HTMLテンプレート
-     （JavaScriptから複製・データ注入して使用する骨組み）
-     ========================================= -->
-
-<!-- 各ランキング共通アイテムカードテンプレート（順位、アバター、選手名、背番号、スコア数値と単位） -->
-<template id="tpl-rank-item">
-  <div class="rank-card">
-    <div class="rank-num"></div>
-    <div class="rank-avatar">
-      <span class="material-symbols-outlined">person</span>
-    </div>
-    <div class="rank-player-info">
-      <div class="rank-name"></div>
-      <div class="rank-number"></div>
-    </div>
-    <div class="rank-score-wrap">
-      <div class="rank-score-val"></div>
-      <div class="rank-score-label"></div>
-    </div>
-  </div>
-</template>
-      <div id="tab-personal" class="content-area">
-  <div class="tab-loading-placeholder"><div class="loading">読み込み中...</div></div>
-  <div class="tab-main-content hidden">
-
-  <!-- =========================================
-       検索・フィルターエリア
-       シーズンおよびカテゴリ（公式戦/TRM）による個人成績絞り込み
-       ========================================= -->
-  <div class="personal-sticky-header sticky-filter-header">
-    <div class="card-box filter-box filter-compact mb-16 personal-filter-box">
-      <div class="filter-row">
-        <div class="form-group mb-0 filter-select-group">
-          <select id="personalSeasonFilter" class="filter-select" onchange="filterAndRenderPersonalStats()"></select>
+    <!-- ランキンググリッドエリア（PC: 横並び4列 / モバイル: タブ表示） -->
+    <div class="ranking-grid-container">
+      <!-- 得点ランキング -->
+      <div id="subtab-goals" class="subtab-content active">
+        <div class="ranking-column-header">
+          <span class="ranking-column-title">得点</span>
+          <span class="ranking-column-badge badge-goals">GOALS</span>
         </div>
-        <div class="form-group mb-0 filter-select-group">
-          <select id="personalCategoryFilter" class="filter-select" onchange="filterAndRenderPersonalStats()">
-            <option value="all">全カテゴリ</option>
-            <option value="公式戦">公式戦</option>
-            <option value="TRM">TRM</option>
-          </select>
+        <div id="rankGoals" class="rank-list"><div class="loading">読み込み中...</div></div>
+        <div class="rank-load-more-container" id="toggleWrap-goals">
+          <button id="btn-toggle-goals" class="btn btn-load-more" onclick="toggleRankList('goals')">
+            <span class="material-symbols-outlined">expand_more</span>
+            <span class="btn-toggle-text">全件を表示</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- アシストランキング -->
+      <div id="subtab-assists" class="subtab-content">
+        <div class="ranking-column-header">
+          <span class="ranking-column-title">アシスト</span>
+          <span class="ranking-column-badge badge-assists">ASSISTS</span>
+        </div>
+        <div id="rankAssists" class="rank-list"><div class="loading">読み込み中...</div></div>
+        <div class="rank-load-more-container" id="toggleWrap-assists">
+          <button id="btn-toggle-assists" class="btn btn-load-more" onclick="toggleRankList('assists')">
+            <span class="material-symbols-outlined">expand_more</span>
+            <span class="btn-toggle-text">全件を表示</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- MVPランキング -->
+      <div id="subtab-mom" class="subtab-content">
+        <div class="ranking-column-header">
+          <span class="ranking-column-title">MVP</span>
+          <span class="ranking-column-badge badge-mom">MVP</span>
+        </div>
+        <div id="rankMom" class="rank-list"><div class="loading">読み込み中...</div></div>
+        <div class="rank-load-more-container" id="toggleWrap-mom">
+          <button id="btn-toggle-mom" class="btn btn-load-more" onclick="toggleRankList('mom')">
+            <span class="material-symbols-outlined">expand_more</span>
+            <span class="btn-toggle-text">全件を表示</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 参加数ランキング -->
+      <div id="subtab-games" class="subtab-content">
+        <div class="ranking-column-header">
+          <span class="ranking-column-title">参加数</span>
+          <span class="ranking-column-badge badge-games">ATTEND</span>
+        </div>
+        <div id="rankGames" class="rank-list"><div class="loading">読み込み中...</div></div>
+        <div class="rank-load-more-container" id="toggleWrap-games">
+          <button id="btn-toggle-games" class="btn btn-load-more" onclick="toggleRankList('games')">
+            <span class="material-symbols-outlined">expand_more</span>
+            <span class="btn-toggle-text">全件を表示</span>
+          </button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- =========================================
-       個人成績一覧テーブルエリア
+       2. 個人成績一覧テーブルエリア（サブタブ「スタッツ」で表示）
        背番号、選手名、参加数、参加率、得点、アシスト、MVPのソート対応テーブル
        ========================================= -->
-  <div class="card-box stats-table-card">
+  <div id="statsPanelPersonal" class="stats-main-panel hidden">
+    <div class="card-box stats-table-card">
     <div class="stats-table-header">
       <div class="stats-table-title">個人成績一覧</div>
       <div class="stats-tap-hint-inline">
@@ -16273,6 +16238,7 @@ th.sort-active .sort-icon {
           <!-- JSで動的に選手ごとの行が生成・挿入されます -->
         </tbody>
       </table>
+    </div>
     </div>
   </div>
 
@@ -16410,6 +16376,24 @@ th.sort-active .sort-icon {
     <div class="pm-event-time"></div>
     <div class="pm-action-pill"></div>
     <div class="pm-event-detail"></div>
+  </div>
+</template>
+
+<!-- 各ランキング共通アイテムカードテンプレート（順位、アバター、選手名、背番号、スコア数値と単位） -->
+<template id="tpl-rank-item">
+  <div class="rank-card">
+    <div class="rank-num"></div>
+    <div class="rank-avatar">
+      <span class="material-symbols-outlined">person</span>
+    </div>
+    <div class="rank-player-info">
+      <div class="rank-name"></div>
+      <div class="rank-number"></div>
+    </div>
+    <div class="rank-score-wrap">
+      <div class="rank-score-val"></div>
+      <div class="rank-score-label"></div>
+    </div>
   </div>
 </template>
       <div id="tab-schedule" class="content-area">
@@ -24744,7 +24728,10 @@ window.formatLocationFullString = formatLocationFullString;
         tab = sessionStorage.getItem('fcb_active_tab') || '';
       } catch (e) {}
     }
-    const validTabs = ['home', 'schedule', 'results', 'bulletin', 'ranking', 'personal', 'equipment', 'accounting', 'members', 'notifications'];
+    if (tab === 'ranking') {
+      return 'personal';
+    }
+    const validTabs = ['home', 'schedule', 'results', 'bulletin', 'personal', 'equipment', 'accounting', 'members', 'notifications'];
     if (!validTabs.includes(tab)) {
       return 'home';
     }
@@ -27035,6 +27022,7 @@ window.formatLocationFullString = formatLocationFullString;
    * @param {string} [animationDirection] - スライドアニメーション方向 ('next' | 'prev')
    */
   function switchTab(tabName, animationDirection) {
+    if (tabName === 'ranking') tabName = 'personal';
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
       try { document.activeElement.blur(); } catch (e) {}
     }
@@ -27147,16 +27135,13 @@ window.formatLocationFullString = formatLocationFullString;
       if (typeof window.renderAgendaList === 'function') window.renderAgendaList();
     }
 
-    // ランキングタブに切り替えた場合は描画を確実に実行
-    if (tabName === 'ranking') {
-      if (typeof populateRankingSeasonFilter === 'function') populateRankingSeasonFilter();
-      if (typeof filterAndRenderRankings === 'function') filterAndRenderRankings();
-    }
-
-    // スタッツ（個人成績）タブに切り替えた場合は描画を確実に実行
+    // スタッツタブ（ランキング統合・初期表示ランキング）へ切り替えた場合は描画を実行
     if (tabName === 'personal') {
+      if (typeof switchStatsMainTab === 'function') switchStatsMainTab('ranking');
       if (typeof populatePersonalSeasonFilter === 'function') populatePersonalSeasonFilter();
+      if (typeof filterAndRenderRankings === 'function') filterAndRenderRankings();
       if (typeof filterAndRenderPersonalStats === 'function') filterAndRenderPersonalStats();
+      if (typeof updatePersonalStickyHeight === 'function') updatePersonalStickyHeight();
     }
 
     // ホームタブに切り替えた場合は最新描画を実行
@@ -27218,7 +27203,7 @@ window.formatLocationFullString = formatLocationFullString;
    * @returns {string[]}
    */
   function getSwipeTabList() {
-    const tabs = ['home', 'schedule', 'results', 'bulletin', 'ranking', 'personal', 'equipment', 'accounting'];
+    const tabs = ['home', 'schedule', 'results', 'bulletin', 'personal', 'equipment', 'accounting'];
     if (isCurrentUserAdmin()) {
       tabs.push('members');
     }
@@ -27362,12 +27347,11 @@ window.formatLocationFullString = formatLocationFullString;
         const m = (window.calMonth !== undefined) ? window.calMonth : new Date().getMonth();
         window.renderCalendar(y, m);
         if (typeof window.renderAgendaList === 'function') window.renderAgendaList();
-      } else if (tabName === 'ranking') {
-        if (typeof populateRankingSeasonFilter === 'function') populateRankingSeasonFilter();
-        if (typeof filterAndRenderRankings === 'function') filterAndRenderRankings();
       } else if (tabName === 'personal') {
         if (typeof populatePersonalSeasonFilter === 'function') populatePersonalSeasonFilter();
+        if (typeof filterAndRenderRankings === 'function') filterAndRenderRankings();
         if (typeof filterAndRenderPersonalStats === 'function') filterAndRenderPersonalStats();
+        if (typeof updatePersonalStickyHeight === 'function') updatePersonalStickyHeight();
       } else if (tabName === 'members') {
         if (typeof initMembersView === 'function') {
           const list = (window.adminMemberList && window.adminMemberList.length > 0) ? window.adminMemberList : window.scheduleRoster;
@@ -30392,7 +30376,7 @@ function initStats(data) {
  * 全試合結果データからシーズン（年）を抽出し、ランキング画面のプルダウンにセットする
  */
 function populateRankingSeasonFilter() {
-  const seasonSelect = document.getElementById('rankingSeasonFilter');
+  const seasonSelect = document.getElementById('personalSeasonFilter');
   if (!seasonSelect) return;
   
   let seasons = [];
@@ -30429,8 +30413,8 @@ function populateRankingSeasonFilter() {
  * 選択されたフィルター条件に合わせて成績を再集計し、画面に描画する
  */
 function filterAndRenderRankings() {
-  const seasonSelect = document.getElementById('rankingSeasonFilter');
-  const categorySelect = document.getElementById('rankingCategoryFilter');
+  const seasonSelect = document.getElementById('personalSeasonFilter');
+  const categorySelect = document.getElementById('personalCategoryFilter');
   
   if (seasonSelect && seasonSelect.options.length === 0) {
     populateRankingSeasonFilter();
@@ -30736,11 +30720,17 @@ function toggleRankList(type) {
   let personalSortAsc = true; // 昇順（小さい順）かどうかのフラグ
 
   /**
-   * 個人スタッツ画面の初期化処理
+   * 個人スタッツ画面（ランキング統合）の初期化処理
    */
   function initPersonalView() {
     populatePersonalSeasonFilter();
     filterAndRenderPersonalStats();
+    updatePersonalStickyHeight();
+
+    if (!window.__personalStickyResizeBound) {
+      window.__personalStickyResizeBound = true;
+      window.addEventListener('resize', updatePersonalStickyHeight);
+    }
 
     // モーダル表示時に背景がスクロールしてしまう問題（スマホ特有）を防ぐ処理
     const overlay = document.getElementById('playerModalOverlay');
@@ -30756,14 +30746,65 @@ function toggleRankList(type) {
   }
 
   /**
+   * スタッツ画面内のメインサブタブ（「ランキング」/「スタッツ」）切り替え
+   * @param {'ranking'|'personal'} subTabName
+   * @param {HTMLElement} [btnEl]
+   */
+  function switchStatsMainTab(subTabName, btnEl) {
+    const target = (subTabName === 'personal') ? 'personal' : 'ranking';
+    const btnRank = document.getElementById('statsMainTabRanking');
+    const btnPers = document.getElementById('statsMainTabPersonal');
+    const panelRank = document.getElementById('statsPanelRanking');
+    const panelPers = document.getElementById('statsPanelPersonal');
+
+    if (btnRank) btnRank.classList.toggle('active', target === 'ranking');
+    if (btnPers) btnPers.classList.toggle('active', target === 'personal');
+    if (btnEl && btnEl.classList) btnEl.classList.add('active');
+
+    if (panelRank) panelRank.classList.toggle('hidden', target !== 'ranking');
+    if (panelPers) panelPers.classList.toggle('hidden', target !== 'personal');
+
+    if (target === 'ranking') {
+      if (typeof filterAndRenderRankings === 'function') filterAndRenderRankings();
+    } else {
+      filterAndRenderPersonalStats();
+    }
+    updatePersonalStickyHeight();
+  }
+
+  /**
+   * 共通シーズン・カテゴリフィルター変更時にランキング・個人スタッツ両方を再描画
+   */
+  function handleStatsFiltersChange() {
+    if (typeof filterAndRenderRankings === 'function') filterAndRenderRankings();
+    filterAndRenderPersonalStats();
+  }
+
+  /**
+   * モバイル時のスタッツ固定ヘッダー高さを計測してCSS変数へ反映
+   */
+  function updatePersonalStickyHeight() {
+    const header = document.querySelector('#tab-personal .personal-sticky-header');
+    if (!header || header.offsetHeight <= 0) return;
+    document.documentElement.style.setProperty('--personal-sticky-height', header.offsetHeight + 'px');
+  }
+
+  /**
    * 全試合結果データからシーズン（年）を抽出し、スタッツ画面のプルダウンにセットする
    */
   function populatePersonalSeasonFilter() {
     const seasonSelect = document.getElementById('personalSeasonFilter');
-    if (!seasonSelect || !window.allMatchResults || window.allMatchResults.length === 0) return;
+    if (!seasonSelect) return;
 
-    const seasons = [...new Set(window.allMatchResults.map(m => m.year || (m.date ? m.date.substring(0, 4) : null)).filter(Boolean))].sort((a, b) => b - a);
+    let seasons = [];
+    if (window.allMatchResults && window.allMatchResults.length > 0) {
+      seasons = [...new Set(window.allMatchResults.map(m => m.year || (m.date ? m.date.substring(0, 4) : null)).filter(Boolean))].sort((a, b) => b - a);
+    }
+    if (seasons.length === 0) {
+      seasons = [new Date().getFullYear().toString()];
+    }
 
+    const prevValue = seasonSelect.value;
     seasonSelect.innerHTML = '';
     seasons.forEach(s => {
       const opt = document.createElement('option');
@@ -30772,7 +30813,11 @@ function toggleRankList(type) {
       seasonSelect.appendChild(opt);
     });
 
-    if (seasons.length > 0) seasonSelect.value = seasons[0];
+    if (prevValue && seasons.includes(prevValue)) {
+      seasonSelect.value = prevValue;
+    } else if (seasons.length > 0) {
+      seasonSelect.value = seasons[0];
+    }
   }
 
   /**
@@ -31438,6 +31483,10 @@ function toggleRankList(type) {
       document.body.classList.remove('no-scroll');
     }
   }
+
+  window.switchStatsMainTab = switchStatsMainTab;
+  window.handleStatsFiltersChange = handleStatsFiltersChange;
+  window.updatePersonalStickyHeight = updatePersonalStickyHeight;
 
 </script>
   <script>
