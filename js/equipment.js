@@ -1108,7 +1108,7 @@ function markEquipmentResolvedLocally(eventId, eventDate, itemCode) {
     list.forEach(function(ev) {
       const dStr = String(ev.eventDate || ev.date || '').replace(/-/g, '/').trim();
       const eId = String(ev.eventId || ev.id || '').split('@')[0];
-      const matches = (cleanId && eId && cleanId === eId) || (evDateStr && dStr && evDateStr === dStr);
+      const matches = (cleanId && eId) ? (cleanId === eId) : (evDateStr && dStr && evDateStr === dStr);
       if (matches && ev.equipmentStatus) {
         ev.equipmentStatus.forEach(function(st) {
           if (st.code === itemCode || (itemCode === 'BALL_TEAM' && (st.code === 'BALL_PERSONAL' || String(st.name || '').includes('ボール')))) {

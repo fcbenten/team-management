@@ -176,6 +176,9 @@
     return sortedUpcoming.map(({ ev, dStr, diffDays }) => {
       const cleanEvId = String(ev.id || '').split('@')[0];
       const category = classifyScheduleEventCategory(ev);
+      if (category !== '公式戦' && category !== 'TRM' && category !== 'TR') {
+        return null;
+      }
 
       const details = ev.attendeesDetail || {};
       const yesNameSet = new Set((details.yes || []).map(normalizePersonKey).filter(Boolean));
@@ -199,9 +202,10 @@
       validLogs.forEach(log => {
         const cleanLogId = String(log.event_id || '').split('@')[0];
         const logDate = normalizeDateStr(log.event_date);
-        const idMatch = cleanEvId && cleanLogId && cleanEvId === cleanLogId;
-        const dateMatch = dStr && logDate && dStr === logDate;
-        if (!idMatch && !dateMatch) return;
+        const matchesEvent = (cleanEvId && cleanLogId)
+          ? (cleanEvId === cleanLogId)
+          : (dStr && logDate && dStr === logDate);
+        if (!matchesEvent) return;
 
         const linkedItem = log.item_id ? itemById[log.item_id] : null;
         const eqCode = linkedItem ? linkedItem.equipment_code : '';
@@ -426,7 +430,7 @@
         hasAlert: equipmentStatus.some(st => st.isAlert),
         equipmentStatus
       };
-    }).filter(item => item.equipmentStatus && item.equipmentStatus.length > 0);
+    }).filter(item => item && item.equipmentStatus && item.equipmentStatus.length > 0);
   }
 
   function syncUpcomingEquipmentToUI(events) {

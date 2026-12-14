@@ -1125,18 +1125,32 @@ function renderModalEquipmentStatus(ev) {
     return;
   }
 
+  // 区分が「その他」等の場合は備品欄を表示しない
+  const catInfo = (typeof resolveEventCategory === 'function')
+    ? resolveEventCategory(ev)
+    : { category: (ev.category && ev.category !== 'イベント') ? ev.category : 'その他' };
+  if (catInfo.category !== '公式戦' && catInfo.category !== 'TRM' && catInfo.category !== 'TR') {
+    rowEl.classList.add('hidden');
+    contentEl.replaceChildren();
+    return;
+  }
+
   const upcoming = (window.equipmentState && window.equipmentState.upcomingEquipment && window.equipmentState.upcomingEquipment.length > 0)
     ? window.equipmentState.upcomingEquipment
     : (window.initialFullData && window.initialFullData.equipmentData && window.initialFullData.equipmentData.upcomingEquipment ? window.initialFullData.equipmentData.upcomingEquipment : []);
 
   const cleanEvId = String(ev.id || '').split('@')[0];
   const evDateStr = String(ev.date || '').replace(/-/g, '/');
-  const evEq = upcoming.find(item => {
-    if (!item) return false;
-    const cleanItemId = String(item.eventId || '').split('@')[0];
-    const itemDateStr = String(item.eventDate || '').replace(/-/g, '/');
-    return (cleanEvId && cleanItemId && cleanEvId === cleanItemId) || (evDateStr && itemDateStr && evDateStr === itemDateStr);
-  });
+  const evEq = (cleanEvId
+    ? upcoming.find(item => item && String(item.eventId || '').split('@')[0] === cleanEvId)
+    : null)
+    || upcoming.find(item => {
+      if (!item) return false;
+      const cleanItemId = String(item.eventId || '').split('@')[0];
+      if (cleanEvId && cleanItemId) return false;
+      const itemDateStr = String(item.eventDate || '').replace(/-/g, '/');
+      return Boolean(evDateStr && itemDateStr && evDateStr === itemDateStr && (!item.eventCategory || item.eventCategory === catInfo.category));
+    });
 
   if (!evEq || !evEq.equipmentStatus || evEq.equipmentStatus.length === 0) {
     rowEl.classList.add('hidden');
