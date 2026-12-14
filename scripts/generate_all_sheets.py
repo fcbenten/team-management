@@ -641,7 +641,7 @@ def run_generate():
          "○ / × / △ のボタン色を即座にアクティブ切り替えし、裏側で SupabaseService.updateEventAttendance へ直接非同期保存。",
          "setMyAttendance() / SupabaseService.updateEventAttendance()", "サイレント保存・即時UI反映"),
         ("新規予定作成ボタン", "クリック時",
-         "新規予定作成モーダル（#eventEditModal）を開き、日付・時刻・種別（TR/TRM/公式戦）・場所の入力フォームを提示。初期状態で現役メンバー全員をゲストに追加（複製時も現役メンバー全員を含めて開始）。",
+         "新規予定作成モーダル（#eventEditModal）を開き、日付・時刻・種別（TR/TRM/公式戦）・場所の入力フォームを提示。初期状態で最新の現役メンバー全員をゲストに追加（複製時も複製元ゲストは引き継がず最新現役メンバー全員で開始）。",
          "openNewEventModal() / openEventEditModal()", "全メンバー作成可能"),
         ("予定タイトル入力", "フォーカスアウト時",
          "フォーカスアウト時に未入力チェック。入力時（oninput）にエラーを即時解除。",

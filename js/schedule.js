@@ -493,7 +493,10 @@ function resolveScheduleMemberByEmail(email) {
 }
 
 function getActiveGuestMembersForEvent() {
-  return getScheduleRosterPool()
+  const sourceList = (Array.isArray(window.scheduleRoster) && window.scheduleRoster.some(m => m && m.email))
+    ? window.scheduleRoster
+    : getScheduleRosterPool();
+  return sourceList
     .filter(m => {
       if (!m) return false;
       const isSpecial = m.memberType === 'SPECIAL' || ['助っ人', 'OG', 'なし'].includes(m.name);
@@ -1826,47 +1829,45 @@ function openEventEditModal(ev, isDuplicate, defaultDate) {
   
   window.currentEditGuests = [];
   window.currentEditRemovedGuests = [];
-  if (ev && ev.googleGuests) {
-    window.currentEditGuests = JSON.parse(JSON.stringify(ev.googleGuests));
-  }
-  if (ev && ev.attendeesDetail) {
-    const emailGroups = [
-      { emails: ev.attendeesDetail.yesEmails, names: ev.attendeesDetail.yes, status: 'YES' },
-      { emails: ev.attendeesDetail.noEmails, names: ev.attendeesDetail.no, status: 'NO' },
-      { emails: ev.attendeesDetail.maybeEmails, names: ev.attendeesDetail.maybe, status: 'MAYBE' },
-      { emails: ev.attendeesDetail.unansweredEmails, names: ev.attendeesDetail.unanswered, status: 'UNKNOWN' }
-    ];
-    emailGroups.forEach(grp => {
-      (grp.emails || []).forEach((em, idx) => {
-        const cleanEm = String(em || '').trim().toLowerCase();
-        if (!cleanEm || !cleanEm.includes('@')) return;
-        const found = window.currentEditGuests.find(g => String(g.email || '').trim().toLowerCase() === cleanEm);
-        if (!found) {
-          window.currentEditGuests.push({ email: cleanEm, name: (grp.names && grp.names[idx]) || '', status: grp.status });
-        }
-      });
-    });
-  }
-  // 既存ゲストの名前・アバターを名簿情報で補完
-  window.currentEditGuests.forEach(g => {
-    const matched = resolveScheduleMemberByEmail(g.email);
-    if (matched) {
-      if (!g.name || String(g.name).trim().toLowerCase() === String(g.email || '').trim().toLowerCase()) {
-        g.name = matched.name || '';
-      }
-      if (!g.photoUrl && matched.avatarUrl) {
-        g.photoUrl = matched.avatarUrl;
-      }
+  window._editGuestsManuallyModified = false;
+  if (!isNew && !isDuplicate) {
+    if (ev && ev.googleGuests) {
+      window.currentEditGuests = JSON.parse(JSON.stringify(ev.googleGuests));
     }
-  });
-  if (isDuplicate) {
-    window.currentEditGuests.forEach(g => { g.status = 'UNKNOWN'; });
-  }
-  // 新規作成・複製時は現役メンバー全員を初期追加状態から開始
-  if (isNew || isDuplicate) {
+    if (ev && ev.attendeesDetail) {
+      const emailGroups = [
+        { emails: ev.attendeesDetail.yesEmails, names: ev.attendeesDetail.yes, status: 'YES' },
+        { emails: ev.attendeesDetail.noEmails, names: ev.attendeesDetail.no, status: 'NO' },
+        { emails: ev.attendeesDetail.maybeEmails, names: ev.attendeesDetail.maybe, status: 'MAYBE' },
+        { emails: ev.attendeesDetail.unansweredEmails, names: ev.attendeesDetail.unanswered, status: 'UNKNOWN' }
+      ];
+      emailGroups.forEach(grp => {
+        (grp.emails || []).forEach((em, idx) => {
+          const cleanEm = String(em || '').trim().toLowerCase();
+          if (!cleanEm || !cleanEm.includes('@')) return;
+          const found = window.currentEditGuests.find(g => String(g.email || '').trim().toLowerCase() === cleanEm);
+          if (!found) {
+            window.currentEditGuests.push({ email: cleanEm, name: (grp.names && grp.names[idx]) || '', status: grp.status });
+          }
+        });
+      });
+    }
+    // 既存ゲストの名前・アバターを名簿情報で補完
+    window.currentEditGuests.forEach(g => {
+      const matched = resolveScheduleMemberByEmail(g.email);
+      if (matched) {
+        if (!g.name || String(g.name).trim().toLowerCase() === String(g.email || '').trim().toLowerCase()) {
+          g.name = matched.name || '';
+        }
+        if (!g.photoUrl && matched.avatarUrl) {
+          g.photoUrl = matched.avatarUrl;
+        }
+      }
+    });
+  } else {
+    // 新規作成・複製時は複製元のゲストを引き継がず、最新の現役メンバー全員で開始
     mergeActiveMembersIntoEditGuests();
-    const hasRosterEmails = getActiveGuestMembersForEvent().length > 0;
-    if (!hasRosterEmails && window.SupabaseService && typeof window.SupabaseService.getScheduleGuestDirectory === 'function') {
+    if (window.SupabaseService && typeof window.SupabaseService.getScheduleGuestDirectory === 'function') {
       window.SupabaseService.getScheduleGuestDirectory()
         .then(dir => {
           if (!Array.isArray(dir) || dir.length === 0) return;
@@ -1874,6 +1875,9 @@ function openEventEditModal(ev, isDuplicate, defaultDate) {
           const editOverlay = document.getElementById('eventEditModalOverlay');
           const dupVal = document.getElementById('eeIsDuplicate');
           if (editOverlay && editOverlay.classList.contains('active') && dupVal && dupVal.value === '1') {
+            if (!window._editGuestsManuallyModified) {
+              window.currentEditGuests = [];
+            }
             mergeActiveMembersIntoEditGuests();
             renderEditGuestList();
           }
@@ -1979,6 +1983,7 @@ window.currentEditRemovedGuests = [];
       if (!existing.name && resolvedName) existing.name = resolvedName;
       if (!existing.photoUrl && resolvedPhoto) existing.photoUrl = resolvedPhoto;
     }
+    window._editGuestsManuallyModified = true;
     renderEditGuestList();
     input.value = '';
   }
@@ -1996,6 +2001,7 @@ window.currentEditRemovedGuests = [];
         window.currentEditRemovedGuests.push(cleanLower);
       }
     }
+    window._editGuestsManuallyModified = true;
     window.currentEditGuests = window.currentEditGuests.filter(g => String(g.email || '').trim().toLowerCase() !== cleanLower);
     renderEditGuestList();
   }
