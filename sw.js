@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fc-benten-pwa-20261214-103016';
+const CACHE_NAME = 'fc-benten-pwa-20261214-190156';
 const ASSETS = [
   './manifest.json',
   './icon-192.png',
