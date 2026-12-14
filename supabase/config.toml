@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.member-auth]
 verify_jwt = false
+
+[auth]
+enable_signup = false
