@@ -991,14 +991,7 @@ function createDayCell(dayNum, dateStr, isOtherMonth, dayOfWeek, isToday = false
       const itemEl = document.createElement('div');
       itemEl.className = 'cal-event-item status-' + myStatus;
 
-      const { timeStr, titleStr } = getCalEventDisplayParts(ev, catInfo);
-
-      if (timeStr) {
-        const timeEl = document.createElement('span');
-        timeEl.className = 'cal-event-time';
-        timeEl.textContent = timeStr;
-        itemEl.appendChild(timeEl);
-      }
+      const { titleStr } = getCalEventDisplayParts(ev, catInfo);
 
       const titleEl = document.createElement('span');
       titleEl.className = 'cal-event-title';

@@ -518,13 +518,13 @@
     top: calc(var(--sidebar-height, 56px) + 44px) !important;
     z-index: 985 !important;
     background: #ffffff !important;
-    padding: 4px 8px !important;
+    padding: 8px 10px !important;
     margin-bottom: 0 !important;
     border-radius: 6px 6px 0 0 !important;
     border-top: 1px solid var(--border-color) !important;
     border-left: 1px solid var(--border-color) !important;
     border-right: 1px solid var(--border-color) !important;
-    height: 36px !important;
+    height: 46px !important;
     box-sizing: border-box !important;
     display: flex !important;
     align-items: center !important;
@@ -533,6 +533,7 @@
   }
   .cal-month-title {
     font-size: var(--fs-md) !important;
+    line-height: 1.2 !important;
     min-width: 80px !important;
   }
   .cal-nav-btn {
@@ -541,12 +542,27 @@
     font-size: var(--fs-sm) !important;
   }
   .cal-today-btn {
-    padding: 3px 10px !important;
+    position: absolute !important;
+    right: 10px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    height: 28px !important;
+    padding: 0 10px !important;
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     font-size: var(--fs-xs) !important;
+    line-height: 1 !important;
+  }
+  .cal-today-btn:hover,
+  .cal-today-btn.is-touch-active,
+  .cal-today-btn:active:not(.is-touch-active) {
+    transform: translateY(-50%) !important;
   }
   .cal-weekdays-row {
     position: sticky !important;
-    top: calc(var(--sidebar-height, 56px) + 44px + 36px) !important;
+    top: calc(var(--sidebar-height, 56px) + 44px + 46px) !important;
     z-index: 985 !important;
     background: #ffffff !important;
     padding: 4px 0 !important;
@@ -583,19 +599,17 @@
     width: 100%;
   }
   .cal-event-item {
-    padding: 1.5px 2px;
-    font-size: 0.58rem;
+    padding: 2px 3px;
+    font-size: 0.60rem;
     margin-bottom: 0;
     border-radius: 3px;
   }
   .cal-event-time {
-    font-size: 0.58rem;
-    line-height: 1.05;
-    font-weight: var(--fw-medium);
+    display: none;
   }
   .cal-event-title {
-    font-size: 0.58rem;
-    line-height: 1.05;
+    font-size: 0.60rem;
+    line-height: 1.2;
     font-weight: var(--fw-medium);
   }
 
