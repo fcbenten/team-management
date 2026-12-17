@@ -505,10 +505,29 @@ function renderHomeEquipmentNotice(data) {
     const formattedDate = (typeof formatDisplayDateWithDay === 'function')
       ? formatDisplayDateWithDay(ev.eventDate)
       : ev.eventDate;
-    const catText = ev.eventCategory || '';
-    const evTitle = ev.eventTitle ? `（${ev.eventTitle}）` : '';
+    const catText = String(ev.eventCategory || '').trim();
+    const rawTitle = String(ev.eventTitle || '').trim();
+    const catUpper = catText.toUpperCase();
+    const titleUpper = rawTitle.toUpperCase();
+    const titleHasCatPrefix = Boolean(
+      catUpper && (
+        titleUpper === catUpper ||
+        titleUpper.startsWith(catUpper + ' ') ||
+        titleUpper.startsWith(catUpper + '　') ||
+        titleUpper.startsWith(catUpper + ':') ||
+        titleUpper.startsWith(catUpper + '：')
+      )
+    );
+    let eventLabel = '';
+    if (!rawTitle) {
+      eventLabel = catText;
+    } else if (!catText || titleHasCatPrefix) {
+      eventLabel = rawTitle;
+    } else {
+      eventLabel = `${catText}（${rawTitle}）`;
+    }
 
-    titleEl.textContent = `${formattedDate} ${catText}${evTitle}`.trim();
+    titleEl.textContent = `${formattedDate} ${eventLabel}`.trim();
     rowMain.appendChild(titleEl);
 
     const badgesWrap = document.createElement('div');
