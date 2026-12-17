@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261217-232740";</script>
+  <script>window.APP_BUILD_VERSION = "20261217-233100";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -4504,7 +4504,14 @@ html.no-scroll {
   background: transparent !important;
   border: none !important;
   padding: 0 !important;
+  gap: 4px;
   color: #16a34a !important;
+}
+
+.tl-action-icon {
+  font-size: 15px !important;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .tl-action-title.badge-yellow {
@@ -6471,7 +6478,14 @@ th.sort-active .sort-icon {
   background: transparent !important;
   border: none !important;
   padding: 0 !important;
+}
+
+.pm-action-goal {
   color: #16a34a !important;
+}
+
+.pm-action-assist {
+  color: #2563eb !important;
 }
 
 .pm-action-yellow {
@@ -29586,7 +29600,14 @@ function openMatchDetail(matchId) {
               titleEl.classList.add('badge-red');
             } else { 
               dot.classList.add('dot-goal');
-              titleEl.textContent = 'ゴール';
+              titleEl.replaceChildren();
+              const iconSpan = document.createElement('span');
+              iconSpan.className = 'material-symbols-outlined tl-action-icon';
+              iconSpan.textContent = 'sports_soccer';
+              titleEl.appendChild(iconSpan);
+              const textSpan = document.createElement('span');
+              textSpan.textContent = 'ゴール';
+              titleEl.appendChild(textSpan);
               titleEl.classList.add('badge-goal');
               if (l.assist && l.assist !== '-') {
                 assistEl.textContent = '(A: ' + l.assist + ')';
