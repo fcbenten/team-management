@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261214-224351";</script>
+  <script>window.APP_BUILD_VERSION = "20261217-225911";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -7015,13 +7015,13 @@ th.sort-active .sort-icon {
     top: calc(var(--sidebar-height, 56px) + 44px) !important;
     z-index: 985 !important;
     background: #ffffff !important;
-    padding: 4px 8px !important;
+    padding: 8px 10px !important;
     margin-bottom: 0 !important;
     border-radius: 6px 6px 0 0 !important;
     border-top: 1px solid var(--border-color) !important;
     border-left: 1px solid var(--border-color) !important;
     border-right: 1px solid var(--border-color) !important;
-    height: 36px !important;
+    height: 46px !important;
     box-sizing: border-box !important;
     display: flex !important;
     align-items: center !important;
@@ -7030,6 +7030,7 @@ th.sort-active .sort-icon {
   }
   .cal-month-title {
     font-size: var(--fs-md) !important;
+    line-height: 1.2 !important;
     min-width: 80px !important;
   }
   .cal-nav-btn {
@@ -7038,12 +7039,27 @@ th.sort-active .sort-icon {
     font-size: var(--fs-sm) !important;
   }
   .cal-today-btn {
-    padding: 3px 10px !important;
+    position: absolute !important;
+    right: 10px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    height: 28px !important;
+    padding: 0 10px !important;
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     font-size: var(--fs-xs) !important;
+    line-height: 1 !important;
+  }
+  .cal-today-btn:hover,
+  .cal-today-btn.is-touch-active,
+  .cal-today-btn:active:not(.is-touch-active) {
+    transform: translateY(-50%) !important;
   }
   .cal-weekdays-row {
     position: sticky !important;
-    top: calc(var(--sidebar-height, 56px) + 44px + 36px) !important;
+    top: calc(var(--sidebar-height, 56px) + 44px + 46px) !important;
     z-index: 985 !important;
     background: #ffffff !important;
     padding: 4px 0 !important;
@@ -7080,19 +7096,17 @@ th.sort-active .sort-icon {
     width: 100%;
   }
   .cal-event-item {
-    padding: 1.5px 2px;
-    font-size: 0.58rem;
+    padding: 2px 3px;
+    font-size: 0.60rem;
     margin-bottom: 0;
     border-radius: 3px;
   }
   .cal-event-time {
-    font-size: 0.58rem;
-    line-height: 1.05;
-    font-weight: var(--fw-medium);
+    display: none;
   }
   .cal-event-title {
-    font-size: 0.58rem;
-    line-height: 1.05;
+    font-size: 0.60rem;
+    line-height: 1.2;
     font-weight: var(--fw-medium);
   }
 
@@ -32388,14 +32402,7 @@ function createDayCell(dayNum, dateStr, isOtherMonth, dayOfWeek, isToday = false
       const itemEl = document.createElement('div');
       itemEl.className = 'cal-event-item status-' + myStatus;
 
-      const { timeStr, titleStr } = getCalEventDisplayParts(ev, catInfo);
-
-      if (timeStr) {
-        const timeEl = document.createElement('span');
-        timeEl.className = 'cal-event-time';
-        timeEl.textContent = timeStr;
-        itemEl.appendChild(timeEl);
-      }
+      const { titleStr } = getCalEventDisplayParts(ev, catInfo);
 
       const titleEl = document.createElement('span');
       titleEl.className = 'cal-event-title';
