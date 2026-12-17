@@ -614,7 +614,14 @@
   background: transparent !important;
   border: none !important;
   padding: 0 !important;
+  gap: 4px;
   color: #16a34a !important;
+}
+
+.tl-action-icon {
+  font-size: 15px !important;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .tl-action-title.badge-yellow {

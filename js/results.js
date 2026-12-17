@@ -320,7 +320,14 @@ function openMatchDetail(matchId) {
               titleEl.classList.add('badge-red');
             } else { 
               dot.classList.add('dot-goal');
-              titleEl.textContent = 'ゴール';
+              titleEl.replaceChildren();
+              const iconSpan = document.createElement('span');
+              iconSpan.className = 'material-symbols-outlined tl-action-icon';
+              iconSpan.textContent = 'sports_soccer';
+              titleEl.appendChild(iconSpan);
+              const textSpan = document.createElement('span');
+              textSpan.textContent = 'ゴール';
+              titleEl.appendChild(textSpan);
               titleEl.classList.add('badge-goal');
               if (l.assist && l.assist !== '-') {
                 assistEl.textContent = '(A: ' + l.assist + ')';

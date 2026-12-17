@@ -1085,7 +1085,14 @@ th.sort-active .sort-icon {
   background: transparent !important;
   border: none !important;
   padding: 0 !important;
+}
+
+.pm-action-goal {
   color: #16a34a !important;
+}
+
+.pm-action-assist {
+  color: #2563eb !important;
 }
 
 .pm-action-yellow {
