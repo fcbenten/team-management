@@ -104,12 +104,26 @@
   border-color: #fcd34d;
 }
 
-/* 1段目: バッジ群と日時（曜日付き） */
+/* 1段目: バッジ群と日時・編集 */
 .bulletin-card-top-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 8px;
+}
+
+.bulletin-card-top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.bulletin-card-edit-btn {
+  width: 24px !important;
+  height: 24px !important;
+  padding: 0 !important;
 }
 
 .bulletin-badges-wrap {
@@ -204,8 +218,54 @@
   flex-shrink: 0;
 }
 
-/* 既読状態バッジボタン（落ち着いたグレー・青強調なし） */
-.btn-card-read-summary {
+/* 既読状態・コメント数バッジボタン（落ち着いたグレー・青強調なし） */
+.bulletin-card-excerpt {
+  margin-top: 8px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-normal);
+  line-height: 1.55;
+  color: var(--text-main);
+  white-space: pre-wrap;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 768px) {
+  .bulletin-card-excerpt {
+    -webkit-line-clamp: 10;
+  }
+}
+
+.bulletin-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--bg-muted, #efece6);
+}
+
+.bulletin-card-footer-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bulletin-card-author {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn-card-read-summary,
+.btn-card-comment-summary {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -220,7 +280,8 @@
   transition: all 0.15s ease;
 }
 
-.btn-card-read-summary .material-symbols-outlined {
+.btn-card-read-summary .material-symbols-outlined,
+.btn-card-comment-summary .material-symbols-outlined {
   font-size: 13px !important;
   line-height: 1 !important;
   vertical-align: middle !important;
@@ -228,14 +289,17 @@
 }
 
 .btn-card-read-summary:hover,
-.btn-card-read-summary.is-touch-active {
+.btn-card-read-summary.is-touch-active,
+.btn-card-comment-summary:hover,
+.btn-card-comment-summary.is-touch-active {
   background: var(--bg-hover-tint, #eff6ff);
   border-color: var(--border-hover-tint, #bfdbfe);
   color: var(--primary);
   transform: translateY(-1px);
 }
 
-.btn-card-read-summary:active:not(.is-touch-active) {
+.btn-card-read-summary:active:not(.is-touch-active),
+.btn-card-comment-summary:active:not(.is-touch-active) {
   transform: translateY(0);
 }
 

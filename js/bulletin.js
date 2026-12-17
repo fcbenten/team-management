@@ -251,8 +251,34 @@ function toggleBulletinPinnedFilter(checked) {
   renderBulletinTimeline();
 }
 
+function getBulletinReadSummaryLabel(post) {
+  const readCount = Number((post && post.readCount) || 0);
+  const activeTotal = Number((window.bulletinState && window.bulletinState.activeMemberCount) || 0);
+  return activeTotal > 0 ? `既読 ${readCount}/${activeTotal}` : `既読 ${readCount}`;
+}
+
+function getBulletinCommentCount(post) {
+  if (!post) return 0;
+  return Array.isArray(post.comments) ? post.comments.length : Number(post.commentCount || 0);
+}
+
+function updateBulletinCardCommentCountUI(post) {
+  if (!post || !post.id) return;
+  const btn = document.getElementById('bulletinCommentBtn_' + post.id);
+  if (!btn) return;
+  const count = getBulletinCommentCount(post);
+  btn.replaceChildren();
+  const icon = document.createElement('span');
+  icon.className = 'material-symbols-outlined';
+  icon.textContent = 'chat_bubble_outline';
+  const label = document.createElement('span');
+  label.textContent = `コメント ${count}`;
+  btn.appendChild(icon);
+  btn.appendChild(label);
+}
+
 /**
- * タイムライン一覧を描画（2段構成: 1段目=バッジ+日付(曜日付き)、2段目=タイトル+既読/編集ボタン）
+ * タイムライン一覧を描画（バッジ・日付、タイトル、本文プレビュー(PC最大10行)、閲覧状況・コメント数フッター）
  */
 function renderBulletinTimeline() {
   const container = document.getElementById('bulletinTimelineList');
@@ -282,7 +308,7 @@ function renderBulletinTimeline() {
     card.className = 'bulletin-post-card' + (post.isPinned ? ' is-pinned' : '');
     card.onclick = () => openBulletinDetailModal(post);
 
-    // 1段目: バッジ群（カテゴリ、ピン留め、イベント）と日付（曜日付き）
+    // 1段目: バッジ群（カテゴリ、ピン留め、イベント）と日付（曜日付き）＋編集ボタン
     const topRow = document.createElement('div');
     topRow.className = 'bulletin-card-top-row';
 
@@ -305,25 +331,44 @@ function renderBulletinTimeline() {
 
     // 紐付けイベントバッジ
     if (post.eventTitle) {
+      const cleanEventTitle = String(post.eventTitle || '').trim().replace(/^Benten[\s　]+/i, '').trim() || post.eventTitle;
       const eventPill = document.createElement('div');
       eventPill.className = 'bulletin-card-event-pill';
       eventPill.innerHTML = `
         <span class="material-symbols-outlined event-pill-icon" style="font-size:13px;">event</span>
-        <span>${escapeHtml(post.eventTitle)}</span>
+        <span>${escapeHtml(cleanEventTitle)}</span>
       `;
       badgesWrap.appendChild(eventPill);
     }
+
+    const topRight = document.createElement('div');
+    topRight.className = 'bulletin-card-top-right';
 
     // 日付（曜日付きフォーマット: YYYY/MM/DD (曜)）
     const dateSpan = document.createElement('div');
     dateSpan.className = 'bulletin-card-date';
     dateSpan.textContent = formatDisplayDateWithDay(post.createdAt);
+    topRight.appendChild(dateSpan);
+
+    // 編集ボタン（投稿者本人または代表のみ表示）
+    if (canManageBulletinItem(post)) {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn-event-icon-action bulletin-card-edit-btn';
+      editBtn.title = '編集';
+      editBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:14px;">edit</span>';
+      editBtn.onclick = (e) => {
+        e.stopPropagation();
+        openBulletinEditModal(post);
+      };
+      topRight.appendChild(editBtn);
+    }
 
     topRow.appendChild(badgesWrap);
-    topRow.appendChild(dateSpan);
+    topRow.appendChild(topRight);
     card.appendChild(topRow);
 
-    // 2段目: タイトル（左）と既読・編集ボタン（右）
+    // 2段目: タイトル
     const mainRow = document.createElement('div');
     mainRow.className = 'bulletin-card-main-row';
 
@@ -331,44 +376,70 @@ function renderBulletinTimeline() {
     titleH3.className = 'bulletin-card-title';
     titleH3.textContent = post.title;
     mainRow.appendChild(titleH3);
+    card.appendChild(mainRow);
 
-    const actionsRight = document.createElement('div');
-    actionsRight.className = 'bulletin-card-actions-right';
+    // 3段目: 本文プレビュー（PCは最大10行、スマホは最大3行、超過時は省略記号・タップでモーダル確認）
+    const rawBody = String(post.content || '').trim();
+    if (rawBody) {
+      const excerptEl = document.createElement('div');
+      excerptEl.className = 'bulletin-card-excerpt';
+      excerptEl.textContent = rawBody;
+      card.appendChild(excerptEl);
+    }
 
-    // 既読サマリーボタン
+    // 4段目: フッター（左: 閲覧状況ボタン・コメント数、右: 投稿者名）
+    const footerRow = document.createElement('div');
+    footerRow.className = 'bulletin-card-footer';
+
+    const statsWrap = document.createElement('div');
+    statsWrap.className = 'bulletin-card-footer-stats';
+
+    // 閲覧状況ボタン
     const readBtn = document.createElement('button');
     readBtn.type = 'button';
     readBtn.id = 'bulletinReadBtn_' + post.id;
     readBtn.className = 'btn-card-read-summary';
     readBtn.title = '閲覧状況を確認';
     readBtn.innerHTML = `
-      <span class="material-symbols-outlined" style="font-size:13px;">visibility</span>
-      <span>既読 ${post.readCount || 0}</span>
+      <span class="material-symbols-outlined">visibility</span>
+      <span>${escapeHtml(getBulletinReadSummaryLabel(post))}</span>
     `;
     readBtn.onclick = (e) => {
       e.stopPropagation();
       openBulletinDetailModal(post, true); // true: 既読アコーディオンを直接開く
     };
+    statsWrap.appendChild(readBtn);
 
-    actionsRight.appendChild(readBtn);
+    // コメント数ボタン
+    const commentBtn = document.createElement('button');
+    commentBtn.type = 'button';
+    commentBtn.id = 'bulletinCommentBtn_' + post.id;
+    commentBtn.className = 'btn-card-comment-summary';
+    commentBtn.title = 'コメントを見る';
+    commentBtn.innerHTML = `
+      <span class="material-symbols-outlined">chat_bubble_outline</span>
+      <span>コメント ${getBulletinCommentCount(post)}</span>
+    `;
+    commentBtn.onclick = (e) => {
+      e.stopPropagation();
+      openBulletinDetailModal(post);
+      setTimeout(() => {
+        const listEl = document.getElementById('bdmCommentsList');
+        if (listEl) listEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 60);
+    };
+    statsWrap.appendChild(commentBtn);
 
-    // 編集ボタン（投稿者本人または代表のみ表示）
-    if (canManageBulletinItem(post)) {
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'btn-event-icon-action';
-      editBtn.title = '編集';
-      editBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:14px;">edit</span>';
-      editBtn.onclick = (e) => {
-        e.stopPropagation();
-        openBulletinEditModal(post);
-      };
-      actionsRight.appendChild(editBtn);
+    footerRow.appendChild(statsWrap);
+
+    if (post.authorName) {
+      const authorMeta = document.createElement('span');
+      authorMeta.className = 'bulletin-card-author';
+      authorMeta.textContent = post.authorName;
+      footerRow.appendChild(authorMeta);
     }
 
-    mainRow.appendChild(actionsRight);
-
-    card.appendChild(mainRow);
+    card.appendChild(footerRow);
     container.appendChild(card);
   });
 }
@@ -977,7 +1048,8 @@ function openBulletinDetailModal(post, openReaders = false) {
   const eventBox = document.getElementById('bdmEventBox');
   if (eventBox) {
     if (post.eventTitle) {
-      document.getElementById('bdmEventTitle').textContent = post.eventTitle;
+      const cleanEventTitle = String(post.eventTitle || '').trim().replace(/^Benten[\s　]+/i, '').trim() || post.eventTitle;
+      document.getElementById('bdmEventTitle').textContent = cleanEventTitle;
       document.getElementById('bdmEventDate').textContent = post.eventDate ? formatDisplayDateWithDay(post.eventDate) : '';
       eventBox.classList.remove('hidden');
 
@@ -1150,8 +1222,8 @@ function markPostAsReadIfUnread(post) {
   if (readBtn) {
     readBtn.className = 'btn-card-read-summary';
     readBtn.innerHTML = `
-      <span class="material-symbols-outlined" style="font-size:13px;">visibility</span>
-      <span>既読 ${post.readCount}</span>
+      <span class="material-symbols-outlined">visibility</span>
+      <span>${escapeHtml(getBulletinReadSummaryLabel(post))}</span>
     `;
   }
 
@@ -1463,6 +1535,7 @@ function handleSubmitBulletinComment() {
           current.comments.push(addedComment);
           current.commentCount = current.comments.length;
           renderBulletinComments(current.comments);
+          updateBulletinCardCommentCountUI(current);
         } else {
           if (statusMsg) {
             console.error('addBulletinComment error:', res);
@@ -1512,6 +1585,7 @@ function handleDeleteBulletinComment(commentId) {
     current.comments = (current.comments || []).filter(c => c.id !== commentId);
     current.commentCount = current.comments.length;
     renderBulletinComments(current.comments);
+    updateBulletinCardCommentCountUI(current);
   }
 
   if (window.SupabaseService && typeof window.SupabaseService.deleteBulletinComment === 'function') {
