@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261217-231113";</script>
+  <script>window.APP_BUILD_VERSION = "20261217-232131";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -4470,7 +4470,7 @@ html.no-scroll {
 .tl-right { flex: 1; text-align: left; padding-left: 16px; padding-bottom: 16px; display: flex; flex-direction: column; justify-content: flex-start; }
 
 .tl-dot { width: 10px; height: 10px; border-radius: 50%; background-color: var(--border-color); border: 2px solid var(--bg-card); z-index: 1; margin-top: 5px; }
-.tl-dot.dot-goal { background-color: #0d9488; }
+.tl-dot.dot-goal { background-color: #16a34a; }
 .tl-dot.dot-card { background-color: #d29922; }
 .tl-dot.dot-opp { background-color: #dc2626; }
 
@@ -4494,15 +4494,17 @@ html.no-scroll {
 
 .right-box .tl-action-title {
   margin-right: auto;
-  background: #fee2e2 !important;
-  border: 1px solid #fca5a5 !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
   color: #dc2626 !important;
 }
 
 .tl-action-title.badge-goal {
-  background: #ccfbf1 !important;
-  color: #0d9488 !important;
+  background: transparent !important;
   border: none !important;
+  padding: 0 !important;
+  color: #16a34a !important;
 }
 
 .tl-action-title.badge-yellow {
@@ -6387,13 +6389,13 @@ th.sort-active .sort-icon {
 .pm-score-win {
   background: transparent;
   border: none;
-  color: #3e694a;
+  color: #16a34a;
 }
 
 .pm-score-lose {
   background: transparent;
   border: none;
-  color: #964741;
+  color: #dc2626;
 }
 
 .pm-score-draw {
@@ -6441,28 +6443,51 @@ th.sort-active .sort-icon {
   white-space: nowrap;
 }
 
-/* アクションピル（色分け廃止・すべて引き分けと同じ配色に統一） */
+/* アクション表示（ゴール・アシストは囲みなし＋スコア基準カラー＋アイコン） */
 .pm-action-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 2px 8px;
-  border-radius: 4px;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 0;
+  border-radius: 0;
   font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
+  font-weight: var(--fw-bold);
   white-space: nowrap;
-  background: var(--bg-subtle, #f8fafc) !important;
-  border: 1px solid var(--border-strong, #cbd5e1) !important;
+  background: transparent !important;
+  border: none !important;
   color: var(--text-main) !important;
 }
 
+.pm-action-icon {
+  font-size: 15px !important;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
 .pm-action-goal,
-.pm-action-assist,
-.pm-action-yellow,
+.pm-action-assist {
+  min-width: 74px;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  color: #16a34a !important;
+}
+
+.pm-action-yellow {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #fef9c3 !important;
+  border: 1px solid #fde047 !important;
+  color: #a16207 !important;
+}
+
 .pm-action-red {
-  background: var(--bg-subtle, #f8fafc) !important;
-  border: 1px solid var(--border-strong, #cbd5e1) !important;
-  color: var(--text-main) !important;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #fee2e2 !important;
+  border: 1px solid #fca5a5 !important;
+  color: #b91c1c !important;
 }
 
 .pm-action-none {
@@ -29471,10 +29496,10 @@ function openMatchDetail(matchId) {
           const leftContainer = rowClone.querySelector('.tl-left');
           const rightContainer = rowClone.querySelector('.tl-right');
 
-          if (l.type === '相手得点') {
+          if (l.type === '相手得点' || l.type === '失点') {
             dot.classList.add('dot-opp');
             const rightClone = tplActionRight.content.cloneNode(true);
-            rightClone.querySelector('.tl-action-title').textContent = '相手得点';
+            rightClone.querySelector('.tl-action-title').textContent = '失点';
             rightContainer.appendChild(rightClone);
           } else {
             const leftClone = tplActionLeft.content.cloneNode(true);
@@ -31392,7 +31417,18 @@ function toggleRankList(type) {
             const eventRow = tplEvent.content.cloneNode(true);
             eventRow.querySelector('.pm-event-time').textContent = log.time;
             const pill = eventRow.querySelector('.pm-action-pill');
-            pill.textContent = log.action;
+            pill.replaceChildren();
+            if (log.type === 'goal' || log.type === 'assist') {
+              const iconSpan = document.createElement('span');
+              iconSpan.className = 'material-symbols-outlined pm-action-icon';
+              iconSpan.textContent = log.type === 'goal' ? 'sports_soccer' : 'ads_click';
+              pill.appendChild(iconSpan);
+              const textSpan = document.createElement('span');
+              textSpan.textContent = log.action;
+              pill.appendChild(textSpan);
+            } else {
+              pill.textContent = log.action;
+            }
             pill.classList.add('pm-action-' + log.type);
             eventRow.querySelector('.pm-event-detail').textContent = log.detail;
             eventsContainer.appendChild(eventRow);
