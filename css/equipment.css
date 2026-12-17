@@ -306,7 +306,7 @@
   display: inline-block;
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
-  color: var(--text-muted);
+  color: var(--text-main);
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
   flex-shrink: 0;
@@ -315,7 +315,7 @@
 .holder-name {
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
-  color: var(--text-heading);
+  color: var(--text-main);
   white-space: nowrap;
 }
 

@@ -374,14 +374,15 @@
 .acc-matrix-num {
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
-  color: var(--text-muted);
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 
 .acc-matrix-name {
   font-size: var(--fs-sm);
-  font-weight: var(--fw-bold);
-  color: var(--text-heading);
+  font-weight: var(--fw-medium);
+  color: var(--text-main);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
