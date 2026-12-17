@@ -580,7 +580,7 @@
 .tl-right { flex: 1; text-align: left; padding-left: 16px; padding-bottom: 16px; display: flex; flex-direction: column; justify-content: flex-start; }
 
 .tl-dot { width: 10px; height: 10px; border-radius: 50%; background-color: var(--border-color); border: 2px solid var(--bg-card); z-index: 1; margin-top: 5px; }
-.tl-dot.dot-goal { background-color: #0d9488; }
+.tl-dot.dot-goal { background-color: #16a34a; }
 .tl-dot.dot-card { background-color: #d29922; }
 .tl-dot.dot-opp { background-color: #dc2626; }
 
@@ -604,15 +604,17 @@
 
 .right-box .tl-action-title {
   margin-right: auto;
-  background: #fee2e2 !important;
-  border: 1px solid #fca5a5 !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
   color: #dc2626 !important;
 }
 
 .tl-action-title.badge-goal {
-  background: #ccfbf1 !important;
-  color: #0d9488 !important;
+  background: transparent !important;
   border: none !important;
+  padding: 0 !important;
+  color: #16a34a !important;
 }
 
 .tl-action-title.badge-yellow {

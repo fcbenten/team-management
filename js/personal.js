@@ -729,7 +729,18 @@
             const eventRow = tplEvent.content.cloneNode(true);
             eventRow.querySelector('.pm-event-time').textContent = log.time;
             const pill = eventRow.querySelector('.pm-action-pill');
-            pill.textContent = log.action;
+            pill.replaceChildren();
+            if (log.type === 'goal' || log.type === 'assist') {
+              const iconSpan = document.createElement('span');
+              iconSpan.className = 'material-symbols-outlined pm-action-icon';
+              iconSpan.textContent = log.type === 'goal' ? 'sports_soccer' : 'ads_click';
+              pill.appendChild(iconSpan);
+              const textSpan = document.createElement('span');
+              textSpan.textContent = log.action;
+              pill.appendChild(textSpan);
+            } else {
+              pill.textContent = log.action;
+            }
             pill.classList.add('pm-action-' + log.type);
             eventRow.querySelector('.pm-event-detail').textContent = log.detail;
             eventsContainer.appendChild(eventRow);

@@ -297,10 +297,10 @@ function openMatchDetail(matchId) {
           const leftContainer = rowClone.querySelector('.tl-left');
           const rightContainer = rowClone.querySelector('.tl-right');
 
-          if (l.type === '相手得点') {
+          if (l.type === '相手得点' || l.type === '失点') {
             dot.classList.add('dot-opp');
             const rightClone = tplActionRight.content.cloneNode(true);
-            rightClone.querySelector('.tl-action-title').textContent = '相手得点';
+            rightClone.querySelector('.tl-action-title').textContent = '失点';
             rightContainer.appendChild(rightClone);
           } else {
             const leftClone = tplActionLeft.content.cloneNode(true);

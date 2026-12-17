@@ -1003,13 +1003,13 @@ th.sort-active .sort-icon {
 .pm-score-win {
   background: transparent;
   border: none;
-  color: #3e694a;
+  color: #16a34a;
 }
 
 .pm-score-lose {
   background: transparent;
   border: none;
-  color: #964741;
+  color: #dc2626;
 }
 
 .pm-score-draw {
@@ -1057,28 +1057,51 @@ th.sort-active .sort-icon {
   white-space: nowrap;
 }
 
-/* アクションピル（色分け廃止・すべて引き分けと同じ配色に統一） */
+/* アクション表示（ゴール・アシストは囲みなし＋スコア基準カラー＋アイコン） */
 .pm-action-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 2px 8px;
-  border-radius: 4px;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 0;
+  border-radius: 0;
   font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
+  font-weight: var(--fw-bold);
   white-space: nowrap;
-  background: var(--bg-subtle, #f8fafc) !important;
-  border: 1px solid var(--border-strong, #cbd5e1) !important;
+  background: transparent !important;
+  border: none !important;
   color: var(--text-main) !important;
 }
 
+.pm-action-icon {
+  font-size: 15px !important;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
 .pm-action-goal,
-.pm-action-assist,
-.pm-action-yellow,
+.pm-action-assist {
+  min-width: 74px;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  color: #16a34a !important;
+}
+
+.pm-action-yellow {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #fef9c3 !important;
+  border: 1px solid #fde047 !important;
+  color: #a16207 !important;
+}
+
 .pm-action-red {
-  background: var(--bg-subtle, #f8fafc) !important;
-  border: 1px solid var(--border-strong, #cbd5e1) !important;
-  color: var(--text-main) !important;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #fee2e2 !important;
+  border: 1px solid #fca5a5 !important;
+  color: #b91c1c !important;
 }
 
 .pm-action-none {
