@@ -594,7 +594,8 @@ function populateBulletinEventSelect(selectedEventId = '') {
     const opt = document.createElement('option');
     opt.value = ev.id || (ev.date + '_' + ev.title);
     const dateFormatted = ev.date ? formatDisplayDateWithDay(ev.date) : '';
-    opt.textContent = `${dateFormatted} ${ev.title}`;
+    const displayEvTitle = String(ev.title || '').trim().replace(/^Benten[\s　]+/i, '').trim() || ev.title;
+    opt.textContent = `${dateFormatted} ${displayEvTitle}`;
     opt.dataset.title = ev.title;
     opt.dataset.date = ev.date || '';
 

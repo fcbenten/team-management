@@ -17,6 +17,57 @@ function cleanDescriptionText(description) {
 }
 
 /**
+ * カレンダー予定タイトル先頭の「Benten 」プレフィックスを除去する
+ */
+function stripBentenPrefix(title) {
+  return String(title || '').trim().replace(/^Benten[\s　]+/i, '').trim();
+}
+
+/**
+ * Googleカレンダー保存用にタイトル先頭へ「Benten 」を付与する（重複付与防止）
+ */
+function ensureBentenCalendarTitle(title) {
+  const clean = stripBentenPrefix(title);
+  if (!clean) return '';
+  return 'Benten ' + clean;
+}
+
+/**
+ * 予定タイトルからカテゴリ・試合フラグ・対戦相手を統一判定する
+ */
+function classifyCalendarEventTitle(rawTitle) {
+  const cleanTitle = stripBentenPrefix(rawTitle);
+  const titleUpper = cleanTitle.toUpperCase();
+
+  if (titleUpper.includes('公式戦') || titleUpper.includes('都リーグ') || titleUpper.includes('リーグ') || titleUpper.includes('選手権') || titleUpper.includes('カップ') || titleUpper.includes('大会')) {
+    return {
+      category: '公式戦',
+      isMatch: true,
+      opponent: cleanTitle.replace(/(公式戦|都リーグ|区民大会|カップ|選手権|大会|リーグ|vs|VS|\/)/gi, '').trim()
+    };
+  }
+  if (titleUpper.includes('TRM') || titleUpper.includes('練習試合') || titleUpper.includes(' VS ') || titleUpper.startsWith('VS ') || titleUpper.includes('VS')) {
+    return {
+      category: 'TRM',
+      isMatch: true,
+      opponent: cleanTitle.replace(/(TRM|練習試合|vs|VS|\/)/gi, '').trim()
+    };
+  }
+  if (titleUpper === 'TR' || titleUpper.startsWith('TR ') || titleUpper.endsWith(' TR') || titleUpper.includes('トレーニング') || (titleUpper.includes('練習') && !titleUpper.includes('練習試合'))) {
+    return {
+      category: 'TR',
+      isMatch: false,
+      opponent: ''
+    };
+  }
+  return {
+    category: 'その他',
+    isMatch: false,
+    opponent: ''
+  };
+}
+
+/**
 /**
  * Calendar API v3 の予定オブジェクトから画面用イベント情報を構築
  */
@@ -83,31 +134,11 @@ function parseEventItemDetails(item, memberMap, teamCalEmail) {
 
   const calendarAttended = yesList.join(', ');
 
-  // カテゴリと対戦相手の自動判定
-  let category = 'その他';
-  let opponent = '';
-  let isMatch = false;
-
-  const rawTitle = String(title || '').trim();
-  const titleUpper = rawTitle.toUpperCase();
-
-  if (titleUpper.includes('公式戦') || titleUpper.includes('都リーグ') || titleUpper.includes('リーグ') || titleUpper.includes('選手権') || titleUpper.includes('カップ') || titleUpper.includes('大会')) {
-    category = '公式戦';
-    isMatch = true;
-    opponent = rawTitle.replace(/(公式戦|都リーグ|区民大会|カップ|選手権|大会|リーグ|vs|VS|\/)/gi, '').trim();
-  } else if (titleUpper.includes('TRM') || titleUpper.includes('練習試合') || titleUpper.includes(' VS ') || titleUpper.startsWith('VS ') || titleUpper.includes('VS')) {
-    category = 'TRM';
-    isMatch = true;
-    opponent = rawTitle.replace(/(TRM|練習試合|vs|VS|\/)/gi, '').trim();
-  } else if (titleUpper === 'TR' || titleUpper.startsWith('TR ') || titleUpper.endsWith(' TR') || titleUpper.includes('トレーニング') || (titleUpper.includes('練習') && !titleUpper.includes('練習試合'))) {
-    category = 'TR';
-    isMatch = false;
-    opponent = '';
-  } else {
-    category = 'その他';
-    isMatch = false;
-    opponent = '';
-  }
+  // カテゴリと対戦相手の自動判定（「Benten 」プレフィックスを除外して判定）
+  const catMeta = classifyCalendarEventTitle(title);
+  const category = catMeta.category;
+  const opponent = catMeta.opponent;
+  const isMatch = catMeta.isMatch;
 
   const googleGuests = [];
   /**
@@ -270,30 +301,10 @@ function getCalendarEvents(memberMap) {
 
       const calendarAttended = yesList.join(', ');
 
-      let category = 'その他';
-      let opponent = '';
-      let isMatch = false;
-
-      const rawTitle = String(title || '').trim();
-      const titleUpper = rawTitle.toUpperCase();
-
-      if (titleUpper.includes('公式戦') || titleUpper.includes('都リーグ') || titleUpper.includes('リーグ') || titleUpper.includes('選手権') || titleUpper.includes('カップ') || titleUpper.includes('大会')) {
-        category = '公式戦';
-        isMatch = true;
-        opponent = rawTitle.replace(/(公式戦|都リーグ|区民大会|カップ|選手権|大会|リーグ|vs|VS|\/)/gi, '').trim();
-      } else if (titleUpper.includes('TRM') || titleUpper.includes('練習試合') || titleUpper.includes(' VS ') || titleUpper.startsWith('VS ') || titleUpper.includes('VS')) {
-        category = 'TRM';
-        isMatch = true;
-        opponent = rawTitle.replace(/(TRM|練習試合|vs|VS|\/)/gi, '').trim();
-      } else if (titleUpper === 'TR' || titleUpper.startsWith('TR ') || titleUpper.endsWith(' TR') || titleUpper.includes('トレーニング') || (titleUpper.includes('練習') && !titleUpper.includes('練習試合'))) {
-        category = 'TR';
-        isMatch = false;
-        opponent = '';
-      } else {
-        category = 'その他';
-        isMatch = false;
-        opponent = '';
-      }
+      const catMeta = classifyCalendarEventTitle(title);
+      const category = catMeta.category;
+      const opponent = catMeta.opponent;
+      const isMatch = catMeta.isMatch;
 
       const startH = Utilities.formatDate(startTime, 'Asia/Tokyo', 'HH:mm');
       const endH = Utilities.formatDate(endTime, 'Asia/Tokyo', 'HH:mm');
@@ -471,7 +482,7 @@ function saveCalendarEvent(payload) {
       return { success: false, error: 'Googleカレンダーが見つかりません。Config.CALENDAR_IDを確認してください。' };
     }
 
-    const title = String(payload.title || '').trim();
+    const title = ensureBentenCalendarTitle(payload.title);
     if (!title) {
       return { success: false, error: 'タイトルを入力してください。' };
     }
@@ -617,22 +628,10 @@ function saveCalendarEvent(payload) {
 
     // ⚡ 超高速化: 1件の整形済みイベントデータのみを即座に返却（重い全スキャンを完全撤廃）
     const timeRange = isAllDay ? '終日' : (startTimeStr + ' - ' + endTimeStr);
-    const catCheck = String(title).toUpperCase();
-    let category = 'その他';
-    let isMatch = false;
-    let opponent = '';
-
-    if (catCheck.includes('公式戦') || catCheck.includes('都リーグ') || catCheck.includes('リーグ') || catCheck.includes('選手権') || catCheck.includes('カップ') || catCheck.includes('大会')) {
-      category = '公式戦';
-      isMatch = true;
-      opponent = title.replace(/(公式戦|都リーグ|区民大会|カップ|選手権|大会|リーグ|vs|VS|\/)/gi, '').trim();
-    } else if (catCheck.includes('TRM') || catCheck.includes('練習試合') || catCheck.includes(' VS ') || catCheck.startsWith('VS ') || catCheck.includes('VS')) {
-      category = 'TRM';
-      isMatch = true;
-      opponent = title.replace(/(TRM|練習試合|vs|VS|\/)/gi, '').trim();
-    } else if (catCheck === 'TR' || catCheck.startsWith('TR ') || catCheck.endsWith(' TR') || catCheck.includes('トレーニング') || (catCheck.includes('練習') && !catCheck.includes('練習試合'))) {
-      category = 'TR';
-    }
+    const catMeta = classifyCalendarEventTitle(title);
+    const category = catMeta.category;
+    const isMatch = catMeta.isMatch;
+    const opponent = catMeta.opponent;
 
     const memberMap = GasSupabaseService.getMemberMap();
     const guestSummary = buildCalendarAppGuestSummary(event, memberMap);

@@ -48,8 +48,8 @@ function initEvents(events) {
 
   // カレンダーの予定をループして選択肢を作成する
   sortedEvents.forEach((e, idx) => {
-    const title = (e.title || '').toString().toUpperCase();
-    const opp = (e.opponent || '').toString().trim();
+    const title = (e.title || '').toString().trim().replace(/^Benten[\s　]+/i, '').toUpperCase();
+    const opp = (e.opponent || '').toString().trim().replace(/^Benten[\s　]+/i, '').trim();
 
     // 練習(TR)や対戦相手が未設定の予定は除外する
     const isTRTitle = title === 'TR' || title.startsWith('TR ') || (title.includes('練習') && !title.includes('練習試合'));

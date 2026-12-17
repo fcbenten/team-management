@@ -609,7 +609,7 @@ def run_generate():
             "name": "予定新規作成・編集モーダル",
             "desc": "活動予定の新規登録および修正入力領域",
             "items": [
-                ("予定タイトル入力", "eeTitle", "テキスト入力", "必須", "なし", "活動の名称（例: 定例練習、公式戦第3節等）。"),
+                ("予定タイトル入力", "eeTitle", "テキスト入力", "必須", "なし", "活動の名称（例: 定例練習、公式戦第3節等）。Googleカレンダー保存時は先頭に自動で「Benten 」を付与（例: Benten TR）。"),
                 ("メッセージ表示領域 (タイトル)", "err-eeTitle", "インラインエラー", "-", "非表示", "タイトル未入力時のエラーメッセージを表示。"),
                 ("開催日入力", "eeDate", "日付入力 (date)", "必須", "本日日付", "カレンダーから活動実施日を選択。"),
                 ("メッセージ表示領域 (開催日)", "err-eeDate", "インラインエラー", "-", "非表示", "開催日未選択時のエラーメッセージを表示。"),
@@ -653,8 +653,8 @@ def run_generate():
          "名簿一致または有効なメールアドレス形式かを検証。不正時は setFieldError('eeGuestInput', ...) を実行。",
          "addGuestToEditList()", "ゲスト入力検証"),
         ("予定保存ボタン", "クリック時",
-         "タイトル・日付のバリデーションを実行後、GasApi.saveCalendarEvent へPOST送信。明示的に削除操作されたゲストのみ除外して他出席者の招待を保持し、成功時にお知らせイベントを発行。",
-         "submitEventEditForm() / GasApi.saveCalendarEvent(payload)", "Googleカレンダー連動更新（安全差分削除）"),
+         "タイトル・日付のバリデーションを実行後、タイトル先頭へ「Benten 」を自動付与して GasApi.saveCalendarEvent へPOST送信。明示的に削除操作されたゲストのみ除外して他出席者の招待を保持し、成功時にお知らせイベントを発行。",
+         "submitEventEditForm() / GasApi.saveCalendarEvent(payload)", "Googleカレンダー連動更新（先頭「Benten 」自動付与＋安全差分削除）"),
         ("予定削除ボタン", "クリック時",
          "確認ダイアログ承諾後、GasApi.deleteCalendarEvent を実行し、成功時にお知らせイベントを発行。失敗時は通知ダイアログ表示。",
          "GasApi.deleteCalendarEvent(payload)", "Googleカレンダー予定削除")

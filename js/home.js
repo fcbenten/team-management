@@ -506,7 +506,7 @@ function renderHomeEquipmentNotice(data) {
       ? formatDisplayDateWithDay(ev.eventDate)
       : ev.eventDate;
     const catText = String(ev.eventCategory || '').trim();
-    const rawTitle = String(ev.eventTitle || '').trim();
+    const rawTitle = String(ev.eventTitle || '').trim().replace(/^Benten[\s　]+/i, '').trim();
     const catUpper = catText.toUpperCase();
     const titleUpper = rawTitle.toUpperCase();
     const titleHasCatPrefix = Boolean(

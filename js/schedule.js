@@ -393,23 +393,40 @@ function setScheduleFilter(filterType, btnEl) {
 }
 
 /**
+ * 予定タイトル先頭の「Benten 」プレフィックスを除去する
+ */
+function stripBentenPrefix(title) {
+  return String(title || '').trim().replace(/^Benten[\s　]+/i, '').trim();
+}
+
+/**
+ * Googleカレンダー保存用にタイトル先頭へ「Benten 」を付与する（重複付与防止）
+ */
+function ensureBentenCalendarTitle(title) {
+  const clean = stripBentenPrefix(title);
+  if (!clean) return '';
+  return 'Benten ' + clean;
+}
+
+/**
  * 予定カテゴリの安全な判定ヘルパー
  */
 function resolveEventCategory(ev) {
   if (!ev) return { category: 'その他', isMatch: false, opponent: '', catClass: 'other' };
 
-  const rawTitle = String(ev.title || '').trim();
+  const rawTitle = stripBentenPrefix(ev.title);
+  const rawEvOpp = stripBentenPrefix(ev.opponent);
   const titleUpper = rawTitle.toUpperCase();
 
   // 1. 公式戦（都リーグ、リーグ、公式戦、選手権、カップ等）
   if (titleUpper.includes('公式戦') || titleUpper.includes('都リーグ') || titleUpper.includes('リーグ') || titleUpper.includes('選手権') || titleUpper.includes('カップ') || titleUpper.includes('大会')) {
-    const opp = ev.opponent || rawTitle.replace(/(公式戦|都リーグ|区民大会|カップ|選手権|大会|リーグ|vs|VS|\/)/gi, '').trim();
+    const opp = rawEvOpp || rawTitle.replace(/(公式戦|都リーグ|区民大会|カップ|選手権|大会|リーグ|vs|VS|\/)/gi, '').trim();
     return { category: '公式戦', isMatch: true, opponent: opp, catClass: 'official' };
   }
   
   // 2. TRM・練習試合
   if (titleUpper.includes('TRM') || titleUpper.includes('練習試合') || titleUpper.includes(' VS ') || titleUpper.startsWith('VS ') || titleUpper.includes('VS')) {
-    const opp = ev.opponent || rawTitle.replace(/(TRM|練習試合|vs|VS|\/)/gi, '').trim();
+    const opp = rawEvOpp || rawTitle.replace(/(TRM|練習試合|vs|VS|\/)/gi, '').trim();
     return { category: 'TRM', isMatch: true, opponent: opp, catClass: 'trm' };
   }
   
@@ -420,7 +437,7 @@ function resolveEventCategory(ev) {
   
   // 4. その他（「イベント」区分は廃止し、すべて「その他」に統一）
   const fallbackCat = (ev.category && ev.category !== 'イベント') ? ev.category : 'その他';
-  return { category: fallbackCat, isMatch: Boolean(ev.isMatch), opponent: ev.opponent || '', catClass: 'other' };
+  return { category: fallbackCat, isMatch: Boolean(ev.isMatch), opponent: rawEvOpp || '', catClass: 'other' };
 }
 
 /**
@@ -439,7 +456,7 @@ function getCalEventDisplayParts(ev, catInfo) {
   if (catInfo.isMatch && catInfo.opponent) {
     titleStr = (catInfo.category ? catInfo.category + ' ' : '') + 'vs ' + catInfo.opponent;
   } else {
-    titleStr = ev.title || catInfo.category || '予定';
+    titleStr = stripBentenPrefix(ev.title) || catInfo.category || '予定';
   }
 
   return { timeStr, titleStr };
@@ -667,7 +684,7 @@ if (document.readyState === 'loading') {
  * タイトルとして表示すべき内容がない場合は空文字を返す（タイトル非表示）
  */
 function getDisplayTitle(ev, catInfo) {
-  let displayTitle = (ev && ev.title ? String(ev.title) : '').trim();
+  let displayTitle = stripBentenPrefix(ev && ev.title ? ev.title : '');
   if (!displayTitle || displayTitle === '予定') {
     return '';
   }
@@ -1776,8 +1793,8 @@ function openEventEditModal(ev, isDuplicate, defaultDate) {
     if (submitBtn) submitBtn.textContent = 'カレンダーを更新';
   }
 
-  // フォームに値をセット
-  titleInput.value = (ev && ev.title) ? ev.title : '';
+  // フォームに値をセット（「Benten 」プレフィックスは編集欄では省略し、保存時に自動付与）
+  titleInput.value = (ev && ev.title) ? stripBentenPrefix(ev.title) : '';
   
   // 日付の正規化 (YYYY-MM-DD)
   const dateToUse = (ev && ev.date) ? ev.date : (defaultDate || new Date().toISOString().split('T')[0]);
@@ -2083,7 +2100,9 @@ window.currentEditRemovedGuests = [];
   const isDuplicate = document.getElementById('eeIsDuplicate') ? document.getElementById('eeIsDuplicate').value === '1' : false;
   const originalDate = document.getElementById('eeOriginalDate') ? document.getElementById('eeOriginalDate').value : '';
   const originalTitle = document.getElementById('eeOriginalTitle') ? document.getElementById('eeOriginalTitle').value : '';
-  const title = document.getElementById('eeTitle').value.trim();
+  const rawInputTitle = document.getElementById('eeTitle').value.trim();
+  const cleanTitleBody = stripBentenPrefix(rawInputTitle);
+  const title = ensureBentenCalendarTitle(cleanTitleBody);
   const date = document.getElementById('eeDate').value;
   const isAllDay = document.getElementById('eeIsAllDay').checked;
   const startTime = document.getElementById('eeStartTime').value;
@@ -2096,7 +2115,7 @@ window.currentEditRemovedGuests = [];
   clearFieldError('eeTitle');
   clearFieldError('eeDate');
   let hasScheduleFormError = false;
-  if (!title) {
+  if (!cleanTitleBody) {
     setFieldError('eeTitle', 'タイトルを入力してください。');
     hasScheduleFormError = true;
   }
@@ -2182,7 +2201,7 @@ window.currentEditRemovedGuests = [];
           window.SupabaseNotificationService.emitAppEvent({
             ruleKey: isNewEv ? 'schedule_create' : 'schedule_update',
             title: isNewEv ? '新しい予定が作成されました' : '予定が更新されました',
-            body: `${res.event ? res.event.date : date} ${title} (${isAllDay ? '終日' : startTime + ' - ' + endTime})`,
+            body: `${res.event ? res.event.date : date} ${cleanTitleBody} (${isAllDay ? '終日' : startTime + ' - ' + endTime})`,
             targetTab: 'schedule',
             targetId: resolvedEvId,
             targetMemberId: null,

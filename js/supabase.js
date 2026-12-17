@@ -119,7 +119,7 @@
 
   function classifyScheduleEventCategory(ev) {
     if (!ev) return 'その他';
-    const rawTitle = String(ev.title || '').trim();
+    const rawTitle = String(ev.title || '').trim().replace(/^Benten[\s　]+/i, '').trim();
     const titleUpper = rawTitle.toUpperCase();
     if (titleUpper.includes('公式戦') || titleUpper.includes('都リーグ') || titleUpper.includes('リーグ') || titleUpper.includes('選手権') || titleUpper.includes('カップ') || titleUpper.includes('大会')) {
       return '公式戦';
@@ -424,7 +424,7 @@
       return {
         eventId: ev.id || cleanEvId,
         eventDate: dStr,
-        eventTitle: ev.title || '',
+        eventTitle: String(ev.title || '').trim().replace(/^Benten[\s　]+/i, '').trim(),
         eventCategory: category,
         isWithinOneWeek: diffDays >= 0 && diffDays <= 7,
         hasAlert: equipmentStatus.some(st => st.isAlert),
