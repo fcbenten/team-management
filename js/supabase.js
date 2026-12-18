@@ -590,21 +590,133 @@
   }
 
   /**
+   * Google カレンダー側の最新出欠ステータスを Supabase へ一括同期し、最新出欠配列を返す
+   */
+  async function syncCalendarAttendanceToSupabase(sb, rawEvents, rawAttendance, baseIdToMember) {
+    const latestAttendance = Array.isArray(rawAttendance) ? rawAttendance.map(a => Object.assign({}, a)) : [];
+    const idToMember = Object.assign({}, _cachedIdToMember, baseIdToMember || {});
+    const emailToMember = {};
+    const nameToMemberLocal = {};
+
+    const registerMember = (m) => {
+      if (!m) return;
+      const mId = m.id || m.memberId;
+      if (!mId) return;
+      if (!idToMember[mId]) idToMember[mId] = m;
+      if (m.email) emailToMember[String(m.email).trim().toLowerCase()] = m;
+      if (m.name) {
+        const cleanN = normalizeAttendanceName(m.name);
+        if (cleanN) nameToMemberLocal[cleanN] = m;
+      }
+    };
+
+    Object.keys(idToMember).forEach(mid => registerMember(idToMember[mid]));
+    try {
+      const cachedRoster = localStorage.getItem('fcb_cached_roster');
+      if (cachedRoster) {
+        (JSON.parse(cachedRoster) || []).forEach(registerMember);
+      }
+    } catch (e) { }
+
+    if (!sb || !Array.isArray(rawEvents) || rawEvents.length === 0) {
+      return { latestAttendance, idToMember };
+    }
+
+    const attendanceByEvent = {};
+    latestAttendance.forEach(att => {
+      const eid = cleanEventId(att.event_id);
+      if (!eid) return;
+      if (!attendanceByEvent[eid]) attendanceByEvent[eid] = [];
+      attendanceByEvent[eid].push(att);
+    });
+
+    const myMemberId = (window.currentUser && (window.currentUser.memberId || window.currentUser.id)) || '';
+    const hasEmailMap = Object.keys(emailToMember).length > 0;
+    const upsertBatch = [];
+
+    for (const ev of rawEvents) {
+      const cleanEvId = cleanEventId(ev.id);
+      const detail = ev.attendeesDetail || {};
+      const eventAtts = attendanceByEvent[cleanEvId] || attendanceByEvent[ev.id] || [];
+
+      const pushUpsert = (mem, status) => {
+        if (!mem) return;
+        const mId = mem.id || mem.memberId;
+        if (!mId) return;
+        // 通信中の操作や直近5秒以内のアプリ更新は古いカレンダー状態で上書きしない
+        if (myMemberId && mId === myMemberId && window.sessionAttendance && (window.sessionAttendance[cleanEvId] || window.sessionAttendance[ev.id])) {
+          return;
+        }
+        const existing = eventAtts.find(a => a.member_id === mId);
+        if (existing && existing.updated_at) {
+          const ageMs = Date.now() - new Date(existing.updated_at).getTime();
+          if (!isNaN(ageMs) && ageMs >= 0 && ageMs < 5000) return;
+        }
+        if (!existing || existing.status !== status) {
+          const rec = {
+            event_id: cleanEvId,
+            member_id: mId,
+            event_date: ev.date || null,
+            event_title: ev.title || null,
+            category: ev.category || 'その他',
+            status: status,
+            updated_at: new Date().toISOString()
+          };
+          upsertBatch.push(rec);
+          const lIdx = latestAttendance.findIndex(a => cleanEventId(a.event_id) === cleanEvId && a.member_id === mId);
+          if (lIdx >= 0) latestAttendance[lIdx] = rec;
+          else latestAttendance.push(rec);
+        }
+      };
+
+      const processEmailList = (emails, status) => {
+        (emails || []).forEach(em => {
+          pushUpsert(emailToMember[String(em).toLowerCase().trim()], status);
+        });
+      };
+      const processNameList = (names, status) => {
+        (names || []).forEach(nm => {
+          const cleanN = normalizeAttendanceName(nm);
+          pushUpsert(nameToMemberLocal[cleanN], status);
+        });
+      };
+
+      if (hasEmailMap) {
+        processEmailList(detail.yesEmails, 'yes');
+        processEmailList(detail.noEmails, 'no');
+        processEmailList(detail.maybeEmails, 'maybe');
+      } else {
+        processNameList(detail.yes, 'yes');
+        processNameList(detail.no, 'no');
+        processNameList(detail.maybe, 'maybe');
+      }
+    }
+
+    if (upsertBatch.length > 0) {
+      console.log(`⚡ [CalendarSync] Syncing ${upsertBatch.length} calendar attendance changes to Supabase...`);
+      await sb.from('attendance').upsert(upsertBatch, { onConflict: 'event_id,member_id' });
+    }
+
+    return { latestAttendance, idToMember };
+  }
+
+  /**
    * バックグラウンドで Google カレンダーの最新イベントを取得し、画面を更新 (初期描画を一切ブロックしない)
    */
   async function fetchLatestEventsInBackground(idToMember, rawAttendance) {
     try {
       const res = await GasApi.getCalendarEvents().catch(() => null);
       if (res && res.success && Array.isArray(res.events)) {
+        const sb = getClient();
         let latestRawAttendance = rawAttendance;
-        try {
-          const sb = getClient();
-          if (sb) {
+        if (sb) {
+          try {
             const { data: freshAtt } = await sb.from('attendance').select('*');
             if (Array.isArray(freshAtt)) latestRawAttendance = freshAtt;
-          }
-        } catch (e) { }
-        const merged = mergeEventsWithAttendance(res.events, latestRawAttendance, idToMember);
+          } catch (e) { }
+        }
+        const synced = await syncCalendarAttendanceToSupabase(sb, res.events, latestRawAttendance, idToMember);
+        const merged = mergeEventsWithAttendance(res.events, synced.latestAttendance, synced.idToMember);
         try { localStorage.setItem('fcb_cached_events', JSON.stringify(merged)); } catch (e) { }
         window.eventsData = merged;
         syncUpcomingEquipmentToUI(merged);
@@ -3678,112 +3790,10 @@
       }
 
       if (rawEvents) {
-        const attendanceByEvent = {};
-        const latestAttendance = Array.isArray(rawAttendance) ? rawAttendance.map(a => Object.assign({}, a)) : [];
-        latestAttendance.forEach(att => {
-          const eid = cleanEventId(att.event_id);
-          if (!eid) return;
-          if (!attendanceByEvent[eid]) attendanceByEvent[eid] = [];
-          attendanceByEvent[eid].push(att);
-        });
-
-        // カレンダー側で変更された全メンバーの最新ステータスを Supabase に自動一括同期
-        const idToMember = Object.assign({}, _cachedIdToMember);
-        const emailToMember = {};
-        const nameToMemberLocal = {};
-        Object.keys(idToMember).forEach(mid => {
-          const m = idToMember[mid];
-          if (!m) return;
-          if (m.email) emailToMember[String(m.email).trim().toLowerCase()] = m;
-          if (m.name) {
-            const cleanN = normalizeAttendanceName(m.name);
-            if (cleanN) nameToMemberLocal[cleanN] = m;
-          }
-        });
-        try {
-          const cachedRoster = localStorage.getItem('fcb_cached_roster');
-          if (cachedRoster) {
-            const rList = JSON.parse(cachedRoster);
-            (rList || []).forEach(m => {
-              const mId = m.id || m.memberId;
-              if (mId && !idToMember[mId]) idToMember[mId] = m;
-              if (m.email && mId) emailToMember[String(m.email).trim().toLowerCase()] = m;
-              if (m.name && mId) {
-                const cleanN = normalizeAttendanceName(m.name);
-                if (cleanN) nameToMemberLocal[cleanN] = m;
-              }
-            });
-          }
-        } catch (e) { }
-
-        const myMemberId = (window.currentUser && (window.currentUser.memberId || window.currentUser.id)) || '';
-        const hasEmailMap = Object.keys(emailToMember).length > 0;
-        const upsertBatch = [];
-        for (const ev of rawEvents) {
-          const cleanEvId = cleanEventId(ev.id);
-          const detail = ev.attendeesDetail || {};
-          const eventAtts = attendanceByEvent[cleanEvId] || attendanceByEvent[ev.id] || [];
-
-          const pushUpsert = (mem, status) => {
-            if (!mem) return;
-            const mId = mem.id || mem.memberId;
-            if (!mId) return;
-            // セッション直前の操作や直近30秒以内のアプリ更新は古いカレンダー状態で上書きしない
-            if (myMemberId && mId === myMemberId && window.sessionAttendance && (window.sessionAttendance[cleanEvId] || window.sessionAttendance[ev.id])) {
-              return;
-            }
-            const existing = eventAtts.find(a => a.member_id === mId);
-            if (existing && existing.updated_at) {
-              const ageMs = Date.now() - new Date(existing.updated_at).getTime();
-              if (!isNaN(ageMs) && ageMs >= 0 && ageMs < 30000) return;
-            }
-            if (!existing || existing.status !== status) {
-              const rec = {
-                event_id: cleanEvId,
-                member_id: mId,
-                event_date: ev.date || null,
-                event_title: ev.title || null,
-                category: ev.category || 'その他',
-                status: status,
-                updated_at: new Date().toISOString()
-              };
-              upsertBatch.push(rec);
-              const lIdx = latestAttendance.findIndex(a => cleanEventId(a.event_id) === cleanEvId && a.member_id === mId);
-              if (lIdx >= 0) latestAttendance[lIdx] = rec;
-              else latestAttendance.push(rec);
-            }
-          };
-
-          const processEmailList = (emails, status) => {
-            (emails || []).forEach(em => {
-              pushUpsert(emailToMember[String(em).toLowerCase().trim()], status);
-            });
-          };
-          const processNameList = (names, status) => {
-            (names || []).forEach(nm => {
-              const cleanN = normalizeAttendanceName(nm);
-              pushUpsert(nameToMemberLocal[cleanN], status);
-            });
-          };
-
-          if (hasEmailMap) {
-            processEmailList(detail.yesEmails, 'yes');
-            processEmailList(detail.noEmails, 'no');
-            processEmailList(detail.maybeEmails, 'maybe');
-          } else {
-            processNameList(detail.yes, 'yes');
-            processNameList(detail.no, 'no');
-            processNameList(detail.maybe, 'maybe');
-          }
-        }
-
-        if (upsertBatch.length > 0) {
-          console.log(`⚡ [Resume] Syncing ${upsertBatch.length} calendar attendance changes to Supabase...`);
-          await sb.from('attendance').upsert(upsertBatch, { onConflict: 'event_id,member_id' });
-        }
+        const synced = await syncCalendarAttendanceToSupabase(sb, rawEvents, rawAttendance, _cachedIdToMember);
 
         // Supabase 出欠データとマージしてからキャッシュ・画面に適用
-        const mergedEvents = mergeEventsWithAttendance(rawEvents, latestAttendance, idToMember);
+        const mergedEvents = mergeEventsWithAttendance(rawEvents, synced.latestAttendance, synced.idToMember);
         try { localStorage.setItem('fcb_cached_events', JSON.stringify(mergedEvents)); } catch (e) { }
         window.eventsData = mergedEvents;
         syncUpcomingEquipmentToUI(mergedEvents);

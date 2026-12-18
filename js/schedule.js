@@ -289,6 +289,9 @@ function setMyAttendance(evOrKey, status) {
     window.SupabaseService.updateEventAttendance(payload)
       .then(res => {
         if (res && res.success) {
+          if (window.sessionAttendance) {
+            delete window.sessionAttendance[eventKey];
+          }
           if (res.event && window.eventsData) {
             const targetCleanId = String(res.event.id || '').split('@')[0];
             const idx = window.eventsData.findIndex(e => (targetCleanId && String(e.id || '').split('@')[0] === targetCleanId) || (e.date === res.event.date && e.title === res.event.title));
