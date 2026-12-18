@@ -41,7 +41,9 @@
       hasCalendarLink: !!p.has_calendar_link,
       notificationType: p.notification_type || 'none',
       lineLinked: !!p.line_linked,
-      pushLinked: !!p.push_linked
+      pushLinked: !!p.push_linked,
+      pushEndpoints: Array.isArray(p.push_endpoints) ? p.push_endpoints : [],
+      pushDeviceCount: Number(p.push_device_count || 0)
     };
   }
 
@@ -1983,6 +1985,8 @@
           notificationType: row.notification_type || 'none',
           lineLinked: !!row.line_linked,
           pushLinked: !!row.push_linked,
+          pushEndpoints: Array.isArray(row.push_endpoints) ? row.push_endpoints : [],
+          pushDeviceCount: Number(row.push_device_count || 0),
           linkCode: hasValidCode ? parsed.linkCode : '',
           linkCodeExpiresAt: hasValidCode ? Number(parsed.linkCodeExpiresAt) : 0,
           notifySettings: {
@@ -2016,30 +2020,41 @@
         ...(payload.settings || payload.notifySettings || {})
       };
 
-      const { error } = await sb.rpc('update_my_profile_settings', {
+      const { data, error } = await sb.rpc('update_my_profile_settings', {
         p_notification_type: payload.type || payload.notificationType || 'none',
         p_notify_settings: JSON.stringify(mergedSettings),
         p_push_subscription: payload.pushSubscription !== undefined ? (payload.pushSubscription || null) : null,
         p_clear_push: payload.pushSubscription === null,
-        p_unlink_line: payload.lineUserId === null
+        p_unlink_line: payload.lineUserId === null,
+        p_push_endpoint: payload.pushEndpoint || null,
+        p_device_label: payload.deviceLabel || null
       });
       if (error) throw error;
-      return { success: true, message: '通知設定を保存しました' };
+      return {
+        success: true,
+        message: '通知設定を保存しました',
+        pushDeviceCount: data && typeof data.push_device_count === 'number' ? data.push_device_count : undefined
+      };
     },
 
     /**
-     * Push購読情報のみを members.push_subscription に保存（既存設定を保持）
+     * Push購読情報のみを保存（複数端末対応・既存設定を保持）
      */
-    async savePushSubscription(subscriptionJson, userName, userEmail) {
+    async savePushSubscription(subscriptionJson, userName, userEmail, pushEndpoint, deviceLabel) {
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
-      const { error } = await sb.rpc('update_my_profile_settings', {
+      const { data, error } = await sb.rpc('update_my_profile_settings', {
         p_push_subscription: subscriptionJson || null,
-        p_clear_push: !subscriptionJson
+        p_clear_push: !subscriptionJson,
+        p_push_endpoint: pushEndpoint || null,
+        p_device_label: deviceLabel || null
       });
       if (error) throw error;
-      return { success: true };
+      return {
+        success: true,
+        pushDeviceCount: data && typeof data.push_device_count === 'number' ? data.push_device_count : undefined
+      };
     },
 
     /**
@@ -3759,23 +3774,24 @@
     return await reg.pushManager.getSubscription();
   }
 
-  async function subscribeAndSave(user) {
-    const env = getEnvironmentStatus();
-    if (env.needsIOSHomeScreen) {
-      throw new Error('iPhone/iPadでは、Safariの共有メニューから「ホーム画面に追加」したPWAから起動すると通知を有効化できます。');
-    }
-    if (!env.supported) {
-      throw new Error('お使いのブラウザ・端末では Web Push を利用できません。');
-    }
+  function getDeviceLabel() {
+    const ua = String(navigator.userAgent || '');
+    const isStandalone = Boolean(
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true
+    );
+    let os = 'Web';
+    if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+    else if (/Android/i.test(ua)) os = 'Android';
+    else if (/Windows/i.test(ua)) os = 'Windows';
+    else if (/Mac OS X|Macintosh/i.test(ua)) os = 'Mac';
+    const browser = /Edg\//i.test(ua) ? 'Edge'
+      : (/Chrome\//i.test(ua) ? 'Chrome'
+      : (/Safari\//i.test(ua) ? 'Safari' : 'Browser'));
+    return isStandalone ? `${os} PWA` : `${os} ${browser}`;
+  }
 
-    const permission = await Notification.requestPermission();
-    if (permission === 'denied') {
-      throw new Error('通知がブロックされています。ブラウザまたはOSの設定から通知を許可してください。');
-    }
-    if (permission !== 'granted') {
-      throw new Error('通知の許可が承認されませんでした。');
-    }
-
+  async function ensureSubscriptionObject() {
     const reg = await ensureServiceWorkerRegistration();
     const expectedKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
     let sub = await reg.pushManager.getSubscription();
@@ -3807,31 +3823,130 @@
         }
       }
     }
+    return sub;
+  }
 
+  async function getCurrentDeviceRegistrationState(user) {
+    const u = user || window.currentUser || {};
+    const endpoints = Array.isArray(u.pushEndpoints) ? u.pushEndpoints : [];
+    const deviceCount = Number(u.pushDeviceCount || endpoints.length || (u.pushLinked ? 1 : 0));
+    const hasPermission = (typeof Notification !== 'undefined' && Notification.permission === 'granted');
+    if (!hasPermission) {
+      return { registered: false, endpoint: '', deviceCount };
+    }
+    try {
+      const sub = await getSubscription();
+      const ep = sub && sub.endpoint ? String(sub.endpoint) : '';
+      if (!ep) {
+        return { registered: false, endpoint: '', deviceCount };
+      }
+      const registered = endpoints.length > 0 ? endpoints.includes(ep) : !!u.pushLinked;
+      return { registered, endpoint: ep, deviceCount };
+    } catch (e) {
+      return { registered: false, endpoint: '', deviceCount };
+    }
+  }
+
+  async function subscribeAndSave(user) {
+    const env = getEnvironmentStatus();
+    if (env.needsIOSHomeScreen) {
+      throw new Error('iPhone/iPadでは、Safariの共有メニューから「ホーム画面に追加」したPWAから起動すると通知を有効化できます。');
+    }
+    if (!env.supported) {
+      throw new Error('お使いのブラウザ・端末では Web Push を利用できません。');
+    }
+
+    const permission = await Notification.requestPermission();
+    if (permission === 'denied') {
+      throw new Error('通知がブロックされています。ブラウザまたはOSの設定から通知を許可してください。');
+    }
+    if (permission !== 'granted') {
+      throw new Error('通知の許可が承認されませんでした。');
+    }
+
+    const sub = await ensureSubscriptionObject();
     const subJson = sub.toJSON();
+    const ep = subJson && subJson.endpoint ? String(subJson.endpoint) : '';
+    const deviceLabel = getDeviceLabel();
+
     let savedToDb = false;
     let dbError = null;
+    let pushDeviceCount;
     try {
       const saveRes = await SupabaseService.savePushSubscription(
         JSON.stringify(subJson),
         user && user.name,
-        user && user.email
+        user && user.email,
+        ep,
+        deviceLabel
       );
       savedToDb = !!(saveRes && saveRes.success);
+      pushDeviceCount = saveRes && saveRes.pushDeviceCount;
     } catch (e) {
       dbError = e && e.message ? e.message : String(e);
     }
 
-    return { subscription: subJson, savedToDb, dbError };
+    if (savedToDb && user && typeof user === 'object') {
+      user.pushLinked = true;
+      const prevEps = Array.isArray(user.pushEndpoints) ? user.pushEndpoints : [];
+      if (ep && !prevEps.includes(ep)) user.pushEndpoints = [ep, ...prevEps];
+      if (typeof pushDeviceCount === 'number') user.pushDeviceCount = pushDeviceCount;
+      else user.pushDeviceCount = Math.max(1, (user.pushEndpoints || []).length);
+    }
+
+    return { subscription: subJson, savedToDb, dbError, endpoint: ep, pushDeviceCount };
+  }
+
+  async function syncIfPermitted(user) {
+    try {
+      const u = user || window.currentUser;
+      if (!u || !u.memberId) return { synced: false, reason: 'no-user' };
+      const nType = String(u.notificationType || 'none').toLowerCase();
+      if (nType !== 'push' && nType !== 'both') return { synced: false, reason: 'type-disabled' };
+      const env = getEnvironmentStatus();
+      if (!env.supported || env.needsIOSHomeScreen) return { synced: false, reason: 'unsupported' };
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+        return { synced: false, reason: 'not-granted' };
+      }
+
+      const sub = await ensureSubscriptionObject();
+      const subJson = sub.toJSON();
+      const ep = subJson && subJson.endpoint ? String(subJson.endpoint) : '';
+      if (!ep) return { synced: false, reason: 'no-endpoint' };
+
+      const knownEndpoints = Array.isArray(u.pushEndpoints) ? u.pushEndpoints : [];
+      if (knownEndpoints.includes(ep)) {
+        return { synced: true, alreadyRegistered: true, endpoint: ep };
+      }
+
+      const saveRes = await SupabaseService.savePushSubscription(
+        JSON.stringify(subJson),
+        u.name,
+        u.email,
+        ep,
+        getDeviceLabel()
+      );
+      if (saveRes && saveRes.success) {
+        u.pushLinked = true;
+        if (!knownEndpoints.includes(ep)) u.pushEndpoints = [ep, ...knownEndpoints];
+        if (typeof saveRes.pushDeviceCount === 'number') u.pushDeviceCount = saveRes.pushDeviceCount;
+        try { localStorage.setItem('fcb_auth_user', JSON.stringify(u)); } catch (e) {}
+      }
+      return { synced: !!(saveRes && saveRes.success), alreadyRegistered: false, endpoint: ep };
+    } catch (e) {
+      console.warn('Web Push auto-sync skipped:', e);
+      return { synced: false, error: e && e.message ? e.message : String(e) };
+    }
   }
 
   async function unsubscribeAndClear(user) {
     const sub = await getSubscription();
+    const ep = sub && sub.endpoint ? String(sub.endpoint) : '';
     if (sub) {
       await sub.unsubscribe();
     }
     try {
-      await SupabaseService.savePushSubscription(null, user && user.name, user && user.email);
+      await SupabaseService.savePushSubscription(null, user && user.name, user && user.email, ep || null, null);
     } catch (e) {
       console.warn('Failed to clear push_subscription in DB:', e);
     }
@@ -3891,7 +4006,9 @@
     VAPID_PUBLIC_KEY,
     getEnvironmentStatus,
     getSubscription,
+    getCurrentDeviceRegistrationState,
     subscribeAndSave,
+    syncIfPermitted,
     unsubscribeAndClear,
     sendTestPush
   };
@@ -4212,6 +4329,25 @@
     return data && data[0] ? data[0] : null;
   }
 
+  async function saveReminderCommonHour(notifyHour) {
+    const sb = getClient();
+    if (!sb) throw new Error('Supabase クライアントが利用できません。');
+    const hourVal = Number(notifyHour);
+    const { data, error } = await sb
+      .from('notification_rules')
+      .update({ notify_hour: hourVal, updated_at: new Date().toISOString() })
+      .in('rule_key', ['reminder_attendance', 'reminder_equipment_duty', 'reminder_fee_unpaid'])
+      .select('*');
+    if (error) throw error;
+    if (Array.isArray(cachedNotificationRules) && Array.isArray(data)) {
+      data.forEach(row => {
+        const idx = cachedNotificationRules.findIndex(r => r.rule_key === row.rule_key);
+        if (idx >= 0) cachedNotificationRules[idx] = row;
+      });
+    }
+    return data || [];
+  }
+
   async function getMyAnnouncements(memberId, limitCount) {
     const sb = getClient();
     if (!sb || !memberId) return { items: [], unreadCount: 0 };
@@ -4405,6 +4541,7 @@
   window.SupabaseNotificationService = {
     getNotificationRules,
     saveNotificationRule,
+    saveReminderCommonHour,
     getMyAnnouncements,
     markAnnouncementRead,
     markAllAnnouncementsRead,

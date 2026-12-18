@@ -920,6 +920,34 @@ TABLES_DATA = [
         ]
     },
     {
+        "phys_name": "member_push_subscriptions",
+        "logic_name": "Web Push複数端末購読",
+        "summary": "1メンバーに対してスマホ・PCなど複数端末の Web Push 購読情報（Endpoint/鍵JSON）を保持・管理するテーブル",
+        "pk": "subscription_id",
+        "fk": "member_id -> members(member_id)",
+        "volume": "小（有効メンバー数 × 登録端末数）",
+        "old_source": "members.push_subscription（単一端末列から複数端末テーブルへ拡張）",
+        "columns": [
+            ("購読ID", "subscription_id", "VARCHAR(120)", "購読一意ID", "PK", "NOT NULL", "なし", "-", "'PSUB-' + md5(member_id || '::' || endpoint) 形式の一意キー。"),
+            ("メンバーID", "member_id", "VARCHAR(50)", "部員ID", "FK", "NOT NULL", "なし", "members(member_id)", "所有する現役部員ID（ON DELETE CASCADE）。"),
+            ("Pushエンドポイント", "endpoint", "TEXT", "配信先URL", "-", "NOT NULL", "なし", "-", "Web Push サービスの端末固有エンドポイントURL。"),
+            ("購読情報JSON", "subscription_json", "TEXT", "購読JSON", "-", "NOT NULL", "なし", "-", "endpoint / p256dh / auth を含む PushSubscription JSON文字列。"),
+            ("端末識別ラベル", "device_label", "VARCHAR(120)", "端末種別", "-", "NULL", "なし", "-", "例: iOS PWA / Android Chrome / Windows Chrome。"),
+            ("登録日時", "created_at", "TIMESTAMPTZ", "登録日時", "-", "NULL", "NOW()", "-", "初回登録日時。"),
+            ("更新日時", "updated_at", "TIMESTAMPTZ", "更新日時", "-", "NULL", "NOW()", "-", "最終同期日時。")
+        ],
+        "indexes": [
+            ("uq_member_push_endpoint", "member_id, endpoint", "Unique Constraint", "Yes", "同一メンバー内の同一端末エンドポイント重複防止用。"),
+            ("idx_member_push_subs_member", "member_id", "Non-Unique", "No", "メンバー別配信先端末の一括取得高速化用。")
+        ],
+        "rls": [
+            ("RLS有効・本人のみ参照/削除可", "authenticated / service_role", "ALL", "USING (is_active_member() AND member_id = current_member_id())", "登録・更新は update_my_profile_settings RPC 経由で制御し、Edge Function は service_role で配信・失効端末個別削除を実行。")
+        ],
+        "migration": [
+            ("新規構築 (Web Push 複数端末同時受信対応)", "members.push_subscription", "-", "member_push_subscriptionsテーブル", "スマホ・PC等複数端末で同時にWeb Pushを受け取るため新規作成し、既存購読情報を移行。")
+        ]
+    },
+    {
         "phys_name": "places_api_usage",
         "logic_name": "Google Places API利用回数管理",
         "summary": "予定場所検索 (search-places Edge Function) が Google Places API (New) の無料枠（月10,000回）を絶対に超過しないための日次・月次アトミック上限管理テーブル",

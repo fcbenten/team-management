@@ -83,6 +83,46 @@ interface CalendarEventItem {
   };
 }
 
+interface DigestAttendanceItem {
+  dayLabel: string;
+  dateStr: string;
+  title: string;
+  timeRange: string;
+  externalEnabled: boolean;
+}
+
+interface DigestEquipmentItem {
+  dayLabel: string;
+  dateStr: string;
+  title: string;
+  timeRange: string;
+  itemsText: string;
+  externalEnabled: boolean;
+}
+
+interface DigestFeeItem {
+  line: string;
+  isActivity: boolean;
+  isOrder: boolean;
+  externalEnabled: boolean;
+}
+
+interface PendingDispatchLog {
+  dispatch_id: string;
+  rule_key: string;
+  event_id: string;
+  member_id: string;
+  target_date: string;
+}
+
+interface MemberDigest {
+  member: MemberRow;
+  attendance: DigestAttendanceItem[];
+  equipment: DigestEquipmentItem[];
+  fee: DigestFeeItem[];
+  dispatchLogs: PendingDispatchLog[];
+}
+
 function constantTimeEqual(a: string, b: string): boolean {
   if (!a || !b || a.length !== b.length) return false;
   let diff = 0;
@@ -130,6 +170,11 @@ function getDayPrefixLabel(daysBefore: number): string {
   return `${daysBefore}日後`;
 }
 
+function formatEventDisplayTitle(rawTitle?: string): string {
+  const cleaned = String(rawTitle || "").trim().replace(/^Benten[\s　]+/i, "").trim();
+  return cleaned || "活動予定";
+}
+
 function parsePrefs(raw: string | null): Record<string, unknown> {
   if (!raw) return {};
   try {
@@ -150,83 +195,157 @@ function isMemberRulePrefEnabled(prefs: Record<string, unknown>, ruleKey: string
   return prefs.general !== false;
 }
 
-async function dispatchToRecipients(
+function composeDigestMessage(
+  att: DigestAttendanceItem[],
+  eq: DigestEquipmentItem[],
+  fee: DigestFeeItem[],
+): { title: string; body: string; ruleKey: string } | null {
+  const totalCount = att.length + eq.length + fee.length;
+  if (totalCount === 0) return null;
+
+  const activeCategoryCount =
+    (att.length > 0 ? 1 : 0) +
+    (eq.length > 0 ? 1 : 0) +
+    (fee.length > 0 ? 1 : 0);
+
+  if (activeCategoryCount === 1) {
+    if (att.length === 1) {
+      const a = att[0];
+      const line = `${a.dateStr} ${a.title}${a.timeRange ? ` (${a.timeRange})` : ""}`;
+      return {
+        title: `${a.dayLabel}の予定の出欠が未回答です`,
+        body: `${line}\nアプリから出欠を回答してください。`,
+        ruleKey: "reminder_attendance",
+      };
+    }
+    if (att.length > 1) {
+      const dayLabel = att[0].dayLabel;
+      const lines = att.map((a) => `・${a.dateStr} ${a.title}${a.timeRange ? ` (${a.timeRange})` : ""}`);
+      return {
+        title: `${dayLabel}の予定の出欠が未回答です（${att.length}件）`,
+        body: `${lines.join("\n")}\n\nアプリから出欠を回答してください。`,
+        ruleKey: "reminder_attendance",
+      };
+    }
+
+    if (eq.length === 1) {
+      const e = eq[0];
+      const line = `${e.dateStr} ${e.title}${e.timeRange ? ` (${e.timeRange})` : ""}`;
+      return {
+        title: `${e.dayLabel}の活動の備品当番になっています`,
+        body: `${line}\n持参備品: ${e.itemsText}`,
+        ruleKey: "reminder_equipment_duty",
+      };
+    }
+    if (eq.length > 1) {
+      const dayLabel = eq[0].dayLabel;
+      const lines = eq.map((e) => `・${e.dateStr} ${e.title}${e.timeRange ? ` (${e.timeRange})` : ""}: ${e.itemsText}`);
+      return {
+        title: `${dayLabel}の活動の備品当番になっています（${eq.length}件）`,
+        body: `${lines.join("\n")}\n\nアプリから詳細をご確認ください。`,
+        ruleKey: "reminder_equipment_duty",
+      };
+    }
+
+    const hasActivity = fee.some((f) => f.isActivity);
+    const hasOrder = fee.some((f) => f.isOrder);
+    const feeTitle = hasActivity && hasOrder
+      ? "未払いの活動費・臨時集金があります"
+      : hasActivity
+        ? "活動費のお支払いリマインド"
+        : "臨時集金のお支払いリマインド";
+    const feeBody = fee.length === 1
+      ? fee[0].line
+      : fee.map((f) => `・${f.line}`).join("\n");
+    return {
+      title: feeTitle,
+      body: feeBody,
+      ruleKey: "reminder_fee_unpaid",
+    };
+  }
+
+  const sections: string[] = [];
+  if (att.length > 0) {
+    const lines = att.map((a) => `・${a.dateStr} ${a.title}${a.timeRange ? ` (${a.timeRange})` : ""}`);
+    sections.push(`【出欠未回答】\n${lines.join("\n")}`);
+  }
+  if (eq.length > 0) {
+    const lines = eq.map((e) => `・${e.dateStr} ${e.title}${e.timeRange ? ` (${e.timeRange})` : ""}: ${e.itemsText}`);
+    sections.push(`【備品当番】\n${lines.join("\n")}`);
+  }
+  if (fee.length > 0) {
+    const lines = fee.map((f) => `・${f.line}`);
+    sections.push(`【未払いの活動費・臨時集金】\n${lines.join("\n")}`);
+  }
+
+  return {
+    title: `リマインドが${totalCount}件あります`,
+    body: `${sections.join("\n\n")}\n\nアプリからご確認ください。`,
+    ruleKey: "reminder_digest",
+  };
+}
+
+async function sendLineToMembers(
   supabaseUrl: string,
   serviceRoleKey: string,
-  recipients: MemberRow[],
-  ruleKey: string,
+  memberIds: string[],
   title: string,
   body: string,
-  targetTab: string,
+  targetHash = "home",
+): Promise<{ sent: number; error?: string }> {
+  if (memberIds.length === 0) return { sent: 0 };
+  const lineUrl = `${DEFAULT_PWA_URL}?openExternalBrowser=1#${targetHash}`;
+  const res = await fetch(`${supabaseUrl}/functions/v1/send-line-push`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: serviceRoleKey,
+      Authorization: `Bearer ${serviceRoleKey}`,
+    },
+    body: JSON.stringify({
+      memberIds,
+      title,
+      body,
+      appUrl: lineUrl,
+    }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (res.ok) {
+    return { sent: Number(json.sentCount || memberIds.length) };
+  }
+  return { sent: 0, error: String(json.error || `HTTP ${res.status}`) };
+}
+
+async function sendPushToMembers(
+  supabaseUrl: string,
+  serviceRoleKey: string,
+  memberIds: string[],
+  title: string,
+  body: string,
   tag: string,
-  targetId = "",
-) {
-  const lineMemberIds: string[] = [];
-  const pushMemberIds: string[] = [];
-
-  for (const m of recipients) {
-    const nType = String(m.notification_type || "none").toLowerCase();
-    if (nType === "none") continue;
-    const prefs = parsePrefs(m.notify_settings);
-    if (!isMemberRulePrefEnabled(prefs, ruleKey)) continue;
-
-    if ((nType === "line" || nType === "both") && m.line_user_id) {
-      lineMemberIds.push(m.member_id);
-    }
-    if ((nType === "push" || nType === "both") && m.push_subscription) {
-      pushMemberIds.push(m.member_id);
-    }
+  targetHash = "home",
+): Promise<{ sent: number; error?: string }> {
+  if (memberIds.length === 0) return { sent: 0 };
+  const res = await fetch(`${supabaseUrl}/functions/v1/send-web-push`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: serviceRoleKey,
+      Authorization: `Bearer ${serviceRoleKey}`,
+    },
+    body: JSON.stringify({
+      memberIds,
+      title,
+      body,
+      url: `./#${targetHash}`,
+      tag,
+    }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (res.ok) {
+    return { sent: Number(json.sentCount || 0) };
   }
-
-  let lineSent = 0;
-  let pushSent = 0;
-  const tabHash = targetTab + (targetId ? `?id=${encodeURIComponent(targetId)}` : "");
-
-  if (lineMemberIds.length > 0) {
-    const lineUrl = `${DEFAULT_PWA_URL}?openExternalBrowser=1#${tabHash}`;
-    const res = await fetch(`${supabaseUrl}/functions/v1/send-line-push`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-      },
-      body: JSON.stringify({
-        memberIds: lineMemberIds,
-        title,
-        body,
-        appUrl: lineUrl,
-      }),
-    });
-    if (res.ok) {
-      const json = await res.json().catch(() => ({}));
-      lineSent = Number(json.sentCount || lineMemberIds.length);
-    }
-  }
-
-  if (pushMemberIds.length > 0) {
-    const res = await fetch(`${supabaseUrl}/functions/v1/send-web-push`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-      },
-      body: JSON.stringify({
-        memberIds: pushMemberIds,
-        title,
-        body,
-        url: `./#${tabHash}`,
-        tag,
-      }),
-    });
-    if (res.ok) {
-      const json = await res.json().catch(() => ({}));
-      pushSent = Number(json.sentCount || pushMemberIds.length);
-    }
-  }
-
-  return { lineSent, pushSent };
+  return { sent: 0, error: String(json.error || `HTTP ${res.status}`) };
 }
 
 Deno.serve(async (req: Request) => {
@@ -283,11 +402,18 @@ Deno.serve(async (req: Request) => {
     // 1. 代表の自分宛てテスト配信モード
     if (reqBody.testOnly && (reqBody.memberId || repCallerMemberId)) {
       const targetTestMemberId = isInternal ? reqBody.memberId : repCallerMemberId;
-      const { data: mRows, error: mErr } = await supabaseAdmin
-        .from("members")
-        .select("member_id, name, email, notification_type, line_user_id, push_subscription, notify_settings, is_past, member_type")
-        .eq("member_id", targetTestMemberId)
-        .limit(1);
+      const [{ data: mRows, error: mErr }, { data: subRows }] = await Promise.all([
+        supabaseAdmin
+          .from("members")
+          .select("member_id, name, email, notification_type, line_user_id, push_subscription, notify_settings, is_past, member_type")
+          .eq("member_id", targetTestMemberId)
+          .limit(1),
+        supabaseAdmin
+          .from("member_push_subscriptions")
+          .select("subscription_id")
+          .eq("member_id", targetTestMemberId)
+          .limit(1),
+      ]);
 
       if (mErr || !mRows || mRows.length === 0) {
         return jsonResponse({ success: false, error: "対象メンバーが見つかりません。" }, 404);
@@ -295,57 +421,37 @@ Deno.serve(async (req: Request) => {
 
       const target = mRows[0] as MemberRow;
       const annId = `ANN-TEST-${Date.now()}`;
-      const testTitle = "【テスト】明日の活動の備品当番になっています";
-      const testBody = "通知管理画面から送信されたリマインドのテスト通知です（前日9:00などにこのような形式で届きます）。";
+      const testTitle = "リマインドが2件あります（テスト）";
+      const testBody =
+        "【出欠未回答】\n・明日 TRM vs テストFC (09:00 - 12:00)\n\n【備品当番】\n・明日 TRM vs テストFC: ボール・水色ビブス\n\nアプリからご確認ください。";
 
       await supabaseAdmin.from("announcements").insert({
         announcement_id: annId,
-        rule_key: "reminder_equipment_duty",
+        rule_key: "reminder_digest",
         title: testTitle,
         body: testBody,
-        target_tab: "schedule",
+        target_tab: "home",
         target_member_id: target.member_id,
       });
 
       const nType = String(target.notification_type || "none").toLowerCase();
+      const hasPushSub = Boolean((subRows && subRows.length > 0) || target.push_subscription);
+
       let lineSent = 0;
       let pushSent = 0;
+      let lineError: string | undefined;
+      let pushError: string | undefined;
 
       if ((nType === "line" || nType === "both") && target.line_user_id) {
-        const r = await fetch(`${supabaseUrl}/functions/v1/send-line-push`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: serviceRoleKey,
-            Authorization: `Bearer ${serviceRoleKey}`,
-          },
-          body: JSON.stringify({
-            memberIds: [target.member_id],
-            title: testTitle,
-            body: testBody,
-            appUrl: `${DEFAULT_PWA_URL}?openExternalBrowser=1#schedule`,
-          }),
-        });
-        if (r.ok) lineSent = 1;
+        const lRes = await sendLineToMembers(supabaseUrl, serviceRoleKey, [target.member_id], testTitle, testBody, "home");
+        lineSent = lRes.sent;
+        lineError = lRes.error;
       }
 
-      if ((nType === "push" || nType === "both") && target.push_subscription) {
-        const r = await fetch(`${supabaseUrl}/functions/v1/send-web-push`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: serviceRoleKey,
-            Authorization: `Bearer ${serviceRoleKey}`,
-          },
-          body: JSON.stringify({
-            memberIds: [target.member_id],
-            title: testTitle,
-            body: testBody,
-            url: "./#schedule",
-            tag: "fcb-reminder-test",
-          }),
-        });
-        if (r.ok) pushSent = 1;
+      if ((nType === "push" || nType === "both") && hasPushSub) {
+        const pRes = await sendPushToMembers(supabaseUrl, serviceRoleKey, [target.member_id], testTitle, testBody, "fcb-reminder-test", "home");
+        pushSent = pRes.sent;
+        pushError = pRes.error;
       }
 
       return jsonResponse({
@@ -353,10 +459,12 @@ Deno.serve(async (req: Request) => {
         message: `自分宛てテスト完了（お知らせ記録済み / LINE送信: ${lineSent}件, Push送信: ${pushSent}件）`,
         lineSent,
         pushSent,
+        lineError,
+        pushError,
       });
     }
 
-    // 2. 定期実行モード（毎時00分に呼ばれ、設定時刻と一致するルールのみ実行）
+    // 2. 定期実行モード（毎時00分に呼ばれ、設定時刻と一致するルールをメンバー単位で1通にまとめて配信）
     const jstNow = getJstNow();
     const currentHour = jstNow.getUTCHours();
 
@@ -383,7 +491,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // イベント一覧（GAS）＆ メンバー・出欠・備品データ（Supabase）を並列取得
     const gasUrl = Deno.env.get("GAS_ENDPOINT_URL") || DEFAULT_GAS_ENDPOINT_URL;
     const gasInternalSecret = (Deno.env.get("GAS_INTERNAL_SECRET") || "").trim();
     const fetchGasEvents = async () => {
@@ -403,9 +510,11 @@ Deno.serve(async (req: Request) => {
       }
       return await fetch(`${gasUrl}?action=getEvents`).then((r) => r.json()).catch(() => null);
     };
-    const [eventsRes, membersRes, attRes, eqMasterRes, eqItemsRes, eqLogsRes] = await Promise.all([
+
+    const [eventsRes, membersRes, pushSubsRes, attRes, eqMasterRes, eqItemsRes, eqLogsRes] = await Promise.all([
       fetchGasEvents(),
       supabaseAdmin.from("members").select("*").eq("is_past", false).eq("member_type", "REGULAR"),
+      supabaseAdmin.from("member_push_subscriptions").select("member_id"),
       supabaseAdmin.from("attendance").select("*"),
       supabaseAdmin.from("equipment_master").select("*"),
       supabaseAdmin.from("equipment_items").select("*"),
@@ -414,6 +523,15 @@ Deno.serve(async (req: Request) => {
 
     const events = (eventsRes && eventsRes.success && Array.isArray(eventsRes.events) ? eventsRes.events : []) as CalendarEventItem[];
     const members = (membersRes.data || []) as MemberRow[];
+    const pushMemberIdSet = new Set<string>(
+      ((pushSubsRes.data || []) as Array<{ member_id: string }>).map((s) => s.member_id),
+    );
+    for (const m of members) {
+      if (m.push_subscription && String(m.push_subscription).trim() !== "") {
+        pushMemberIdSet.add(m.member_id);
+      }
+    }
+
     const attendanceRows = (attRes.data || []) as Array<{ event_id: string; member_id: string; status: string }>;
     const eqMasterRows = (eqMasterRes.data || []) as Array<{ equipment_code: string; name: string; req_tr: string; req_trm: string; req_official: string }>;
     const eqItemsRows = (eqItemsRes.data || []) as Array<{ item_id: string; equipment_code: string; item_name: string; member_id: string | null }>;
@@ -421,16 +539,28 @@ Deno.serve(async (req: Request) => {
 
     const emailToMemberId = new Map<string, string>();
     const memberById = new Map<string, MemberRow>();
+    const memberPrefsById = new Map<string, Record<string, unknown>>();
     for (const m of members) {
       memberById.set(m.member_id, m);
+      memberPrefsById.set(m.member_id, parsePrefs(m.notify_settings));
       if (m.email) emailToMemberId.set(m.email.trim().toLowerCase(), m.member_id);
     }
 
-    const summary: Record<string, unknown> = { currentHourJst: currentHour, executed: [] as unknown[] };
+    const digestMap = new Map<string, MemberDigest>();
+    const getOrCreateDigest = (m: MemberRow): MemberDigest => {
+      let entry = digestMap.get(m.member_id);
+      if (!entry) {
+        entry = { member: m, attendance: [], equipment: [], fee: [], dispatchLogs: [] };
+        digestMap.set(m.member_id, entry);
+      }
+      return entry;
+    };
+
+    const todaySlash = formatJstSlashDate(0);
+    const ruleEvalSummary: unknown[] = [];
 
     for (const rule of activeRules) {
       if (rule.rule_key === "reminder_fee_unpaid") {
-        const todaySlash = formatJstSlashDate(0);
         const tomorrowSlash = formatJstSlashDate(1);
         const curYear = jstNow.getUTCFullYear();
         const curMonth = jstNow.getUTCMonth() + 1;
@@ -457,9 +587,7 @@ Deno.serve(async (req: Request) => {
         const sentMemberSet = new Set((feeLogsRes.data || []).map((l: { member_id: string }) => l.member_id));
 
         const openOrderById = new Map<string, MerchandiseOrderRow>();
-        for (const ord of openOrders) {
-          openOrderById.set(ord.order_id, ord);
-        }
+        for (const ord of openOrders) openOrderById.set(ord.order_id, ord);
 
         const feeByMember = new Map<string, Map<number, string>>();
         for (const p of feePayments) {
@@ -476,16 +604,12 @@ Deno.serve(async (req: Request) => {
         }
 
         const eligibleMembers = members.filter((m) => !m.is_past && !m.is_suspended && m.member_type === "REGULAR");
-        let feeAnnouncements = 0;
-        let feeLine = 0;
-        let feePush = 0;
+        let queuedMembers = 0;
 
         for (const member of eligibleMembers) {
           if (sentMemberSet.has(member.member_id)) continue;
 
-          const lines: string[] = [];
-          let hasActivityFee = false;
-          const triggeredOrderIds: string[] = [];
+          const lines: Array<{ line: string; isActivity: boolean; isOrder: boolean }> = [];
 
           if (monthlyAmount > 0 && (isPreNextMonthDay || isJanEndPreDay || (isMonday && curMonth >= 2))) {
             const mMap = feeByMember.get(member.member_id) || new Map<number, string>();
@@ -495,12 +619,18 @@ Deno.serve(async (req: Request) => {
             };
 
             if (isPreNextMonthDay && isMonthUnpaid(curMonth + 1)) {
-              hasActivityFee = true;
-              lines.push(`来月（${curMonth + 1}月分）の活動費が未払いです（1日までにお支払いください）`);
+              lines.push({
+                line: `来月（${curMonth + 1}月分）の活動費が未払いです（1日までにお支払いください）`,
+                isActivity: true,
+                isOrder: false,
+              });
             }
             if (isJanEndPreDay && isMonthUnpaid(1)) {
-              hasActivityFee = true;
-              lines.push("1月分の活動費が未払いです（年間一括払いは1月中のお支払い期限です）");
+              lines.push({
+                line: "1月分の活動費が未払いです（年間一括払いは1月中のお支払い期限です）",
+                isActivity: true,
+                isOrder: false,
+              });
             }
             if (isMonday && curMonth >= 2) {
               const overdueMonths: number[] = [];
@@ -510,8 +640,11 @@ Deno.serve(async (req: Request) => {
                 }
               }
               if (overdueMonths.length > 0) {
-                hasActivityFee = true;
-                lines.push(`滞納中の活動費があります（${overdueMonths.map((m) => `${m}月分`).join("・")}）`);
+                lines.push({
+                  line: `滞納中の活動費があります（${overdueMonths.map((m) => `${m}月分`).join("・")}）`,
+                  isActivity: true,
+                  isOrder: false,
+                });
               }
             }
           }
@@ -524,67 +657,39 @@ Deno.serve(async (req: Request) => {
             if (!dueSlash) continue;
 
             if (dueSlash === tomorrowSlash) {
-              triggeredOrderIds.push(ord.order_id);
-              lines.push(`臨時集金「${ord.title || "集金"}」の支払期限が明日（${dueSlash}）です`);
+              lines.push({
+                line: `臨時集金「${ord.title || "集金"}」の支払期限が明日（${dueSlash}）です`,
+                isActivity: false,
+                isOrder: true,
+              });
             } else if (isMonday && dueSlash < todaySlash) {
-              triggeredOrderIds.push(ord.order_id);
-              lines.push(`期限切れの臨時集金「${ord.title || "集金"}」（期限: ${dueSlash}）が未払いです`);
+              lines.push({
+                line: `期限切れの臨時集金「${ord.title || "集金"}」（期限: ${dueSlash}）が未払いです`,
+                isActivity: false,
+                isOrder: true,
+              });
             }
           }
 
           if (lines.length === 0) continue;
 
-          const title = hasActivityFee && triggeredOrderIds.length > 0
-            ? "未払いの活動費・臨時集金があります"
-            : hasActivityFee
-              ? "活動費のお支払いリマインド"
-              : "臨時集金のお支払いリマインド";
-          const body = lines.join("\n");
-          const deepTargetId = !hasActivityFee && triggeredOrderIds.length === 1 ? triggeredOrderIds[0] : "";
-
-          await supabaseAdmin.from("announcements").insert({
-            announcement_id: `ANN-FEE-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
-            rule_key: rule.rule_key,
-            title,
-            body,
-            target_tab: "accounting",
-            target_id: deepTargetId || null,
-            target_member_id: member.member_id,
-          });
-          feeAnnouncements += 1;
-
-          if (rule.external_enabled) {
-            const dRes = await dispatchToRecipients(
-              supabaseUrl,
-              serviceRoleKey,
-              [member],
-              rule.rule_key,
-              title,
-              body,
-              "accounting",
-              `fcb-fee-${todaySlash}`,
-              deepTargetId,
-            );
-            feeLine += dRes.lineSent;
-            feePush += dRes.pushSent;
+          const prefs = memberPrefsById.get(member.member_id) || {};
+          const extEnabled = rule.external_enabled && isMemberRulePrefEnabled(prefs, rule.rule_key);
+          const digest = getOrCreateDigest(member);
+          for (const l of lines) {
+            digest.fee.push({ ...l, externalEnabled: extEnabled });
           }
-
-          await supabaseAdmin.from("reminder_dispatch_logs").upsert({
+          digest.dispatchLogs.push({
             dispatch_id: `${rule.rule_key}__FEE-DAILY__${member.member_id}__${todaySlash}`.slice(0, 160),
             rule_key: rule.rule_key,
             event_id: "FEE-DAILY",
             member_id: member.member_id,
             target_date: todaySlash,
-          }, { onConflict: "rule_key,event_id,member_id,target_date" });
+          });
+          queuedMembers += 1;
         }
 
-        (summary.executed as unknown[]).push({
-          ruleKey: rule.rule_key,
-          targetDate: todaySlash,
-          announcements: feeAnnouncements,
-          lineSent: feeLine,
-          pushSent: feePush,
-        });
+        ruleEvalSummary.push({ ruleKey: rule.rule_key, targetDate: todaySlash, queuedMembers });
         continue;
       }
 
@@ -594,7 +699,7 @@ Deno.serve(async (req: Request) => {
       const targetEvents = events.filter((ev) => normalizeDateSlash(ev.date) === targetDate);
 
       if (targetEvents.length === 0) {
-        (summary.executed as unknown[]).push({ ruleKey: rule.rule_key, targetDate, events: 0, sent: 0 });
+        ruleEvalSummary.push({ ruleKey: rule.rule_key, targetDate, events: 0, queuedItems: 0 });
         continue;
       }
 
@@ -608,9 +713,7 @@ Deno.serve(async (req: Request) => {
         (prevLogs || []).map((l: { event_id: string; member_id: string }) => `${l.event_id}::${l.member_id}`),
       );
 
-      let totalAnnouncements = 0;
-      let totalLine = 0;
-      let totalPush = 0;
+      let queuedItems = 0;
 
       for (const ev of targetEvents) {
         const cleanEvId = String(ev.id || "").split("@")[0];
@@ -641,53 +744,34 @@ Deno.serve(async (req: Request) => {
           if (id) answeredMemberIds.add(id);
         }
 
+        const displayTitle = formatEventDisplayTitle(ev.title);
+        const dateStr = ev.date || targetDate;
+        const timeRange = String(ev.timeRange || "").trim();
+
         if (rule.rule_key === "reminder_attendance") {
           const unansweredMembers = members.filter(
             (m) => !answeredMemberIds.has(m.member_id) && !sentKeySet.has(`${cleanEvId}::${m.member_id}`),
           );
-          if (unansweredMembers.length === 0) continue;
-
-          const title = `${dayLabel}の予定の出欠が未回答です`;
-          const body = `${ev.date || targetDate} ${ev.title || "活動予定"} (${ev.timeRange || ""}) の出欠をアプリから回答してください。`.trim();
-
-          const annInserts = unansweredMembers.map((m, idx) => ({
-            announcement_id: `ANN-REM-${Date.now()}-${idx}-${Math.floor(100 + Math.random() * 900)}`,
-            rule_key: rule.rule_key,
-            title,
-            body,
-            target_tab: "schedule",
-            target_id: cleanEvId,
-            target_member_id: m.member_id,
-          }));
-          await supabaseAdmin.from("announcements").insert(annInserts);
-          totalAnnouncements += annInserts.length;
-
-          if (rule.external_enabled) {
-            const dRes = await dispatchToRecipients(
-              supabaseUrl,
-              serviceRoleKey,
-              unansweredMembers,
-              rule.rule_key,
-              title,
-              body,
-              "schedule",
-              `fcb-att-${cleanEvId}`,
-              cleanEvId,
-            );
-            totalLine += dRes.lineSent;
-            totalPush += dRes.pushSent;
+          for (const m of unansweredMembers) {
+            const prefs = memberPrefsById.get(m.member_id) || {};
+            const extEnabled = rule.external_enabled && isMemberRulePrefEnabled(prefs, rule.rule_key);
+            const digest = getOrCreateDigest(m);
+            digest.attendance.push({
+              dayLabel,
+              dateStr,
+              title: displayTitle,
+              timeRange,
+              externalEnabled: extEnabled,
+            });
+            digest.dispatchLogs.push({
+              dispatch_id: `${rule.rule_key}__${cleanEvId}__${m.member_id}__${targetDate}`.slice(0, 160),
+              rule_key: rule.rule_key,
+              event_id: cleanEvId,
+              member_id: m.member_id,
+              target_date: targetDate,
+            });
+            queuedItems += 1;
           }
-
-          const logInserts = unansweredMembers.map((m) => ({
-            dispatch_id: `${rule.rule_key}__${cleanEvId}__${m.member_id}__${targetDate}`.slice(0, 160),
-            rule_key: rule.rule_key,
-            event_id: cleanEvId,
-            member_id: m.member_id,
-            target_date: targetDate,
-          }));
-          await supabaseAdmin.from("reminder_dispatch_logs").upsert(logInserts, {
-            onConflict: "rule_key,event_id,member_id,target_date",
-          });
         } else if (rule.rule_key === "reminder_equipment_duty") {
           const cat = String(ev.category || "");
           const reqCodes = new Set<string>();
@@ -723,62 +807,136 @@ Deno.serve(async (req: Request) => {
             const member = memberById.get(mId);
             if (!member) continue;
 
-            const itemListStr = Array.from(itemNamesSet).join("・");
-            const title = `${dayLabel}の活動の備品当番になっています`;
-            const body = `${ev.date || targetDate} ${ev.title || "活動"} (${ev.timeRange || ""}) の持参備品: ${itemListStr}`.trim();
-
-            await supabaseAdmin.from("announcements").insert({
-              announcement_id: `ANN-EQ-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
-              rule_key: rule.rule_key,
-              title,
-              body,
-              target_tab: "schedule",
-              target_id: cleanEvId,
-              target_member_id: mId,
+            const prefs = memberPrefsById.get(mId) || {};
+            const extEnabled = rule.external_enabled && isMemberRulePrefEnabled(prefs, rule.rule_key);
+            const digest = getOrCreateDigest(member);
+            digest.equipment.push({
+              dayLabel,
+              dateStr,
+              title: displayTitle,
+              timeRange,
+              itemsText: Array.from(itemNamesSet).join("・"),
+              externalEnabled: extEnabled,
             });
-            totalAnnouncements += 1;
-
-            if (rule.external_enabled) {
-              const dRes = await dispatchToRecipients(
-                supabaseUrl,
-                serviceRoleKey,
-                [member],
-                rule.rule_key,
-                title,
-                body,
-                "schedule",
-                `fcb-eq-${cleanEvId}`,
-                cleanEvId,
-              );
-              totalLine += dRes.lineSent;
-              totalPush += dRes.pushSent;
-            }
-
-            await supabaseAdmin.from("reminder_dispatch_logs").upsert({
+            digest.dispatchLogs.push({
               dispatch_id: `${rule.rule_key}__${cleanEvId}__${mId}__${targetDate}`.slice(0, 160),
               rule_key: rule.rule_key,
               event_id: cleanEvId,
               member_id: mId,
               target_date: targetDate,
-            }, { onConflict: "rule_key,event_id,member_id,target_date" });
+            });
+            queuedItems += 1;
           }
         }
       }
 
-      (summary.executed as unknown[]).push({
-        ruleKey: rule.rule_key,
-        targetDate,
-        events: targetEvents.length,
-        announcements: totalAnnouncements,
-        lineSent: totalLine,
-        pushSent: totalPush,
+      ruleEvalSummary.push({ ruleKey: rule.rule_key, targetDate, events: targetEvents.length, queuedItems });
+    }
+
+    // 3. メンバーごとに 1通へ集約してアプリ内お知らせ・LINE・Web Push を送信
+    const announcementInserts: Array<Record<string, unknown>> = [];
+    const allDispatchLogs: PendingDispatchLog[] = [];
+
+    const lineGroups = new Map<string, { title: string; body: string; memberIds: string[] }>();
+    const pushGroups = new Map<string, { title: string; body: string; memberIds: string[] }>();
+
+    const nowTs = Date.now();
+    let idx = 0;
+
+    for (const digest of digestMap.values()) {
+      const m = digest.member;
+      const annMsg = composeDigestMessage(digest.attendance, digest.equipment, digest.fee);
+      if (!annMsg) continue;
+
+      announcementInserts.push({
+        announcement_id: `ANN-REM-${nowTs}-${idx++}-${Math.floor(100 + Math.random() * 900)}`,
+        rule_key: annMsg.ruleKey,
+        title: annMsg.title,
+        body: annMsg.body,
+        target_tab: "home",
+        target_id: null,
+        target_member_id: m.member_id,
+      });
+
+      for (const log of digest.dispatchLogs) {
+        allDispatchLogs.push(log);
+      }
+
+      const extAtt = digest.attendance.filter((x) => x.externalEnabled);
+      const extEq = digest.equipment.filter((x) => x.externalEnabled);
+      const extFee = digest.fee.filter((x) => x.externalEnabled);
+      const extMsg = composeDigestMessage(extAtt, extEq, extFee);
+      if (!extMsg) continue;
+
+      const nType = String(m.notification_type || "none").toLowerCase();
+      if (nType === "none") continue;
+
+      const msgKey = `${extMsg.title}\u0000${extMsg.body}`;
+
+      if ((nType === "line" || nType === "both") && m.line_user_id) {
+        let g = lineGroups.get(msgKey);
+        if (!g) {
+          g = { title: extMsg.title, body: extMsg.body, memberIds: [] };
+          lineGroups.set(msgKey, g);
+        }
+        g.memberIds.push(m.member_id);
+      }
+
+      if ((nType === "push" || nType === "both") && pushMemberIdSet.has(m.member_id)) {
+        let g = pushGroups.get(msgKey);
+        if (!g) {
+          g = { title: extMsg.title, body: extMsg.body, memberIds: [] };
+          pushGroups.set(msgKey, g);
+        }
+        g.memberIds.push(m.member_id);
+      }
+    }
+
+    if (announcementInserts.length > 0) {
+      await supabaseAdmin.from("announcements").insert(announcementInserts);
+    }
+
+    let totalLineSent = 0;
+    let totalPushSent = 0;
+    const errors: string[] = [];
+
+    for (const grp of lineGroups.values()) {
+      const res = await sendLineToMembers(supabaseUrl, serviceRoleKey, grp.memberIds, grp.title, grp.body, "home");
+      totalLineSent += res.sent;
+      if (res.error) errors.push(`LINE: ${res.error}`);
+    }
+
+    for (const grp of pushGroups.values()) {
+      const res = await sendPushToMembers(
+        supabaseUrl,
+        serviceRoleKey,
+        grp.memberIds,
+        grp.title,
+        grp.body,
+        `fcb-daily-reminder-${todaySlash}`,
+        "home",
+      );
+      totalPushSent += res.sent;
+      if (res.error) errors.push(`Push: ${res.error}`);
+    }
+
+    if (allDispatchLogs.length > 0) {
+      await supabaseAdmin.from("reminder_dispatch_logs").upsert(allDispatchLogs, {
+        onConflict: "rule_key,event_id,member_id,target_date",
       });
     }
 
-    return jsonResponse({ success: true, ...summary });
+    return jsonResponse({
+      success: true,
+      currentHourJst: currentHour,
+      memberNotices: announcementInserts.length,
+      lineSent: totalLineSent,
+      pushSent: totalPushSent,
+      rules: ruleEvalSummary,
+      errors: errors.length > 0 ? errors : undefined,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return jsonResponse({ success: false, error: message }, 500);
   }
 });
-

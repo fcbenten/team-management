@@ -362,36 +362,49 @@
   }
 
   function buildTimingSelects(rule) {
+    if (rule.rule_key === 'reminder_fee_unpaid') return null;
+
     const wrap = document.createElement('div');
     wrap.className = 'notif-rule-timing';
 
-    if (rule.rule_key !== 'reminder_fee_unpaid') {
-      const daySel = document.createElement('select');
-      daySel.className = 'notif-timing-select';
-      daySel.setAttribute('aria-label', rule.action_label + 'の対象日');
-      const dayOptions = [
-        { value: 0, label: '当日' },
-        { value: 1, label: '前日（1日前）' },
-        { value: 2, label: '2日前' },
-        { value: 3, label: '3日前' },
-        { value: 7, label: '7日前' }
-      ];
-      const currentDay = Number(rule.days_before !== null && rule.days_before !== undefined ? rule.days_before : 1);
-      dayOptions.forEach(opt => {
-        const o = document.createElement('option');
-        o.value = String(opt.value);
-        o.textContent = opt.label;
-        if (opt.value === currentDay) o.selected = true;
-        daySel.appendChild(o);
-      });
-      daySel.onchange = () => handleRulePatch(rule.rule_key, { days_before: Number(daySel.value) });
-      wrap.appendChild(daySel);
-    }
+    const daySel = document.createElement('select');
+    daySel.className = 'notif-timing-select';
+    daySel.setAttribute('aria-label', rule.action_label + 'の対象日');
+    const dayOptions = [
+      { value: 0, label: '当日' },
+      { value: 1, label: '前日（1日前）' },
+      { value: 2, label: '2日前' },
+      { value: 3, label: '3日前' },
+      { value: 7, label: '7日前' }
+    ];
+    const currentDay = Number(rule.days_before !== null && rule.days_before !== undefined ? rule.days_before : 1);
+    dayOptions.forEach(opt => {
+      const o = document.createElement('option');
+      o.value = String(opt.value);
+      o.textContent = opt.label;
+      if (opt.value === currentDay) o.selected = true;
+      daySel.appendChild(o);
+    });
+    daySel.onchange = () => handleRulePatch(rule.rule_key, { days_before: Number(daySel.value) });
+    wrap.appendChild(daySel);
+    return wrap;
+  }
+
+  function buildReminderCommonHourControl(rules) {
+    const firstValid = (rules || []).find(r => r.notify_hour !== null && r.notify_hour !== undefined);
+    const currentHour = firstValid ? Number(firstValid.notify_hour) : 9;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'notif-reminder-common-hour';
+
+    const lbl = document.createElement('span');
+    lbl.className = 'notif-reminder-hour-label';
+    lbl.textContent = '一括配信時刻:';
+    wrap.appendChild(lbl);
 
     const hourSel = document.createElement('select');
     hourSel.className = 'notif-timing-select';
-    hourSel.setAttribute('aria-label', rule.action_label + 'の通知時刻');
-    const currentHour = Number(rule.notify_hour !== null && rule.notify_hour !== undefined ? rule.notify_hour : 9);
+    hourSel.setAttribute('aria-label', 'リマインド一括配信時刻');
     for (let h = 0; h < 24; h++) {
       const o = document.createElement('option');
       o.value = String(h);
@@ -399,9 +412,9 @@
       if (h === currentHour) o.selected = true;
       hourSel.appendChild(o);
     }
-    hourSel.onchange = () => handleRulePatch(rule.rule_key, { notify_hour: Number(hourSel.value) });
-
+    hourSel.onchange = () => handleReminderCommonHourPatch(Number(hourSel.value));
     wrap.appendChild(hourSel);
+
     return wrap;
   }
 
@@ -463,13 +476,19 @@
 
       const header = document.createElement('div');
       header.className = 'notif-admin-group-header';
+      const titleLeft = document.createElement('div');
+      titleLeft.className = 'notif-admin-group-title-left';
       const icon = document.createElement('span');
       icon.className = 'material-symbols-outlined';
       icon.textContent = meta.icon;
       const title = document.createElement('span');
       title.textContent = meta.label;
-      header.appendChild(icon);
-      header.appendChild(title);
+      titleLeft.appendChild(icon);
+      titleLeft.appendChild(title);
+      header.appendChild(titleLeft);
+      if (cat === 'reminder') {
+        header.appendChild(buildReminderCommonHourControl(rules));
+      }
       card.appendChild(header);
 
       rules.forEach(rule => {
@@ -492,7 +511,8 @@
         controls.className = 'notif-rule-controls';
 
         if (rule.category === 'reminder') {
-          controls.appendChild(buildTimingSelects(rule));
+          const timingEl = buildTimingSelects(rule);
+          if (timingEl) controls.appendChild(timingEl);
         }
 
         const switchGroup = document.createElement('div');
@@ -532,6 +552,36 @@
 
       container.appendChild(card);
     });
+  }
+
+  async function handleReminderCommonHourPatch(notifyHour) {
+    const reminderKeys = ['reminder_attendance', 'reminder_equipment_duty', 'reminder_fee_unpaid'];
+    const prevMap = {};
+    cachedRulesList.forEach(r => {
+      if (reminderKeys.includes(r.rule_key)) {
+        prevMap[r.rule_key] = r.notify_hour;
+        r.notify_hour = notifyHour;
+      }
+    });
+    renderNotificationRulesAdmin();
+
+    if (!window.SupabaseNotificationService) return;
+    try {
+      await window.SupabaseNotificationService.saveReminderCommonHour(notifyHour);
+      setNotifAdminStatus(`リマインドの一括配信時刻を ${String(notifyHour).padStart(2, '0')}:00 に保存しました。`, 'success');
+    } catch (err) {
+      cachedRulesList.forEach(r => {
+        if (Object.prototype.hasOwnProperty.call(prevMap, r.rule_key)) {
+          r.notify_hour = prevMap[r.rule_key];
+        }
+      });
+      renderNotificationRulesAdmin();
+      console.error('saveReminderCommonHour error:', err);
+      const safeMsg = (typeof getSafeErrorMessage === 'function')
+        ? getSafeErrorMessage(err, '配信時刻の保存に失敗しました。しばらく経ってから再度お試しください。', '通知管理')
+        : '配信時刻の保存に失敗しました。';
+      setNotifAdminStatus(safeMsg, 'error');
+    }
   }
 
   async function handleRulePatch(ruleKey, patch) {

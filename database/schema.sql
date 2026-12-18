@@ -202,6 +202,18 @@ CREATE TABLE IF NOT EXISTS public.reminder_dispatch_logs (
     CONSTRAINT uq_reminder_once UNIQUE (rule_key, event_id, member_id, target_date)
 );
 
+-- 16. Web Push 複数端末購読 (member_push_subscriptions) ※1メンバーにつきスマホ・PCなど複数端末保持
+CREATE TABLE IF NOT EXISTS public.member_push_subscriptions (
+    subscription_id VARCHAR(120) PRIMARY KEY,
+    member_id VARCHAR(50) NOT NULL REFERENCES public.members(member_id) ON DELETE CASCADE,
+    endpoint TEXT NOT NULL,
+    subscription_json TEXT NOT NULL,
+    device_label VARCHAR(120),
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT uq_member_push_endpoint UNIQUE (member_id, endpoint)
+);
+
 -- ==============================================================================
 -- インデックス作成（高速検索・0.3秒レスポンス保証）
 -- ==============================================================================
@@ -220,6 +232,7 @@ CREATE INDEX IF NOT EXISTS idx_system_error_logs_created ON public.system_error_
 CREATE INDEX IF NOT EXISTS idx_announcements_created ON public.announcements(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_announcements_target ON public.announcements(target_member_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_announcement_reads_member ON public.announcement_reads(member_id);
+CREATE INDEX IF NOT EXISTS idx_member_push_subs_member ON public.member_push_subscriptions(member_id);
 
 -- ==============================================================================
 -- 認証・認可カラムおよび Row Level Security (RLS) / RPC 設定
@@ -360,6 +373,8 @@ SET search_path = public
 AS $$
 DECLARE
     m public.members%ROWTYPE;
+    v_push_endpoints JSONB := '[]'::jsonb;
+    v_push_device_count INTEGER := 0;
 BEGIN
     SELECT * INTO m
     FROM public.members
@@ -369,6 +384,25 @@ BEGIN
 
     IF NOT FOUND THEN
         RETURN NULL;
+    END IF;
+
+    SELECT
+        COALESCE(jsonb_agg(sub.endpoint ORDER BY sub.updated_at DESC), '[]'::jsonb),
+        COUNT(*)::INTEGER
+    INTO v_push_endpoints, v_push_device_count
+    FROM public.member_push_subscriptions sub
+    WHERE sub.member_id = m.member_id
+      AND COALESCE(TRIM(sub.endpoint), '') <> '';
+
+    IF v_push_device_count = 0 AND COALESCE(TRIM(m.push_subscription), '') <> '' THEN
+        BEGIN
+            IF COALESCE(TRIM((m.push_subscription::jsonb ->> 'endpoint')), '') <> '' THEN
+                v_push_endpoints := jsonb_build_array(m.push_subscription::jsonb ->> 'endpoint');
+                v_push_device_count := 1;
+            END IF;
+        EXCEPTION WHEN OTHERS THEN
+            v_push_device_count := 1;
+        END;
     END IF;
 
     RETURN jsonb_build_object(
@@ -385,7 +419,9 @@ BEGIN
         'notify_settings', m.notify_settings,
         'has_calendar_link', COALESCE(m.token, '') <> '',
         'line_linked', COALESCE(TRIM(m.line_user_id), '') <> '',
-        'push_linked', COALESCE(TRIM(m.push_subscription), '') <> '',
+        'push_linked', (v_push_device_count > 0 OR COALESCE(TRIM(m.push_subscription), '') <> ''),
+        'push_endpoints', v_push_endpoints,
+        'push_device_count', v_push_device_count,
         'is_past', COALESCE(m.is_past, FALSE),
         'is_suspended', COALESCE(m.is_suspended, FALSE),
         'member_type', COALESCE(m.member_type, 'REGULAR')
@@ -394,6 +430,7 @@ END;
 $$;
 
 -- 本人用のプロフィール・通知設定更新 RPC（role や is_past 等の権限改ざんを構造上防止）
+DROP FUNCTION IF EXISTS public.update_my_profile_settings(TEXT, BOOLEAN, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN);
 CREATE OR REPLACE FUNCTION public.update_my_profile_settings(
     p_avatar_url TEXT DEFAULT NULL,
     p_clear_avatar BOOLEAN DEFAULT FALSE,
@@ -401,7 +438,9 @@ CREATE OR REPLACE FUNCTION public.update_my_profile_settings(
     p_notify_settings TEXT DEFAULT NULL,
     p_push_subscription TEXT DEFAULT NULL,
     p_clear_push BOOLEAN DEFAULT FALSE,
-    p_unlink_line BOOLEAN DEFAULT FALSE
+    p_unlink_line BOOLEAN DEFAULT FALSE,
+    p_push_endpoint TEXT DEFAULT NULL,
+    p_device_label TEXT DEFAULT NULL
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -410,6 +449,9 @@ SET search_path = public
 AS $$
 DECLARE
     v_member_id VARCHAR(50);
+    v_endpoint TEXT;
+    v_remaining_sub TEXT;
+    v_device_count INTEGER := 0;
 BEGIN
     SELECT member_id INTO v_member_id
     FROM public.members
@@ -419,6 +461,57 @@ BEGIN
 
     IF v_member_id IS NULL THEN
         RAISE EXCEPTION 'Unauthorized: active member not found';
+    END IF;
+
+    IF p_clear_push THEN
+        IF COALESCE(TRIM(p_push_endpoint), '') <> '' THEN
+            DELETE FROM public.member_push_subscriptions
+            WHERE member_id = v_member_id
+              AND endpoint = TRIM(p_push_endpoint);
+        ELSE
+            DELETE FROM public.member_push_subscriptions
+            WHERE member_id = v_member_id;
+        END IF;
+
+        SELECT subscription_json INTO v_remaining_sub
+        FROM public.member_push_subscriptions
+        WHERE member_id = v_member_id
+        ORDER BY updated_at DESC
+        LIMIT 1;
+
+        UPDATE public.members
+        SET push_subscription = v_remaining_sub,
+            updated_at = NOW()
+        WHERE member_id = v_member_id;
+    ELSIF COALESCE(TRIM(p_push_subscription), '') <> '' THEN
+        v_endpoint := NULLIF(TRIM(COALESCE(p_push_endpoint, '')), '');
+        IF v_endpoint IS NULL THEN
+            BEGIN
+                v_endpoint := NULLIF(TRIM(COALESCE((p_push_subscription::jsonb ->> 'endpoint'), '')), '');
+            EXCEPTION WHEN OTHERS THEN
+                v_endpoint := NULL;
+            END;
+        END IF;
+
+        IF v_endpoint IS NOT NULL THEN
+            INSERT INTO public.member_push_subscriptions (
+                subscription_id, member_id, endpoint, subscription_json, device_label, created_at, updated_at
+            )
+            VALUES (
+                'PSUB-' || md5(v_member_id || '::' || v_endpoint),
+                v_member_id,
+                v_endpoint,
+                p_push_subscription,
+                NULLIF(LEFT(TRIM(COALESCE(p_device_label, '')), 120), ''),
+                NOW(),
+                NOW()
+            )
+            ON CONFLICT (member_id, endpoint)
+            DO UPDATE SET
+                subscription_json = EXCLUDED.subscription_json,
+                device_label = COALESCE(EXCLUDED.device_label, public.member_push_subscriptions.device_label),
+                updated_at = NOW();
+        END IF;
     END IF;
 
     UPDATE public.members
@@ -431,7 +524,7 @@ BEGIN
         notification_type = COALESCE(p_notification_type, notification_type),
         notify_settings = COALESCE(p_notify_settings, notify_settings),
         push_subscription = CASE
-            WHEN p_clear_push THEN NULL
+            WHEN p_clear_push THEN push_subscription
             WHEN p_push_subscription IS NOT NULL THEN p_push_subscription
             ELSE push_subscription
         END,
@@ -442,7 +535,15 @@ BEGIN
         updated_at = NOW()
     WHERE member_id = v_member_id;
 
-    RETURN jsonb_build_object('success', TRUE, 'member_id', v_member_id);
+    SELECT COUNT(*)::INTEGER INTO v_device_count
+    FROM public.member_push_subscriptions
+    WHERE member_id = v_member_id;
+
+    RETURN jsonb_build_object(
+        'success', TRUE,
+        'member_id', v_member_id,
+        'push_device_count', v_device_count
+    );
 END;
 $$;
 
@@ -755,7 +856,7 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.get_my_member_profile() FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.update_my_profile_settings(TEXT, BOOLEAN, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.update_my_profile_settings(TEXT, BOOLEAN, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN, TEXT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.get_admin_member_list() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.get_schedule_guest_directory() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_save_member(JSONB) FROM PUBLIC;
@@ -763,7 +864,7 @@ REVOKE ALL ON FUNCTION public.admin_retire_member(VARCHAR) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_delete_member_permanently(VARCHAR) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION public.get_my_member_profile() TO authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.update_my_profile_settings(TEXT, BOOLEAN, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.update_my_profile_settings(TEXT, BOOLEAN, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN, TEXT, TEXT) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.get_admin_member_list() TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.get_schedule_guest_directory() TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.admin_save_member(JSONB) TO authenticated, service_role;
@@ -893,6 +994,17 @@ CREATE POLICY "Representative can manage error logs" ON public.system_error_logs
 -- リマインド送信履歴は service_role 専用
 REVOKE ALL ON TABLE public.reminder_dispatch_logs FROM PUBLIC, anon, authenticated;
 GRANT ALL ON TABLE public.reminder_dispatch_logs TO service_role;
+
+-- Web Push 複数端末購読（本人のみ参照可、更新は主に RPC 経由・service_role 全権限）
+ALTER TABLE public.member_push_subscriptions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.member_push_subscriptions FROM PUBLIC, anon;
+GRANT SELECT, DELETE ON TABLE public.member_push_subscriptions TO authenticated;
+GRANT ALL ON TABLE public.member_push_subscriptions TO service_role;
+DROP POLICY IF EXISTS "Members manage own push subscriptions" ON public.member_push_subscriptions;
+CREATE POLICY "Members manage own push subscriptions" ON public.member_push_subscriptions
+    FOR ALL TO authenticated
+    USING (public.is_active_member() AND member_id = public.current_member_id())
+    WITH CHECK (public.is_active_member() AND member_id = public.current_member_id());
 
 -- ==============================================================================
 -- プロフィール画像用ストレージバケット作成 (member-avatars)

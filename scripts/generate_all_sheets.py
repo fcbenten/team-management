@@ -130,7 +130,7 @@ def run_generate():
             "desc": "各種警告（出欠未入力・備品不在・通信/システム警告全般）および重要ピン留め記事を緊急度順（赤:緊急 / 黄:注意 / 青:案内）に統一デザインで表示する最上部コンテナ（#homeTopAlertArea）",
             "items": [
                 ("汎用警告バナーリスト", "homeGenericAlertArea", "汎用アラート", "-", "アラート登録時のみ表示", "setHomeAlert()等で追加された通知全般をレベル別（info: 無灯〜案内 / warning: 黄背景 / error[urgent]: 赤背景）に共通バナー（閉じる・アクションリンク付）で表示。"),
-                ("あなたの未対応統合アラート", "homeNoticeArea / homeTodoAlertList", "統合アラートカード", "-", "未対応項目がある場合表示", "自分の未対応（出欠未回答・活動費未払［当月以前＋来月分は1日の7日前から、12月は翌1月対象外］・臨時集金未払）をラベルなしの1枚のカードに統合表示し、対応完了すると自動非表示。"),
+                ("あなたの未対応・当番統合アラート", "homeNoticeArea / homeTodoAlertList", "統合アラートカード", "-", "未対応・当番がある場合表示", "自分の未対応（出欠未回答・活動費未払［当月以前＋来月分は1日の7日前から、12月は翌1月対象外］・臨時集金未払）および直近1週間以内の自分の備品持参当番を1枚のカードに統合表示し、完了・開催後に自動非表示。"),
                 ("備品不在統合アラート", "homeEquipmentNoticeArea", "統合アラートカード", "-", "直近7日間の不在時表示", "向こう7日間の活動で保管者不在の備品がある場合、複数日程を1枚のカード（「備品の担当者不在」）に統合して表示し（予定タイトル先頭に種別が含まれる場合は種別を重複表示しない）、「解決」ボタンで代理持参登録が可能。"),
                 ("ピン留めアナウンスカード", "homePinnedAnnounceArea", "カード", "-", "ピン留め記事がある場合表示", "掲示板でピン留めONに設定された重要記事をアンバー色カードで常時表示。タップで投稿詳細モーダルを起動。")
             ]
@@ -1101,12 +1101,12 @@ def run_generate():
             "name": "通知設定 (#userNotificationSettingsModal)",
             "desc": "設定メニューの「通知設定」から遷移（←で設定メニューへ復帰）。通知受信手段選択、LINE連携、端末Web Push有効化、受信項目設定を提供",
             "items": [
-                ("LINE/Pushステータスバッジ", "notifBadgeLine / notifBadgePush", "ステータスバッジ", "-", "自動判定", "LINE連携状態（未連携/連携済）およびブラウザ通知許可状態（許可済/ブロック中/未許可/非対応端末）をチェックマーク付きで一覧表示。"),
+                ("LINE/Pushステータスバッジ", "notifBadgeLine / notifBadgePush", "ステータスバッジ", "-", "自動判定", "LINE連携状態（未連携/連携済）およびWeb Push状態（この端末のDB登録済み／複数台数・未登録・未許可・ブロック中・非対応端末）をチェックマーク付きで表示。"),
                 ("通知方法ラジオ選択", "profileNotifType", "ラジオボタングループ", "必須", "スマホプッシュ通知", "「LINE通知」「プッシュ通知」「両方で受け取る」「通知を受け取らない」から各自が希望の受信先を選択。"),
                 ("LINE連携ボタン", "btnProfileLineConnect", "ボタン", "-", "LINEと連携する", "未連携時に「LINE通知」または「両方で受け取る」カード直下に表示。15分間有効の連携コード（FCB-XXXX）を発行。"),
                 ("LINE連携コード表示・操作エリア", "profileLineCodeBox", "連携ボックス", "-", "コード発行後に表示", "発行済みコード（profileLineCodeText）、コピーボタン、LINE起動リンク（btnProfileLineOpenOa：スマホはoaMessage／PCはQR表示ページ）、連携確認ボタン、状況メッセージ（profileLineStatusMsg）を表示。"),
                 ("LINE連携解除ボタン（テスト用）", "profileLineLinkedArea / btnProfileLineUnlink", "ボタン", "-", "連携済時に表示", "テスト段階の検証用として選択カード直下に表示し、押下で members.line_user_id をクリアする。"),
-                ("ブラウザ通知有効化ボタン", "notifActionPushWrap 内ボタン", "ボタン", "-", "この端末の通知を有効化", "未許可時に選択カード直下に表示。タップでNotification API許可およびSupabaseWebPush.subscribeAndSaveを実行し、購読情報を保存。"),
+                ("ブラウザ通知有効化ボタン", "notifActionPushWrap 内ボタン", "ボタン", "-", "この端末の通知を有効化", "この端末がDBに未登録（未許可または権限あり未同期）のとき選択カード直下に表示。タップでNotification API許可およびSupabaseWebPush.subscribeAndSaveを実行し、複数端末対応テーブルへ購読情報を保存。"),
                 ("メッセージ表示領域 (通知設定ガイド)", "notifGuideArea", "案内表示", "-", "未連携/未許可時表示", "LINE連携手順やブラウザ通知許可手順を info（無灯）でガイド表示。"),
                 ("受け取る通知項目チェックボックス", "notifTargetRulesContainer", "チェックボックス群", "-", "チーム稼働中の項目ON", "notification_rules のアクション別（予定の作成/変更/削除、投稿、コメント、試合、備品、新規支払い依頼、各リマインド等）に個別ON/OFF設定。チーム側で停止中の項目はチェックOFF・非活性表示。"),
                 ("通知設定を保存ボタン", "btnSaveNotificationSettings", "ボタン", "-", "通知設定を保存", "選択中の通知方法および受け取る通知項目をSupabaseのmembersテーブルへ保存。"),
@@ -1146,11 +1146,11 @@ def run_generate():
          "getLineLinkStatus でWebhook紐づけ完了を確認し、連携完了時はバッジを「連携済」へ更新して未連携用連携ボックスを自動で閉じる。",
          "handleProfileLineRefresh()", "LINE紐づけ状態の即時反映"),
         ("ブラウザ通知有効化ボタン", "クリック時",
-         "SupabaseWebPush.subscribeAndSave を実行し、ブラウザ通知許可とVAPID Push購読情報をDBへ保存。拒否時は設定案内ダイアログ（showAppAlert）を表示。",
-         "handlePushPermissionRequest()", "ブラウザWeb Push通知登録"),
+         "SupabaseWebPush.subscribeAndSave を実行し、ブラウザ通知許可とVAPID Push購読情報を複数端末テーブルへ保存（さらにアプリ起動時・保存時にも自動同期）。拒否時は設定案内ダイアログ（showAppAlert）を表示。",
+         "handlePushPermissionRequest() / syncIfPermitted()", "ブラウザWeb Push通知の複数端末登録・自動同期"),
         ("通知設定を保存ボタン", "クリック時",
-         "通知方法と通知対象項目を SupabaseService.saveNotificationSettings 経由でSupabase members テーブルへ保存し、localStorage も同期。",
-         "handleSaveNotificationSettings()", "DB保存と状態メッセージ表示"),
+         "「プッシュ通知」または「両方で受け取る」選択かつブラウザ通知許可済みの場合は現在端末の購読同期も行った上で、通知方法と通知対象項目をDBへ保存しlocalStorageも同期。",
+         "handleSaveNotificationSettings()", "DB保存と現在端末購読の確実な同期"),
         ("パスワード更新ボタン", "クリック時",
          "入力チェック後に SupabaseService.changePassword を実行し、パスワードを更新。",
          "handlePasswordChange()", "即時バリデーション ＆ パスワード更新"),
@@ -1216,7 +1216,7 @@ def run_generate():
             "items": [
                 ("お知らせトグルスイッチ", "input[type='checkbox'] (お知らせ)", "トグルスイッチ", "-", "DB設定値（初期ON）", "アプリ内お知らせフィード（announcements）への記録有無を即時保存。OFFへ切り替えると子スイッチ「通知(LINE/Push)」も自動的にOFFかつ非活性となる（包含原則）。"),
                 ("外部通知トグルスイッチ", "input[type='checkbox'] (通知(LINE/Push) / 代表LINE通知)", "トグルスイッチ", "-", "DB設定値", "LINE Messaging API ＋ Web Push の外部通知送信有無を即時保存。supports_announcement=TRUE の項目では「お知らせ」ON時のみ操作可能。"),
-                ("リマインド日時・時刻セレクト", "notif-timing-select (days_before / notify_hour)", "セレクトボックス", "-", "前日（1日前）/ 09:00", "出欠未回答・備品当番は対象日（当日〜7日前）と通知時刻（00:00〜23:00 JST）を設定。未払いリマインド（活動費・臨時集金）は通知時刻のみ設定（毎月1日・1月末7日前／集金期限前日／毎週月曜滞納を自動判定して1人1通に集約配信）。")
+                ("リマインド対象日・一括配信時刻セレクト", "notif-timing-select (days_before / notify_hour)", "セレクトボックス", "-", "前日（1日前）/ 09:00", "「リマインド」カテゴリヘッダー右側に全リマインド共通の一括配信時刻（00:00〜23:00 JST）を配置し、出欠未回答・備品当番行では対象日（当日〜7日前）を個別設定。定時バッチでは複数件（出欠・備品・未払い会計）をメンバーごとに1通へ集約（ウォームストーン基調LINE Flex対応）して #home へ案内。")
             ]
         }
     ]
@@ -1227,9 +1227,9 @@ def run_generate():
         ("「お知らせ」トグル切替", "変更時",
          "handleRulePatch() 経由で announcement_enabled を即時保存。OFFにした場合は包含ルールに基づき external_enabled も自動的に FALSE へ更新し、通知スイッチを disabled 化。",
          "handleRulePatch(ruleKey, patch) / saveNotificationRule()", "「お知らせ ⊃ 外部通知」の一貫性をDB・UI両面で保証"),
-        ("「通知(LINE/Push)」・時刻セレクト変更", "変更時",
-         "外部通知ON/OFFやリマインドの前日数（days_before）・JST通知時刻（notify_hour）を notification_rules テーブルへ即時UPDATE保存。",
-         "handleRulePatch(ruleKey, patch)", "毎時 pg_cron バッチ（0 * * * *）が更新済みルールを即時参照"),
+        ("「通知(LINE/Push)」・時刻・対象日変更", "変更時",
+         "外部通知ON/OFFやリマインドの前日数（days_before）の個別更新、およびリマインド一括配信時刻（notify_hour）の全リマインド一括UPDATE保存。",
+         "handleRulePatch(ruleKey, patch) / handleReminderCommonHourPatch(notifyHour)", "毎時 pg_cron バッチ（0 * * * *）が更新済みルールを参照して1人1通にまとめて配信"),
         ("自分宛てテスト配信ボタン", "クリック時",
          "代表本人の memberId のみを指定して send-daily-reminders Edge Function（testOnly: true）を呼び出し、実行結果表示後にベル未読バッジを最新化。",
          "handleRunReminderTestSelf() / runDailyReminderSelfTest(memberId)", "他部員へ誤配信せずリマインド文面と配信経路を安全確認")

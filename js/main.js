@@ -314,6 +314,7 @@
         if (bellBtn) bellBtn.classList.remove('hidden');
         if (typeof refreshAnnouncementBell === 'function') refreshAnnouncementBell();
       }
+      syncWebPushOnStartup(activeUser);
       hideLoginScreen();
       applyInitialActiveTab();
       loadAppInitialData();
@@ -1025,6 +1026,7 @@
         const bellBtn = document.getElementById('headerBellBtn');
         if (bellBtn) bellBtn.classList.remove('hidden');
         if (typeof refreshAnnouncementBell === 'function') refreshAnnouncementBell();
+        syncWebPushOnStartup(window.currentUser);
 
         if (data.equipmentData) {
           window.initialFullData = window.initialFullData || {};
@@ -1278,6 +1280,32 @@
     });
   }
 
+  function syncWebPushOnStartup(user) {
+    if (!user || !window.SupabaseWebPush || typeof window.SupabaseWebPush.syncIfPermitted !== 'function') return;
+    window.SupabaseWebPush.syncIfPermitted(user).then(res => {
+      if (res && res.synced && typeof updateNotificationBadges === 'function') {
+        user._currentDevicePushRegistered = true;
+        updateNotificationBadges();
+        const checkedRadio = document.querySelector('input[name="profileNotifType"]:checked');
+        if (checkedRadio && typeof handleNotifTypeChange === 'function') {
+          handleNotifTypeChange(checkedRadio.value);
+        }
+      }
+    }).catch(() => {});
+  }
+
+  function refreshCurrentDevicePushState(user, notifTypeOverride) {
+    const u = user || window.currentUser || {};
+    if (!window.SupabaseWebPush || typeof window.SupabaseWebPush.getCurrentDeviceRegistrationState !== 'function') return;
+    window.SupabaseWebPush.getCurrentDeviceRegistrationState(u).then(st => {
+      u._currentDevicePushRegistered = !!st.registered;
+      if (typeof st.deviceCount === 'number') u.pushDeviceCount = st.deviceCount;
+      updateNotificationBadges();
+      const currentVal = notifTypeOverride || document.querySelector('input[name="profileNotifType"]:checked')?.value || u.notificationType || 'none';
+      handleNotifTypeChange(currentVal);
+    }).catch(() => {});
+  }
+
   /**
    * 通知設定の初期化・UI反映
    */
@@ -1306,6 +1334,9 @@
 
     // アクションエリアの表示切り替え
     handleNotifTypeChange(notifType);
+
+    // この端末がDBに登録されているかを非同期判定
+    refreshCurrentDevicePushState(u, notifType);
 
     // メッセージリセット
     const msgEl = document.getElementById('notifSaveMsg');
@@ -1336,6 +1367,8 @@
             u.notificationType = s.notificationType || 'none';
             u.lineLinked = !!s.lineLinked;
             u.pushLinked = !!s.pushLinked;
+            u.pushEndpoints = Array.isArray(s.pushEndpoints) ? s.pushEndpoints : [];
+            u.pushDeviceCount = Number(s.pushDeviceCount || 0);
             u.lineLinkCode = s.linkCode || '';
             u.notifySettings = s.notifySettings || { attendance: true, equipment: true, general: true, rules: {} };
             try { localStorage.setItem('fcb_auth_user', JSON.stringify(u)); } catch(e) {}
@@ -1352,6 +1385,7 @@
             updateNotificationBadges();
             handleNotifTypeChange(u.notificationType);
             syncProfileLineUi();
+            refreshCurrentDevicePushState(u, u.notificationType);
           }
         })
         .catch(err => console.warn('getNotificationSettings warning:', err));
@@ -1376,13 +1410,23 @@
       }
     }
 
-    // Pushバッジ
+    // Pushバッジ（ブラウザ許可＋この端末のDB登録状況の両方を反映）
     const pushBadge = document.getElementById('notifBadgePush');
     if (pushBadge) {
       if (typeof Notification !== 'undefined') {
         if (Notification.permission === 'granted') {
-          pushBadge.innerHTML = '<span class="material-symbols-outlined">check_circle</span><span>許可済</span>';
-          pushBadge.className = 'notif-status-badge badge-verified';
+          const isDevRegistered = u._currentDevicePushRegistered !== undefined
+            ? !!u._currentDevicePushRegistered
+            : !!u.pushLinked;
+          if (isDevRegistered) {
+            const devCount = Number(u.pushDeviceCount || (Array.isArray(u.pushEndpoints) ? u.pushEndpoints.length : 0));
+            const label = devCount > 1 ? `登録済 (${devCount}台)` : '登録済';
+            pushBadge.innerHTML = `<span class="material-symbols-outlined">check_circle</span><span>${label}</span>`;
+            pushBadge.className = 'notif-status-badge badge-verified';
+          } else {
+            pushBadge.textContent = '未登録';
+            pushBadge.className = 'notif-status-badge badge-gray';
+          }
         } else if (Notification.permission === 'denied') {
           pushBadge.textContent = 'ブロック中';
           pushBadge.className = 'notif-status-badge badge-gray';
@@ -1491,8 +1535,20 @@
     if (targetBox) targetBox.classList.remove('opacity-50');
 
     const isPushGranted = (typeof Notification !== 'undefined' && Notification.permission === 'granted');
+    const isDevRegistered = isPushGranted && (
+      u._currentDevicePushRegistered !== undefined
+        ? !!u._currentDevicePushRegistered
+        : !!u.pushLinked
+    );
     const showLineAction = (val === 'line' || val === 'both');
-    const showPushAction = (val === 'push' || val === 'both') && !isPushGranted;
+    const showPushAction = (val === 'push' || val === 'both') && !isDevRegistered;
+
+    const pushGuideEl = document.getElementById('notifPushGuideText');
+    if (pushGuideEl) {
+      pushGuideEl.textContent = isPushGranted
+        ? '※ブラウザの通知は許可済みですが、この端末がまだ配信先に登録されていません。ボタンを押して有効化してください。'
+        : '※ブラウザの通知許可ダイアログで「許可」を選択してください（受け取りたい端末ごとに初回のみ必要です）。';
+    }
 
     if (lineWrap) {
       if (showLineAction) {
@@ -1535,14 +1591,22 @@
 
     if (window.SupabaseWebPush && typeof window.SupabaseWebPush.subscribeAndSave === 'function') {
       try {
-        await window.SupabaseWebPush.subscribeAndSave(window.currentUser || {});
+        const subRes = await window.SupabaseWebPush.subscribeAndSave(window.currentUser || {});
         if (window.currentUser) {
-          window.currentUser.pushLinked = true;
+          window.currentUser.pushLinked = !!(subRes && subRes.savedToDb);
+          window.currentUser._currentDevicePushRegistered = !!(subRes && subRes.savedToDb);
+          if (subRes && typeof subRes.pushDeviceCount === 'number') {
+            window.currentUser.pushDeviceCount = subRes.pushDeviceCount;
+          }
           try { localStorage.setItem('fcb_auth_user', JSON.stringify(window.currentUser)); } catch (e) {}
         }
         updateNotificationBadges();
         handleNotifTypeChange(currentVal);
-        setProfileNotifMsg('この端末のプッシュ通知を有効化しました', true);
+        if (subRes && subRes.savedToDb) {
+          setProfileNotifMsg('この端末をプッシュ通知の受信先に登録しました', true);
+        } else {
+          setProfileNotifMsg('ブラウザ許可は取得しましたが DB 保存に失敗しました。再度お試しください。', false);
+        }
       } catch (err) {
         console.error('Push notification enable error:', err);
         updateNotificationBadges();
@@ -1687,7 +1751,7 @@
   /**
    * 通知設定保存処理
    */
-  function handleSaveNotificationSettings() {
+  async function handleSaveNotificationSettings() {
     const u = window.currentUser;
     if (!u) return;
 
@@ -1711,17 +1775,35 @@
       rules: rulesMap
     };
 
-    const payload = {
-      notificationType: notifType,
-      notifySettings: notifySettings
-    };
-
     const btn = document.getElementById('btnSaveNotificationSettings');
     if (btn) {
       btn.disabled = true;
       btn.textContent = '保存中...';
     }
     setProfileNotifMsg('');
+
+    // push / both 選択時かつブラウザ通知許可済みの場合は、現在の端末の宛先も確実にDBへ登録・同期する
+    if ((notifType === 'push' || notifType === 'both') &&
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted' &&
+        window.SupabaseWebPush &&
+        typeof window.SupabaseWebPush.subscribeAndSave === 'function') {
+      try {
+        const subRes = await window.SupabaseWebPush.subscribeAndSave(u);
+        if (subRes && subRes.savedToDb) {
+          u.pushLinked = true;
+          u._currentDevicePushRegistered = true;
+          if (typeof subRes.pushDeviceCount === 'number') u.pushDeviceCount = subRes.pushDeviceCount;
+        }
+      } catch (subErr) {
+        console.warn('Auto subscribe on save skipped:', subErr);
+      }
+    }
+
+    const payload = {
+      notificationType: notifType,
+      notifySettings: notifySettings
+    };
 
     const onComplete = (success, msg) => {
       if (btn) {
@@ -1733,6 +1815,8 @@
         u.notificationType = notifType;
         u.notifySettings = notifySettings;
         try { localStorage.setItem('fcb_auth_user', JSON.stringify(u)); } catch(e) {}
+        updateNotificationBadges();
+        handleNotifTypeChange(notifType);
       }
     };
 

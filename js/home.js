@@ -352,6 +352,68 @@ function renderHomeNoticeArea(data) {
     });
   }
 
+  // 自分の備品持参当番（直近1週間以内）
+  const myName = String(u.name || '').trim();
+  const eqUpcoming = (window.equipmentState && window.equipmentState.upcomingEquipment && window.equipmentState.upcomingEquipment.length > 0)
+    ? window.equipmentState.upcomingEquipment
+    : (data && data.equipmentData && data.equipmentData.upcomingEquipment ? data.equipmentData.upcomingEquipment : []);
+
+  if (myMemberId && Array.isArray(eqUpcoming) && eqUpcoming.length > 0) {
+    const dutyEvents = eqUpcoming
+      .filter(ev => {
+        if (!ev || ev.isWithinOneWeek === false) return false;
+        const evDateStr = (typeof normalizeDateStr === 'function') ? normalizeDateStr(ev.eventDate) : String(ev.eventDate || '');
+        return evDateStr >= todayStr;
+      })
+      .sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
+
+    dutyEvents.forEach(ev => {
+      const myDutyItemNames = [];
+      (ev.equipmentStatus || []).forEach(st => {
+        if (!st || st.isAlert) return;
+        const isAssignedById = st.assignedMemberId && String(st.assignedMemberId) === myMemberId;
+        const isAssignedByName = !st.assignedMemberId && myName && st.assignedMemberName &&
+          String(st.assignedMemberName).split(',').map(s => s.trim()).includes(myName);
+        if (isAssignedById || isAssignedByName) {
+          const itemLabel = String(st.name || st.code || '').trim();
+          if (itemLabel && !myDutyItemNames.includes(itemLabel)) {
+            myDutyItemNames.push(itemLabel);
+          }
+        }
+      });
+
+      if (myDutyItemNames.length === 0) return;
+
+      const evDateStr = (typeof normalizeDateStr === 'function') ? normalizeDateStr(ev.eventDate) : String(ev.eventDate || '');
+      const dateFormatted = (typeof formatDisplayDateWithDay === 'function')
+        ? formatDisplayDateWithDay(ev.eventDate)
+        : ev.eventDate;
+      const dayLabel = evDateStr === todayStr
+        ? '本日'
+        : (evDateStr === tomorrowStr ? '明日' : dateFormatted);
+      const rawTitle = String(ev.eventTitle || '').trim().replace(/^Benten[\s　]+/i, '').trim();
+      const catText = String(ev.eventCategory || '').trim();
+      const evLabel = rawTitle || catText || '活動';
+
+      todoRows.push({
+        isUrgent: evDateStr <= tomorrowStr,
+        isDutyInfo: true,
+        title: `${dayLabel}の備品当番になっています（${myDutyItemNames.join('・')}）`,
+        subtext: `${dateFormatted} ${evLabel}`.trim(),
+        actionLabel: '予定を見る →',
+        onAction: () => {
+          const cleanId = String(ev.eventId || '').split('@')[0];
+          const fullEv = (window.eventsData || []).find(e => e && String(e.id || '').split('@')[0] === cleanId);
+          if (fullEv && typeof window.openEventDetailModal === 'function') {
+            window.openEventDetailModal(fullEv);
+          } else if (typeof switchTab === 'function') {
+            switchTab('schedule');
+          }
+        }
+      });
+    });
+  }
+
   const noticeEl = document.getElementById('homeNoticeArea');
   const textEl = document.getElementById('homeNoticeText');
   const subtextEl = document.getElementById('homeNoticeSubtext');
@@ -371,6 +433,8 @@ function renderHomeNoticeArea(data) {
   }
 
   const anyUrgent = todoRows.some(r => r.isUrgent);
+  const hasDutyRows = todoRows.some(r => r.isDutyInfo);
+  const hasTaskRows = todoRows.some(r => !r.isDutyInfo);
   noticeEl.classList.remove('hidden', 'notice-info');
   noticeEl.classList.toggle('notice-urgent', anyUrgent);
 
@@ -379,10 +443,18 @@ function renderHomeNoticeArea(data) {
     iconEl.classList.toggle('text-muted', !anyUrgent);
   }
   if (textEl) {
-    textEl.textContent = `あなたの未対応（${todoRows.length}件）`;
+    if (hasDutyRows && hasTaskRows) {
+      textEl.textContent = `あなたの確認・未対応（${todoRows.length}件）`;
+    } else if (hasDutyRows) {
+      textEl.textContent = `あなたの備品当番（${todoRows.length}件）`;
+    } else {
+      textEl.textContent = `あなたの未対応（${todoRows.length}件）`;
+    }
   }
   if (subtextEl) {
-    subtextEl.textContent = '完了すると消えます';
+    subtextEl.textContent = (hasDutyRows && !hasTaskRows)
+      ? '当日の持参をご確認ください'
+      : '完了・開催後に更新されます';
     subtextEl.classList.remove('hidden');
   }
 
@@ -573,6 +645,7 @@ function renderHomeEquipmentNotice(data) {
 }
 
 window.updateHomeEquipmentNotice = function() {
+  renderHomeNoticeArea(window.homeInitialData);
   renderHomeEquipmentNotice(window.homeInitialData);
 };
 

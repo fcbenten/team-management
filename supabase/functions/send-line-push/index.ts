@@ -71,6 +71,9 @@ function withExternalBrowserUrl(appUrl?: string): string | null {
 
 function buildLineMessages(title: string, body: string, appUrl?: string) {
   const safeUrl = withExternalBrowserUrl(appUrl);
+  const compactBody = String(body || "").replace(/\s+/g, " ").trim();
+  const rawAlt = compactBody ? `${title}: ${compactBody}` : title;
+  const altText = rawAlt.length > 380 ? `${rawAlt.slice(0, 377)}...` : rawAlt;
 
   if (!safeUrl) {
     return [
@@ -84,27 +87,39 @@ function buildLineMessages(title: string, body: string, appUrl?: string) {
   return [
     {
       type: "flex",
-      altText: `${title}: ${body}`,
+      altText,
       contents: {
         type: "bubble",
-        size: "kilo",
+        size: "mega",
+        styles: {
+          header: {
+            backgroundColor: "#FAF9F6",
+            separator: true,
+            separatorColor: "#E4E1DA",
+          },
+          body: {
+            backgroundColor: "#FFFFFF",
+          },
+          footer: {
+            backgroundColor: "#FFFFFF",
+          },
+        },
         header: {
           type: "box",
           layout: "vertical",
-          backgroundColor: "#2563EB",
-          paddingAll: "12px",
+          paddingAll: "14px",
           contents: [
             {
               type: "text",
               text: "FC Benten",
-              color: "#DBEAFE",
+              color: "#817C73",
               size: "xs",
               weight: "bold",
             },
             {
               type: "text",
               text: title,
-              color: "#FFFFFF",
+              color: "#4A4742",
               size: "md",
               weight: "bold",
               wrap: true,
@@ -115,27 +130,28 @@ function buildLineMessages(title: string, body: string, appUrl?: string) {
         body: {
           type: "box",
           layout: "vertical",
-          paddingAll: "14px",
+          paddingAll: "16px",
           contents: [
             {
               type: "text",
               text: body,
               size: "sm",
-              color: "#334155",
+              color: "#59554E",
               wrap: true,
+              lineSpacing: "4px",
             },
           ],
         },
         footer: {
           type: "box",
           layout: "vertical",
-          paddingAll: "12px",
-          paddingTop: "0px",
+          paddingAll: "14px",
+          paddingTop: "4px",
           contents: [
             {
               type: "button",
               style: "primary",
-              color: "#2563EB",
+              color: "#326E96",
               height: "sm",
               action: {
                 type: "uri",
@@ -147,7 +163,7 @@ function buildLineMessages(title: string, body: string, appUrl?: string) {
               type: "text",
               text: "※iPhoneではSafariで開きます",
               size: "xxs",
-              color: "#94A3B8",
+              color: "#9B968D",
               align: "center",
               margin: "sm",
               wrap: true,

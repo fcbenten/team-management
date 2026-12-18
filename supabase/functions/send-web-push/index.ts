@@ -238,7 +238,10 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ success: false, error: error.message }, 500);
       }
 
+      const eligibleMemberMap = new Map<string, string>();
+      const seenEndpoints = new Set<string>();
       const actorId = isInternal ? (body.actorMemberId || "") : callerMemberId;
+
       for (const row of rows || []) {
         if (!row.member_id) continue;
         if (ruleKey !== "system_error_alert" && actorId && row.member_id === actorId) continue;
@@ -255,8 +258,36 @@ Deno.serve(async (req: Request) => {
         }
         if (ruleKey !== "system_error_alert" && !isMemberRulePrefEnabled(prefs, ruleKey)) continue;
 
-        const parsed = parseSubscription(row.push_subscription);
-        if (parsed) {
+        eligibleMemberMap.set(row.member_id, row.name || "");
+      }
+
+      const eligibleIds = Array.from(eligibleMemberMap.keys());
+      if (eligibleIds.length > 0) {
+        const { data: subRows } = await supabaseAdmin
+          .from("member_push_subscriptions")
+          .select("member_id, endpoint, subscription_json")
+          .in("member_id", eligibleIds);
+
+        for (const subRow of subRows || []) {
+          const parsed = parseSubscription(subRow.subscription_json);
+          if (!parsed) continue;
+          const dedupKey = `${subRow.member_id}::${parsed.endpoint}`;
+          if (seenEndpoints.has(dedupKey)) continue;
+          seenEndpoints.add(dedupKey);
+          targets.push({
+            memberId: subRow.member_id,
+            memberName: eligibleMemberMap.get(subRow.member_id) || "",
+            subscription: parsed,
+          });
+        }
+
+        for (const row of rows || []) {
+          if (!eligibleMemberMap.has(row.member_id)) continue;
+          const parsed = parseSubscription(row.push_subscription);
+          if (!parsed) continue;
+          const dedupKey = `${row.member_id}::${parsed.endpoint}`;
+          if (seenEndpoints.has(dedupKey)) continue;
+          seenEndpoints.add(dedupKey);
           targets.push({
             memberId: row.member_id,
             memberName: row.name,
@@ -282,18 +313,16 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ success: false, error: "Forbidden: cannot send to other members" }, 403);
       }
 
-      let query = supabaseAdmin
+      let memQuery = supabaseAdmin
         .from("members")
-        .select("member_id, name, push_subscription")
-        .not("push_subscription", "is", null)
-        .neq("push_subscription", "");
+        .select("member_id, name, push_subscription");
 
       if (body.memberId) {
-        query = query.eq("member_id", body.memberId);
+        memQuery = memQuery.eq("member_id", body.memberId);
       } else if (body.memberIds && body.memberIds.length > 0) {
-        query = query.in("member_id", body.memberIds);
+        memQuery = memQuery.in("member_id", body.memberIds);
       } else if (body.targetAll) {
-        query = query.eq("is_past", false);
+        memQuery = memQuery.eq("is_past", false);
       } else {
         return jsonResponse({
           success: false,
@@ -301,19 +330,51 @@ Deno.serve(async (req: Request) => {
         }, 400);
       }
 
-      const { data: rows, error } = await query;
+      const { data: rows, error } = await memQuery;
       if (error) {
         return jsonResponse({ success: false, error: error.message }, 500);
       }
+
+      const memberNameMap = new Map<string, string>();
+      const memberIdsToFetch: string[] = [];
       for (const row of rows || []) {
-        const parsed = parseSubscription(row.push_subscription);
-        if (parsed) {
+        if (!row.member_id) continue;
+        memberNameMap.set(row.member_id, row.name || "");
+        memberIdsToFetch.push(row.member_id);
+      }
+
+      const seenEndpoints = new Set<string>();
+      if (memberIdsToFetch.length > 0) {
+        const { data: subRows } = await supabaseAdmin
+          .from("member_push_subscriptions")
+          .select("member_id, endpoint, subscription_json")
+          .in("member_id", memberIdsToFetch);
+
+        for (const subRow of subRows || []) {
+          const parsed = parseSubscription(subRow.subscription_json);
+          if (!parsed) continue;
+          const dedupKey = `${subRow.member_id}::${parsed.endpoint}`;
+          if (seenEndpoints.has(dedupKey)) continue;
+          seenEndpoints.add(dedupKey);
           targets.push({
-            memberId: row.member_id,
-            memberName: row.name,
+            memberId: subRow.member_id,
+            memberName: memberNameMap.get(subRow.member_id) || "",
             subscription: parsed,
           });
         }
+      }
+
+      for (const row of rows || []) {
+        const parsed = parseSubscription(row.push_subscription);
+        if (!parsed) continue;
+        const dedupKey = `${row.member_id}::${parsed.endpoint}`;
+        if (seenEndpoints.has(dedupKey)) continue;
+        seenEndpoints.add(dedupKey);
+        targets.push({
+          memberId: row.member_id,
+          memberName: row.name,
+          subscription: parsed,
+        });
       }
     }
 
@@ -365,8 +426,25 @@ Deno.serve(async (req: Request) => {
             detail = `${err.response.status} ${err.response.statusText}`;
             if ((err.isGone() || status === 404) && target.memberId && supabaseAdmin) {
               await supabaseAdmin
+                .from("member_push_subscriptions")
+                .delete()
+                .eq("member_id", target.memberId)
+                .eq("endpoint", target.subscription.endpoint);
+
+              const { data: remainingRows } = await supabaseAdmin
+                .from("member_push_subscriptions")
+                .select("subscription_json")
+                .eq("member_id", target.memberId)
+                .order("updated_at", { ascending: false })
+                .limit(1);
+
+              const nextFallbackSub = (remainingRows && remainingRows[0] && remainingRows[0].subscription_json)
+                ? remainingRows[0].subscription_json
+                : null;
+
+              await supabaseAdmin
                 .from("members")
-                .update({ push_subscription: null, updated_at: new Date().toISOString() })
+                .update({ push_subscription: nextFallbackSub, updated_at: new Date().toISOString() })
                 .eq("member_id", target.memberId);
             }
           }
