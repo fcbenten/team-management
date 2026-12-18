@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261217-234111";</script>
+  <script>window.APP_BUILD_VERSION = "20261218-093716";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -14212,6 +14212,8 @@ textarea.comment-textarea:active {
 .notif-admin-group-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   font-size: var(--fs-md);
   font-weight: var(--fw-bold);
@@ -14219,6 +14221,25 @@ textarea.comment-textarea:active {
   padding-bottom: 10px;
   margin-bottom: 6px;
   border-bottom: 1px solid var(--border-color, #e2e8f0);
+}
+
+.notif-admin-group-title-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notif-reminder-common-hour {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.notif-reminder-hour-label {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--text-muted);
 }
 
 .notif-admin-group-header .material-symbols-outlined {
@@ -18377,7 +18398,9 @@ th.sort-active .sort-icon {
       hasCalendarLink: !!p.has_calendar_link,
       notificationType: p.notification_type || 'none',
       lineLinked: !!p.line_linked,
-      pushLinked: !!p.push_linked
+      pushLinked: !!p.push_linked,
+      pushEndpoints: Array.isArray(p.push_endpoints) ? p.push_endpoints : [],
+      pushDeviceCount: Number(p.push_device_count || 0)
     };
   }
 
@@ -20319,6 +20342,8 @@ th.sort-active .sort-icon {
           notificationType: row.notification_type || 'none',
           lineLinked: !!row.line_linked,
           pushLinked: !!row.push_linked,
+          pushEndpoints: Array.isArray(row.push_endpoints) ? row.push_endpoints : [],
+          pushDeviceCount: Number(row.push_device_count || 0),
           linkCode: hasValidCode ? parsed.linkCode : '',
           linkCodeExpiresAt: hasValidCode ? Number(parsed.linkCodeExpiresAt) : 0,
           notifySettings: {
@@ -20352,30 +20377,41 @@ th.sort-active .sort-icon {
         ...(payload.settings || payload.notifySettings || {})
       };
 
-      const { error } = await sb.rpc('update_my_profile_settings', {
+      const { data, error } = await sb.rpc('update_my_profile_settings', {
         p_notification_type: payload.type || payload.notificationType || 'none',
         p_notify_settings: JSON.stringify(mergedSettings),
         p_push_subscription: payload.pushSubscription !== undefined ? (payload.pushSubscription || null) : null,
         p_clear_push: payload.pushSubscription === null,
-        p_unlink_line: payload.lineUserId === null
+        p_unlink_line: payload.lineUserId === null,
+        p_push_endpoint: payload.pushEndpoint || null,
+        p_device_label: payload.deviceLabel || null
       });
       if (error) throw error;
-      return { success: true, message: '通知設定を保存しました' };
+      return {
+        success: true,
+        message: '通知設定を保存しました',
+        pushDeviceCount: data && typeof data.push_device_count === 'number' ? data.push_device_count : undefined
+      };
     },
 
     /**
-     * Push購読情報のみを members.push_subscription に保存（既存設定を保持）
+     * Push購読情報のみを保存（複数端末対応・既存設定を保持）
      */
-    async savePushSubscription(subscriptionJson, userName, userEmail) {
+    async savePushSubscription(subscriptionJson, userName, userEmail, pushEndpoint, deviceLabel) {
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
-      const { error } = await sb.rpc('update_my_profile_settings', {
+      const { data, error } = await sb.rpc('update_my_profile_settings', {
         p_push_subscription: subscriptionJson || null,
-        p_clear_push: !subscriptionJson
+        p_clear_push: !subscriptionJson,
+        p_push_endpoint: pushEndpoint || null,
+        p_device_label: deviceLabel || null
       });
       if (error) throw error;
-      return { success: true };
+      return {
+        success: true,
+        pushDeviceCount: data && typeof data.push_device_count === 'number' ? data.push_device_count : undefined
+      };
     },
 
     /**
@@ -22095,23 +22131,24 @@ th.sort-active .sort-icon {
     return await reg.pushManager.getSubscription();
   }
 
-  async function subscribeAndSave(user) {
-    const env = getEnvironmentStatus();
-    if (env.needsIOSHomeScreen) {
-      throw new Error('iPhone/iPadでは、Safariの共有メニューから「ホーム画面に追加」したPWAから起動すると通知を有効化できます。');
-    }
-    if (!env.supported) {
-      throw new Error('お使いのブラウザ・端末では Web Push を利用できません。');
-    }
+  function getDeviceLabel() {
+    const ua = String(navigator.userAgent || '');
+    const isStandalone = Boolean(
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true
+    );
+    let os = 'Web';
+    if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+    else if (/Android/i.test(ua)) os = 'Android';
+    else if (/Windows/i.test(ua)) os = 'Windows';
+    else if (/Mac OS X|Macintosh/i.test(ua)) os = 'Mac';
+    const browser = /Edg\//i.test(ua) ? 'Edge'
+      : (/Chrome\//i.test(ua) ? 'Chrome'
+      : (/Safari\//i.test(ua) ? 'Safari' : 'Browser'));
+    return isStandalone ? `${os} PWA` : `${os} ${browser}`;
+  }
 
-    const permission = await Notification.requestPermission();
-    if (permission === 'denied') {
-      throw new Error('通知がブロックされています。ブラウザまたはOSの設定から通知を許可してください。');
-    }
-    if (permission !== 'granted') {
-      throw new Error('通知の許可が承認されませんでした。');
-    }
-
+  async function ensureSubscriptionObject() {
     const reg = await ensureServiceWorkerRegistration();
     const expectedKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
     let sub = await reg.pushManager.getSubscription();
@@ -22143,31 +22180,130 @@ th.sort-active .sort-icon {
         }
       }
     }
+    return sub;
+  }
 
+  async function getCurrentDeviceRegistrationState(user) {
+    const u = user || window.currentUser || {};
+    const endpoints = Array.isArray(u.pushEndpoints) ? u.pushEndpoints : [];
+    const deviceCount = Number(u.pushDeviceCount || endpoints.length || (u.pushLinked ? 1 : 0));
+    const hasPermission = (typeof Notification !== 'undefined' && Notification.permission === 'granted');
+    if (!hasPermission) {
+      return { registered: false, endpoint: '', deviceCount };
+    }
+    try {
+      const sub = await getSubscription();
+      const ep = sub && sub.endpoint ? String(sub.endpoint) : '';
+      if (!ep) {
+        return { registered: false, endpoint: '', deviceCount };
+      }
+      const registered = endpoints.length > 0 ? endpoints.includes(ep) : !!u.pushLinked;
+      return { registered, endpoint: ep, deviceCount };
+    } catch (e) {
+      return { registered: false, endpoint: '', deviceCount };
+    }
+  }
+
+  async function subscribeAndSave(user) {
+    const env = getEnvironmentStatus();
+    if (env.needsIOSHomeScreen) {
+      throw new Error('iPhone/iPadでは、Safariの共有メニューから「ホーム画面に追加」したPWAから起動すると通知を有効化できます。');
+    }
+    if (!env.supported) {
+      throw new Error('お使いのブラウザ・端末では Web Push を利用できません。');
+    }
+
+    const permission = await Notification.requestPermission();
+    if (permission === 'denied') {
+      throw new Error('通知がブロックされています。ブラウザまたはOSの設定から通知を許可してください。');
+    }
+    if (permission !== 'granted') {
+      throw new Error('通知の許可が承認されませんでした。');
+    }
+
+    const sub = await ensureSubscriptionObject();
     const subJson = sub.toJSON();
+    const ep = subJson && subJson.endpoint ? String(subJson.endpoint) : '';
+    const deviceLabel = getDeviceLabel();
+
     let savedToDb = false;
     let dbError = null;
+    let pushDeviceCount;
     try {
       const saveRes = await SupabaseService.savePushSubscription(
         JSON.stringify(subJson),
         user && user.name,
-        user && user.email
+        user && user.email,
+        ep,
+        deviceLabel
       );
       savedToDb = !!(saveRes && saveRes.success);
+      pushDeviceCount = saveRes && saveRes.pushDeviceCount;
     } catch (e) {
       dbError = e && e.message ? e.message : String(e);
     }
 
-    return { subscription: subJson, savedToDb, dbError };
+    if (savedToDb && user && typeof user === 'object') {
+      user.pushLinked = true;
+      const prevEps = Array.isArray(user.pushEndpoints) ? user.pushEndpoints : [];
+      if (ep && !prevEps.includes(ep)) user.pushEndpoints = [ep, ...prevEps];
+      if (typeof pushDeviceCount === 'number') user.pushDeviceCount = pushDeviceCount;
+      else user.pushDeviceCount = Math.max(1, (user.pushEndpoints || []).length);
+    }
+
+    return { subscription: subJson, savedToDb, dbError, endpoint: ep, pushDeviceCount };
+  }
+
+  async function syncIfPermitted(user) {
+    try {
+      const u = user || window.currentUser;
+      if (!u || !u.memberId) return { synced: false, reason: 'no-user' };
+      const nType = String(u.notificationType || 'none').toLowerCase();
+      if (nType !== 'push' && nType !== 'both') return { synced: false, reason: 'type-disabled' };
+      const env = getEnvironmentStatus();
+      if (!env.supported || env.needsIOSHomeScreen) return { synced: false, reason: 'unsupported' };
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+        return { synced: false, reason: 'not-granted' };
+      }
+
+      const sub = await ensureSubscriptionObject();
+      const subJson = sub.toJSON();
+      const ep = subJson && subJson.endpoint ? String(subJson.endpoint) : '';
+      if (!ep) return { synced: false, reason: 'no-endpoint' };
+
+      const knownEndpoints = Array.isArray(u.pushEndpoints) ? u.pushEndpoints : [];
+      if (knownEndpoints.includes(ep)) {
+        return { synced: true, alreadyRegistered: true, endpoint: ep };
+      }
+
+      const saveRes = await SupabaseService.savePushSubscription(
+        JSON.stringify(subJson),
+        u.name,
+        u.email,
+        ep,
+        getDeviceLabel()
+      );
+      if (saveRes && saveRes.success) {
+        u.pushLinked = true;
+        if (!knownEndpoints.includes(ep)) u.pushEndpoints = [ep, ...knownEndpoints];
+        if (typeof saveRes.pushDeviceCount === 'number') u.pushDeviceCount = saveRes.pushDeviceCount;
+        try { localStorage.setItem('fcb_auth_user', JSON.stringify(u)); } catch (e) {}
+      }
+      return { synced: !!(saveRes && saveRes.success), alreadyRegistered: false, endpoint: ep };
+    } catch (e) {
+      console.warn('Web Push auto-sync skipped:', e);
+      return { synced: false, error: e && e.message ? e.message : String(e) };
+    }
   }
 
   async function unsubscribeAndClear(user) {
     const sub = await getSubscription();
+    const ep = sub && sub.endpoint ? String(sub.endpoint) : '';
     if (sub) {
       await sub.unsubscribe();
     }
     try {
-      await SupabaseService.savePushSubscription(null, user && user.name, user && user.email);
+      await SupabaseService.savePushSubscription(null, user && user.name, user && user.email, ep || null, null);
     } catch (e) {
       console.warn('Failed to clear push_subscription in DB:', e);
     }
@@ -22227,7 +22363,9 @@ th.sort-active .sort-icon {
     VAPID_PUBLIC_KEY,
     getEnvironmentStatus,
     getSubscription,
+    getCurrentDeviceRegistrationState,
     subscribeAndSave,
+    syncIfPermitted,
     unsubscribeAndClear,
     sendTestPush
   };
@@ -22548,6 +22686,25 @@ th.sort-active .sort-icon {
     return data && data[0] ? data[0] : null;
   }
 
+  async function saveReminderCommonHour(notifyHour) {
+    const sb = getClient();
+    if (!sb) throw new Error('Supabase クライアントが利用できません。');
+    const hourVal = Number(notifyHour);
+    const { data, error } = await sb
+      .from('notification_rules')
+      .update({ notify_hour: hourVal, updated_at: new Date().toISOString() })
+      .in('rule_key', ['reminder_attendance', 'reminder_equipment_duty', 'reminder_fee_unpaid'])
+      .select('*');
+    if (error) throw error;
+    if (Array.isArray(cachedNotificationRules) && Array.isArray(data)) {
+      data.forEach(row => {
+        const idx = cachedNotificationRules.findIndex(r => r.rule_key === row.rule_key);
+        if (idx >= 0) cachedNotificationRules[idx] = row;
+      });
+    }
+    return data || [];
+  }
+
   async function getMyAnnouncements(memberId, limitCount) {
     const sb = getClient();
     if (!sb || !memberId) return { items: [], unreadCount: 0 };
@@ -22741,6 +22898,7 @@ th.sort-active .sort-icon {
   window.SupabaseNotificationService = {
     getNotificationRules,
     saveNotificationRule,
+    saveReminderCommonHour,
     getMyAnnouncements,
     markAnnouncementRead,
     markAllAnnouncementsRead,
@@ -24329,36 +24487,49 @@ window.formatLocationFullString = formatLocationFullString;
   }
 
   function buildTimingSelects(rule) {
+    if (rule.rule_key === 'reminder_fee_unpaid') return null;
+
     const wrap = document.createElement('div');
     wrap.className = 'notif-rule-timing';
 
-    if (rule.rule_key !== 'reminder_fee_unpaid') {
-      const daySel = document.createElement('select');
-      daySel.className = 'notif-timing-select';
-      daySel.setAttribute('aria-label', rule.action_label + 'の対象日');
-      const dayOptions = [
-        { value: 0, label: '当日' },
-        { value: 1, label: '前日（1日前）' },
-        { value: 2, label: '2日前' },
-        { value: 3, label: '3日前' },
-        { value: 7, label: '7日前' }
-      ];
-      const currentDay = Number(rule.days_before !== null && rule.days_before !== undefined ? rule.days_before : 1);
-      dayOptions.forEach(opt => {
-        const o = document.createElement('option');
-        o.value = String(opt.value);
-        o.textContent = opt.label;
-        if (opt.value === currentDay) o.selected = true;
-        daySel.appendChild(o);
-      });
-      daySel.onchange = () => handleRulePatch(rule.rule_key, { days_before: Number(daySel.value) });
-      wrap.appendChild(daySel);
-    }
+    const daySel = document.createElement('select');
+    daySel.className = 'notif-timing-select';
+    daySel.setAttribute('aria-label', rule.action_label + 'の対象日');
+    const dayOptions = [
+      { value: 0, label: '当日' },
+      { value: 1, label: '前日（1日前）' },
+      { value: 2, label: '2日前' },
+      { value: 3, label: '3日前' },
+      { value: 7, label: '7日前' }
+    ];
+    const currentDay = Number(rule.days_before !== null && rule.days_before !== undefined ? rule.days_before : 1);
+    dayOptions.forEach(opt => {
+      const o = document.createElement('option');
+      o.value = String(opt.value);
+      o.textContent = opt.label;
+      if (opt.value === currentDay) o.selected = true;
+      daySel.appendChild(o);
+    });
+    daySel.onchange = () => handleRulePatch(rule.rule_key, { days_before: Number(daySel.value) });
+    wrap.appendChild(daySel);
+    return wrap;
+  }
+
+  function buildReminderCommonHourControl(rules) {
+    const firstValid = (rules || []).find(r => r.notify_hour !== null && r.notify_hour !== undefined);
+    const currentHour = firstValid ? Number(firstValid.notify_hour) : 9;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'notif-reminder-common-hour';
+
+    const lbl = document.createElement('span');
+    lbl.className = 'notif-reminder-hour-label';
+    lbl.textContent = '一括配信時刻:';
+    wrap.appendChild(lbl);
 
     const hourSel = document.createElement('select');
     hourSel.className = 'notif-timing-select';
-    hourSel.setAttribute('aria-label', rule.action_label + 'の通知時刻');
-    const currentHour = Number(rule.notify_hour !== null && rule.notify_hour !== undefined ? rule.notify_hour : 9);
+    hourSel.setAttribute('aria-label', 'リマインド一括配信時刻');
     for (let h = 0; h < 24; h++) {
       const o = document.createElement('option');
       o.value = String(h);
@@ -24366,9 +24537,9 @@ window.formatLocationFullString = formatLocationFullString;
       if (h === currentHour) o.selected = true;
       hourSel.appendChild(o);
     }
-    hourSel.onchange = () => handleRulePatch(rule.rule_key, { notify_hour: Number(hourSel.value) });
-
+    hourSel.onchange = () => handleReminderCommonHourPatch(Number(hourSel.value));
     wrap.appendChild(hourSel);
+
     return wrap;
   }
 
@@ -24430,13 +24601,19 @@ window.formatLocationFullString = formatLocationFullString;
 
       const header = document.createElement('div');
       header.className = 'notif-admin-group-header';
+      const titleLeft = document.createElement('div');
+      titleLeft.className = 'notif-admin-group-title-left';
       const icon = document.createElement('span');
       icon.className = 'material-symbols-outlined';
       icon.textContent = meta.icon;
       const title = document.createElement('span');
       title.textContent = meta.label;
-      header.appendChild(icon);
-      header.appendChild(title);
+      titleLeft.appendChild(icon);
+      titleLeft.appendChild(title);
+      header.appendChild(titleLeft);
+      if (cat === 'reminder') {
+        header.appendChild(buildReminderCommonHourControl(rules));
+      }
       card.appendChild(header);
 
       rules.forEach(rule => {
@@ -24459,7 +24636,8 @@ window.formatLocationFullString = formatLocationFullString;
         controls.className = 'notif-rule-controls';
 
         if (rule.category === 'reminder') {
-          controls.appendChild(buildTimingSelects(rule));
+          const timingEl = buildTimingSelects(rule);
+          if (timingEl) controls.appendChild(timingEl);
         }
 
         const switchGroup = document.createElement('div');
@@ -24499,6 +24677,36 @@ window.formatLocationFullString = formatLocationFullString;
 
       container.appendChild(card);
     });
+  }
+
+  async function handleReminderCommonHourPatch(notifyHour) {
+    const reminderKeys = ['reminder_attendance', 'reminder_equipment_duty', 'reminder_fee_unpaid'];
+    const prevMap = {};
+    cachedRulesList.forEach(r => {
+      if (reminderKeys.includes(r.rule_key)) {
+        prevMap[r.rule_key] = r.notify_hour;
+        r.notify_hour = notifyHour;
+      }
+    });
+    renderNotificationRulesAdmin();
+
+    if (!window.SupabaseNotificationService) return;
+    try {
+      await window.SupabaseNotificationService.saveReminderCommonHour(notifyHour);
+      setNotifAdminStatus(`リマインドの一括配信時刻を ${String(notifyHour).padStart(2, '0')}:00 に保存しました。`, 'success');
+    } catch (err) {
+      cachedRulesList.forEach(r => {
+        if (Object.prototype.hasOwnProperty.call(prevMap, r.rule_key)) {
+          r.notify_hour = prevMap[r.rule_key];
+        }
+      });
+      renderNotificationRulesAdmin();
+      console.error('saveReminderCommonHour error:', err);
+      const safeMsg = (typeof getSafeErrorMessage === 'function')
+        ? getSafeErrorMessage(err, '配信時刻の保存に失敗しました。しばらく経ってから再度お試しください。', '通知管理')
+        : '配信時刻の保存に失敗しました。';
+      setNotifAdminStatus(safeMsg, 'error');
+    }
   }
 
   async function handleRulePatch(ruleKey, patch) {
@@ -24897,6 +25105,7 @@ window.formatLocationFullString = formatLocationFullString;
         if (bellBtn) bellBtn.classList.remove('hidden');
         if (typeof refreshAnnouncementBell === 'function') refreshAnnouncementBell();
       }
+      syncWebPushOnStartup(activeUser);
       hideLoginScreen();
       applyInitialActiveTab();
       loadAppInitialData();
@@ -25608,6 +25817,7 @@ window.formatLocationFullString = formatLocationFullString;
         const bellBtn = document.getElementById('headerBellBtn');
         if (bellBtn) bellBtn.classList.remove('hidden');
         if (typeof refreshAnnouncementBell === 'function') refreshAnnouncementBell();
+        syncWebPushOnStartup(window.currentUser);
 
         if (data.equipmentData) {
           window.initialFullData = window.initialFullData || {};
@@ -25861,6 +26071,32 @@ window.formatLocationFullString = formatLocationFullString;
     });
   }
 
+  function syncWebPushOnStartup(user) {
+    if (!user || !window.SupabaseWebPush || typeof window.SupabaseWebPush.syncIfPermitted !== 'function') return;
+    window.SupabaseWebPush.syncIfPermitted(user).then(res => {
+      if (res && res.synced && typeof updateNotificationBadges === 'function') {
+        user._currentDevicePushRegistered = true;
+        updateNotificationBadges();
+        const checkedRadio = document.querySelector('input[name="profileNotifType"]:checked');
+        if (checkedRadio && typeof handleNotifTypeChange === 'function') {
+          handleNotifTypeChange(checkedRadio.value);
+        }
+      }
+    }).catch(() => {});
+  }
+
+  function refreshCurrentDevicePushState(user, notifTypeOverride) {
+    const u = user || window.currentUser || {};
+    if (!window.SupabaseWebPush || typeof window.SupabaseWebPush.getCurrentDeviceRegistrationState !== 'function') return;
+    window.SupabaseWebPush.getCurrentDeviceRegistrationState(u).then(st => {
+      u._currentDevicePushRegistered = !!st.registered;
+      if (typeof st.deviceCount === 'number') u.pushDeviceCount = st.deviceCount;
+      updateNotificationBadges();
+      const currentVal = notifTypeOverride || document.querySelector('input[name="profileNotifType"]:checked')?.value || u.notificationType || 'none';
+      handleNotifTypeChange(currentVal);
+    }).catch(() => {});
+  }
+
   /**
    * 通知設定の初期化・UI反映
    */
@@ -25889,6 +26125,9 @@ window.formatLocationFullString = formatLocationFullString;
 
     // アクションエリアの表示切り替え
     handleNotifTypeChange(notifType);
+
+    // この端末がDBに登録されているかを非同期判定
+    refreshCurrentDevicePushState(u, notifType);
 
     // メッセージリセット
     const msgEl = document.getElementById('notifSaveMsg');
@@ -25919,6 +26158,8 @@ window.formatLocationFullString = formatLocationFullString;
             u.notificationType = s.notificationType || 'none';
             u.lineLinked = !!s.lineLinked;
             u.pushLinked = !!s.pushLinked;
+            u.pushEndpoints = Array.isArray(s.pushEndpoints) ? s.pushEndpoints : [];
+            u.pushDeviceCount = Number(s.pushDeviceCount || 0);
             u.lineLinkCode = s.linkCode || '';
             u.notifySettings = s.notifySettings || { attendance: true, equipment: true, general: true, rules: {} };
             try { localStorage.setItem('fcb_auth_user', JSON.stringify(u)); } catch(e) {}
@@ -25935,6 +26176,7 @@ window.formatLocationFullString = formatLocationFullString;
             updateNotificationBadges();
             handleNotifTypeChange(u.notificationType);
             syncProfileLineUi();
+            refreshCurrentDevicePushState(u, u.notificationType);
           }
         })
         .catch(err => console.warn('getNotificationSettings warning:', err));
@@ -25959,13 +26201,23 @@ window.formatLocationFullString = formatLocationFullString;
       }
     }
 
-    // Pushバッジ
+    // Pushバッジ（ブラウザ許可＋この端末のDB登録状況の両方を反映）
     const pushBadge = document.getElementById('notifBadgePush');
     if (pushBadge) {
       if (typeof Notification !== 'undefined') {
         if (Notification.permission === 'granted') {
-          pushBadge.innerHTML = '<span class="material-symbols-outlined">check_circle</span><span>許可済</span>';
-          pushBadge.className = 'notif-status-badge badge-verified';
+          const isDevRegistered = u._currentDevicePushRegistered !== undefined
+            ? !!u._currentDevicePushRegistered
+            : !!u.pushLinked;
+          if (isDevRegistered) {
+            const devCount = Number(u.pushDeviceCount || (Array.isArray(u.pushEndpoints) ? u.pushEndpoints.length : 0));
+            const label = devCount > 1 ? `登録済 (${devCount}台)` : '登録済';
+            pushBadge.innerHTML = `<span class="material-symbols-outlined">check_circle</span><span>${label}</span>`;
+            pushBadge.className = 'notif-status-badge badge-verified';
+          } else {
+            pushBadge.textContent = '未登録';
+            pushBadge.className = 'notif-status-badge badge-gray';
+          }
         } else if (Notification.permission === 'denied') {
           pushBadge.textContent = 'ブロック中';
           pushBadge.className = 'notif-status-badge badge-gray';
@@ -26074,8 +26326,20 @@ window.formatLocationFullString = formatLocationFullString;
     if (targetBox) targetBox.classList.remove('opacity-50');
 
     const isPushGranted = (typeof Notification !== 'undefined' && Notification.permission === 'granted');
+    const isDevRegistered = isPushGranted && (
+      u._currentDevicePushRegistered !== undefined
+        ? !!u._currentDevicePushRegistered
+        : !!u.pushLinked
+    );
     const showLineAction = (val === 'line' || val === 'both');
-    const showPushAction = (val === 'push' || val === 'both') && !isPushGranted;
+    const showPushAction = (val === 'push' || val === 'both') && !isDevRegistered;
+
+    const pushGuideEl = document.getElementById('notifPushGuideText');
+    if (pushGuideEl) {
+      pushGuideEl.textContent = isPushGranted
+        ? '※ブラウザの通知は許可済みですが、この端末がまだ配信先に登録されていません。ボタンを押して有効化してください。'
+        : '※ブラウザの通知許可ダイアログで「許可」を選択してください（受け取りたい端末ごとに初回のみ必要です）。';
+    }
 
     if (lineWrap) {
       if (showLineAction) {
@@ -26118,14 +26382,22 @@ window.formatLocationFullString = formatLocationFullString;
 
     if (window.SupabaseWebPush && typeof window.SupabaseWebPush.subscribeAndSave === 'function') {
       try {
-        await window.SupabaseWebPush.subscribeAndSave(window.currentUser || {});
+        const subRes = await window.SupabaseWebPush.subscribeAndSave(window.currentUser || {});
         if (window.currentUser) {
-          window.currentUser.pushLinked = true;
+          window.currentUser.pushLinked = !!(subRes && subRes.savedToDb);
+          window.currentUser._currentDevicePushRegistered = !!(subRes && subRes.savedToDb);
+          if (subRes && typeof subRes.pushDeviceCount === 'number') {
+            window.currentUser.pushDeviceCount = subRes.pushDeviceCount;
+          }
           try { localStorage.setItem('fcb_auth_user', JSON.stringify(window.currentUser)); } catch (e) {}
         }
         updateNotificationBadges();
         handleNotifTypeChange(currentVal);
-        setProfileNotifMsg('この端末のプッシュ通知を有効化しました', true);
+        if (subRes && subRes.savedToDb) {
+          setProfileNotifMsg('この端末をプッシュ通知の受信先に登録しました', true);
+        } else {
+          setProfileNotifMsg('ブラウザ許可は取得しましたが DB 保存に失敗しました。再度お試しください。', false);
+        }
       } catch (err) {
         console.error('Push notification enable error:', err);
         updateNotificationBadges();
@@ -26270,7 +26542,7 @@ window.formatLocationFullString = formatLocationFullString;
   /**
    * 通知設定保存処理
    */
-  function handleSaveNotificationSettings() {
+  async function handleSaveNotificationSettings() {
     const u = window.currentUser;
     if (!u) return;
 
@@ -26294,17 +26566,35 @@ window.formatLocationFullString = formatLocationFullString;
       rules: rulesMap
     };
 
-    const payload = {
-      notificationType: notifType,
-      notifySettings: notifySettings
-    };
-
     const btn = document.getElementById('btnSaveNotificationSettings');
     if (btn) {
       btn.disabled = true;
       btn.textContent = '保存中...';
     }
     setProfileNotifMsg('');
+
+    // push / both 選択時かつブラウザ通知許可済みの場合は、現在の端末の宛先も確実にDBへ登録・同期する
+    if ((notifType === 'push' || notifType === 'both') &&
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted' &&
+        window.SupabaseWebPush &&
+        typeof window.SupabaseWebPush.subscribeAndSave === 'function') {
+      try {
+        const subRes = await window.SupabaseWebPush.subscribeAndSave(u);
+        if (subRes && subRes.savedToDb) {
+          u.pushLinked = true;
+          u._currentDevicePushRegistered = true;
+          if (typeof subRes.pushDeviceCount === 'number') u.pushDeviceCount = subRes.pushDeviceCount;
+        }
+      } catch (subErr) {
+        console.warn('Auto subscribe on save skipped:', subErr);
+      }
+    }
+
+    const payload = {
+      notificationType: notifType,
+      notifySettings: notifySettings
+    };
 
     const onComplete = (success, msg) => {
       if (btn) {
@@ -26316,6 +26606,8 @@ window.formatLocationFullString = formatLocationFullString;
         u.notificationType = notifType;
         u.notifySettings = notifySettings;
         try { localStorage.setItem('fcb_auth_user', JSON.stringify(u)); } catch(e) {}
+        updateNotificationBadges();
+        handleNotifTypeChange(notifType);
       }
     };
 
@@ -28701,6 +28993,68 @@ function renderHomeNoticeArea(data) {
     });
   }
 
+  // 自分の備品持参当番（直近1週間以内）
+  const myName = String(u.name || '').trim();
+  const eqUpcoming = (window.equipmentState && window.equipmentState.upcomingEquipment && window.equipmentState.upcomingEquipment.length > 0)
+    ? window.equipmentState.upcomingEquipment
+    : (data && data.equipmentData && data.equipmentData.upcomingEquipment ? data.equipmentData.upcomingEquipment : []);
+
+  if (myMemberId && Array.isArray(eqUpcoming) && eqUpcoming.length > 0) {
+    const dutyEvents = eqUpcoming
+      .filter(ev => {
+        if (!ev || ev.isWithinOneWeek === false) return false;
+        const evDateStr = (typeof normalizeDateStr === 'function') ? normalizeDateStr(ev.eventDate) : String(ev.eventDate || '');
+        return evDateStr >= todayStr;
+      })
+      .sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
+
+    dutyEvents.forEach(ev => {
+      const myDutyItemNames = [];
+      (ev.equipmentStatus || []).forEach(st => {
+        if (!st || st.isAlert) return;
+        const isAssignedById = st.assignedMemberId && String(st.assignedMemberId) === myMemberId;
+        const isAssignedByName = !st.assignedMemberId && myName && st.assignedMemberName &&
+          String(st.assignedMemberName).split(',').map(s => s.trim()).includes(myName);
+        if (isAssignedById || isAssignedByName) {
+          const itemLabel = String(st.name || st.code || '').trim();
+          if (itemLabel && !myDutyItemNames.includes(itemLabel)) {
+            myDutyItemNames.push(itemLabel);
+          }
+        }
+      });
+
+      if (myDutyItemNames.length === 0) return;
+
+      const evDateStr = (typeof normalizeDateStr === 'function') ? normalizeDateStr(ev.eventDate) : String(ev.eventDate || '');
+      const dateFormatted = (typeof formatDisplayDateWithDay === 'function')
+        ? formatDisplayDateWithDay(ev.eventDate)
+        : ev.eventDate;
+      const dayLabel = evDateStr === todayStr
+        ? '本日'
+        : (evDateStr === tomorrowStr ? '明日' : dateFormatted);
+      const rawTitle = String(ev.eventTitle || '').trim().replace(/^Benten[\s　]+/i, '').trim();
+      const catText = String(ev.eventCategory || '').trim();
+      const evLabel = rawTitle || catText || '活動';
+
+      todoRows.push({
+        isUrgent: evDateStr <= tomorrowStr,
+        isDutyInfo: true,
+        title: `${dayLabel}の備品当番になっています（${myDutyItemNames.join('・')}）`,
+        subtext: `${dateFormatted} ${evLabel}`.trim(),
+        actionLabel: '予定を見る →',
+        onAction: () => {
+          const cleanId = String(ev.eventId || '').split('@')[0];
+          const fullEv = (window.eventsData || []).find(e => e && String(e.id || '').split('@')[0] === cleanId);
+          if (fullEv && typeof window.openEventDetailModal === 'function') {
+            window.openEventDetailModal(fullEv);
+          } else if (typeof switchTab === 'function') {
+            switchTab('schedule');
+          }
+        }
+      });
+    });
+  }
+
   const noticeEl = document.getElementById('homeNoticeArea');
   const textEl = document.getElementById('homeNoticeText');
   const subtextEl = document.getElementById('homeNoticeSubtext');
@@ -28720,6 +29074,8 @@ function renderHomeNoticeArea(data) {
   }
 
   const anyUrgent = todoRows.some(r => r.isUrgent);
+  const hasDutyRows = todoRows.some(r => r.isDutyInfo);
+  const hasTaskRows = todoRows.some(r => !r.isDutyInfo);
   noticeEl.classList.remove('hidden', 'notice-info');
   noticeEl.classList.toggle('notice-urgent', anyUrgent);
 
@@ -28728,10 +29084,18 @@ function renderHomeNoticeArea(data) {
     iconEl.classList.toggle('text-muted', !anyUrgent);
   }
   if (textEl) {
-    textEl.textContent = `あなたの未対応（${todoRows.length}件）`;
+    if (hasDutyRows && hasTaskRows) {
+      textEl.textContent = `あなたの確認・未対応（${todoRows.length}件）`;
+    } else if (hasDutyRows) {
+      textEl.textContent = `あなたの備品当番（${todoRows.length}件）`;
+    } else {
+      textEl.textContent = `あなたの未対応（${todoRows.length}件）`;
+    }
   }
   if (subtextEl) {
-    subtextEl.textContent = '完了すると消えます';
+    subtextEl.textContent = (hasDutyRows && !hasTaskRows)
+      ? '当日の持参をご確認ください'
+      : '完了・開催後に更新されます';
     subtextEl.classList.remove('hidden');
   }
 
@@ -28922,6 +29286,7 @@ function renderHomeEquipmentNotice(data) {
 }
 
 window.updateHomeEquipmentNotice = function() {
+  renderHomeNoticeArea(window.homeInitialData);
   renderHomeEquipmentNotice(window.homeInitialData);
 };
 
