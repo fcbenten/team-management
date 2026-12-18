@@ -1205,3 +1205,49 @@ function formatLocationFullString(name, address) {
 
 window.parseLocationDisplayParts = parseLocationDisplayParts;
 window.formatLocationFullString = formatLocationFullString;
+
+/**
+ * 予定オブジェクトの開始時刻を「00:00からの分数」に変換する（比較用）
+ * 終日予定は先頭(-1)、時刻未定は末尾(9999)とする
+ * @param {Object} ev - 予定オブジェクト
+ * @returns {number}
+ */
+function getEventStartMinutes(ev) {
+  if (!ev) return 9999;
+  if (ev.isAllDay || ev.timeRange === '終日' || ev.eventTimeRange === '終日') return -1;
+  const raw = String(ev.startTimeStr || ev.timeRange || ev.eventTimeRange || '').trim();
+  const m = raw.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return 9999;
+  return (Number(m[1]) * 60) + Number(m[2]);
+}
+
+/**
+ * 予定を「日付昇順 → 同日内は開始時刻昇順 → タイトル昇順」で比較する
+ * @param {Object} a
+ * @param {Object} b
+ * @returns {number}
+ */
+function compareEventsAsc(a, b) {
+  const norm = (val) => {
+    const m = String(val || '').replace(/-/g, '/').trim().match(/(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+    if (!m) return '';
+    return `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}`;
+  };
+  const dateA = norm(a && (a.date || a.eventDate));
+  const dateB = norm(b && (b.date || b.eventDate));
+  if (!dateA && !dateB) return 0;
+  if (!dateA) return 1;
+  if (!dateB) return -1;
+  if (dateA !== dateB) return dateA.localeCompare(dateB);
+
+  const timeA = getEventStartMinutes(a);
+  const timeB = getEventStartMinutes(b);
+  if (timeA !== timeB) return timeA - timeB;
+
+  const titleA = String((a && (a.title || a.eventTitle)) || '');
+  const titleB = String((b && (b.title || b.eventTitle)) || '');
+  return titleA.localeCompare(titleB, 'ja');
+}
+
+window.getEventStartMinutes = getEventStartMinutes;
+window.compareEventsAsc = compareEventsAsc;

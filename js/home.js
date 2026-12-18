@@ -172,8 +172,12 @@ function renderHomeNoticeArea(data) {
     }
   });
 
-  urgentUnansweredEvents.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  normalUnansweredEvents.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  const sortEventsFn = (typeof window.compareEventsAsc === 'function')
+    ? window.compareEventsAsc
+    : ((a, b) => new Date(a.date || a.eventDate).getTime() - new Date(b.date || b.eventDate).getTime());
+
+  urgentUnansweredEvents.sort(sortEventsFn);
+  normalUnansweredEvents.sort(sortEventsFn);
 
   window.homeUrgentUnansweredEvents = urgentUnansweredEvents;
   window.homeNormalUnansweredEvents = normalUnansweredEvents;
@@ -365,7 +369,9 @@ function renderHomeNoticeArea(data) {
         const evDateStr = (typeof normalizeDateStr === 'function') ? normalizeDateStr(ev.eventDate) : String(ev.eventDate || '');
         return evDateStr >= todayStr;
       })
-      .sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
+      .sort((typeof window.compareEventsAsc === 'function')
+        ? window.compareEventsAsc
+        : ((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime()));
 
     dutyEvents.forEach(ev => {
       const myDutyItemNames = [];
@@ -519,8 +525,10 @@ function renderHomeEquipmentNotice(data) {
     return;
   }
 
-  // 直近開催日順（昇順）にソート
-  alertEvents.sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
+  // 直近開催日・開始時刻順（昇順）にソート
+  alertEvents.sort((typeof window.compareEventsAsc === 'function')
+    ? window.compareEventsAsc
+    : ((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime()));
 
   const anyRed = alertEvents.some(ev =>
     (ev.equipmentStatus || []).some(st => st.isAlert && st.alertLevel === 'RED')
@@ -914,7 +922,9 @@ function renderHomeNextEvent(data) {
     if (isNaN(d.getTime())) return false;
     d.setHours(0, 0, 0, 0);
     return d.getTime() >= today.getTime();
-  }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  }).sort((typeof window.compareEventsAsc === 'function')
+    ? window.compareEventsAsc
+    : ((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()));
 
   // 1. 次回の活動（直近の全活動）
   const nextEv = upcomingEvents.length > 0 ? upcomingEvents[0] : null;

@@ -764,8 +764,11 @@ function renderAgendaList() {
       return evDateStr >= todayStr;
     });
 
-    // 直近の予定から順に昇順ソート（近い日付が先頭）
+    // 直近の予定から順に昇順ソート（同日は開始時刻の早い順）
     futureItems.sort((a, b) => {
+      if (typeof window.compareEventsAsc === 'function') {
+        return window.compareEventsAsc(a, b);
+      }
       const strA = normalizeDateStr(a.date);
       const strB = normalizeDateStr(b.date);
       if (!strA) return 1;
@@ -1061,6 +1064,10 @@ function getEventsForDate(dateStr) {
       });
     }
     
+    if (typeof window.compareEventsAsc === 'function') {
+      events.sort(window.compareEventsAsc);
+    }
+
     return events;
   } catch (err) {
     console.error('getEventsForDate Error:', err);

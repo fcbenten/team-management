@@ -170,10 +170,11 @@
         const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0, 0, 0, 0);
         const diffDays = Math.round((dt.getTime() - todayMs) / 86400000);
         if (diffDays < 0) return null;
-        return { ev, dStr: `${m[1]}/${('0' + m[2]).slice(-2)}/${('0' + m[3]).slice(-2)}`, timeMs: dt.getTime(), diffDays };
+        const startMin = (typeof window.getEventStartMinutes === 'function') ? window.getEventStartMinutes(ev) : 9999;
+        return { ev, dStr: `${m[1]}/${('0' + m[2]).slice(-2)}/${('0' + m[3]).slice(-2)}`, timeMs: dt.getTime(), startMin, diffDays };
       })
       .filter(Boolean)
-      .sort((a, b) => a.timeMs - b.timeMs);
+      .sort((a, b) => (a.timeMs - b.timeMs) || (a.startMin - b.startMin));
 
     return sortedUpcoming.map(({ ev, dStr, diffDays }) => {
       const cleanEvId = String(ev.id || '').split('@')[0];
@@ -426,6 +427,9 @@
       return {
         eventId: ev.id || cleanEvId,
         eventDate: dStr,
+        eventTimeRange: ev.timeRange || '',
+        startTimeStr: ev.startTimeStr || '',
+        isAllDay: Boolean(ev.isAllDay || ev.timeRange === '終日'),
         eventTitle: String(ev.title || '').trim().replace(/^Benten[\s　]+/i, '').trim(),
         eventCategory: category,
         isWithinOneWeek: diffDays >= 0 && diffDays <= 7,

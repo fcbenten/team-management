@@ -217,7 +217,7 @@ function getCalendarEvents(memberMap) {
 
         if (calRes && Array.isArray(calRes.items)) {
           const result = calRes.items.map(item => parseEventItemDetails(item, memberMap, teamCalEmail));
-          return result.reverse();
+          return result;
         }
       }
     } catch (apiErr) {

@@ -175,6 +175,14 @@ function formatEventDisplayTitle(rawTitle?: string): string {
   return cleaned || "活動予定";
 }
 
+function getEventStartMinutes(ev: CalendarEventItem): number {
+  const raw = String(ev.timeRange || "").trim();
+  if (raw === "終日") return -1;
+  const m = raw.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return 9999;
+  return (Number(m[1]) * 60) + Number(m[2]);
+}
+
 function parsePrefs(raw: string | null): Record<string, unknown> {
   if (!raw) return {};
   try {
@@ -696,7 +704,9 @@ Deno.serve(async (req: Request) => {
       const daysBefore = rule.days_before !== null && rule.days_before !== undefined ? Number(rule.days_before) : 1;
       const targetDate = formatJstSlashDate(daysBefore);
       const dayLabel = getDayPrefixLabel(daysBefore);
-      const targetEvents = events.filter((ev) => normalizeDateSlash(ev.date) === targetDate);
+      const targetEvents = events
+        .filter((ev) => normalizeDateSlash(ev.date) === targetDate)
+        .sort((a, b) => getEventStartMinutes(a) - getEventStartMinutes(b));
 
       if (targetEvents.length === 0) {
         ruleEvalSummary.push({ ruleKey: rule.rule_key, targetDate, events: 0, queuedItems: 0 });
