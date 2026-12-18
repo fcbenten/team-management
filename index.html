@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261218-200002";</script>
+  <script>window.APP_BUILD_VERSION = "20261218-201556";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -1666,18 +1666,6 @@ html.no-scroll {
   touch-action: none; 
   overscroll-behavior: none !important;
   overscroll-behavior-y: none !important;
-}
-
-/* =========================================
-   トースト通知（完全廃止）
-   ========================================= */
-#app-toast,
-#app-toast.show,
-#app-toast.visible {
-  display: none !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-  opacity: 0 !important;
 }
 
 /* =========================================
@@ -14902,11 +14890,6 @@ th.sort-active .sort-icon {
 </div>
 
 <!-- =========================================
-     トースト通知（廃止）
-     ========================================= -->
-<div id="app-toast" class="hidden" aria-hidden="true"></div>
-
-<!-- =========================================
      プロフィール確認モーダル
      プロフィール写真設定、選手基本情報、設定画面への遷移導線
      ========================================= -->
@@ -22975,38 +22958,6 @@ function clearFieldError(fieldId) {
   }
 }
 
-let toastTimeoutId = null;
-let toastFadeTimeoutId = null;
-
-/**
- * トーストメッセージを非表示にする（廃止対応）
- */
-function hideToastMessage() {
-  const toast = document.getElementById('app-toast');
-  if (toast) {
-    toast.style.display = 'none';
-    toast.classList.remove('visible', 'show');
-  }
-}
-
-/**
- * トーストメッセージを表示する（廃止対応）
- * ※モーダルの裏での通知や画面操作妨害を防止するためトースト通知を完全廃止
- * @param {string} message - 表示するメッセージ
- * @param {boolean} isError - エラー用のスタイルにするかどうか
- * @param {number} [duration] - 表示秒数
- */
-function showToastMessage(message, isError = false, duration = null) {
-  if (isError) {
-    console.error('[Error Notification]', message);
-  }
-  // トースト通知は完全に無効化
-  return;
-}
-
-window.showToastMessage = showToastMessage;
-window.hideToastMessage = hideToastMessage;
-
 /**
  * 人物の名前を正規化（全角・半角スペースを除去し、小文字化して比較用にする）
  * @param {string} name 
@@ -28131,7 +28082,7 @@ window.compareEventsAsc = compareEventsAsc;
      */
     function onStart(clientX, clientY, event) {
       if (isPTRRefreshing || isModalOpen() || window.isTabSwiping) return;
-      if (event && event.target && event.target.closest && event.target.closest('.modal-overlay, .modal-content, #app-toast')) return;
+      if (event && event.target && event.target.closest && event.target.closest('.modal-overlay, .modal-content')) return;
       if (!isAtTop()) return;
       startX = clientX;
       startY = clientY;
@@ -28163,7 +28114,7 @@ window.compareEventsAsc = compareEventsAsc;
      */
     function onMove(clientX, clientY, event) {
       if (!isTracking || isPTRRefreshing || isModalOpen()) return;
-      if (event && event.target && event.target.closest && event.target.closest('.modal-overlay, .modal-content, #app-toast')) {
+      if (event && event.target && event.target.closest && event.target.closest('.modal-overlay, .modal-content')) {
         cancelPTR();
         return;
       }
