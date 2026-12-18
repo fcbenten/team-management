@@ -747,7 +747,7 @@ function updateEventAttendance(payload) {
 
     const reqUser = (typeof GasSupabaseService.getRequestUser === 'function') ? GasSupabaseService.getRequestUser() : null;
     const verifiedEmail = reqUser
-      ? String((reqUser.member && reqUser.member.email) || (reqUser.user && reqUser.user.email) || '').trim().toLowerCase()
+      ? String((reqUser.user && reqUser.user.email) || (reqUser.member && reqUser.member.email) || '').trim().toLowerCase()
       : '';
     let userEmail = verifiedEmail;
     if (!userEmail) {

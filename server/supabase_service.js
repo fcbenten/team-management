@@ -51,7 +51,7 @@ class GasSupabaseService {
         return { valid: false, error: 'ユーザー認証に失敗しました。' };
       }
 
-      const memUrl = `${Config.SUPABASE.URL}/rest/v1/members?auth_user_id=eq.${encodeURIComponent(user.id)}&is_past=eq.false&select=member_id,name,role,email&limit=1`;
+      const memUrl = `${Config.SUPABASE.URL}/rest/v1/members?auth_user_id=eq.${encodeURIComponent(user.id)}&is_past=eq.false&select=member_id,name,role&limit=1`;
       const memRes = UrlFetchApp.fetch(memUrl, {
         method: 'get',
         headers: {
@@ -62,7 +62,8 @@ class GasSupabaseService {
         muteHttpExceptions: true
       });
       if (memRes.getResponseCode() !== 200) {
-        return { valid: false, error: '現役メンバー権限を確認できませんでした。' };
+        SystemLogger.error(`verifySupabaseUserJwt failed (${memRes.getResponseCode()}): ${memRes.getContentText()}`);
+        return { valid: false, error: 'メンバー認証の確認に失敗しました。再ログインをお試しください。' };
       }
       const rows = JSON.parse(memRes.getContentText()) || [];
       if (!rows || rows.length === 0) {
