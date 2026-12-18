@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261218-093829";</script>
+  <script>window.APP_BUILD_VERSION = "20261218-105328";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -18531,10 +18531,11 @@ th.sort-active .sort-icon {
         const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0, 0, 0, 0);
         const diffDays = Math.round((dt.getTime() - todayMs) / 86400000);
         if (diffDays < 0) return null;
-        return { ev, dStr: `${m[1]}/${('0' + m[2]).slice(-2)}/${('0' + m[3]).slice(-2)}`, timeMs: dt.getTime(), diffDays };
+        const startMin = (typeof window.getEventStartMinutes === 'function') ? window.getEventStartMinutes(ev) : 9999;
+        return { ev, dStr: `${m[1]}/${('0' + m[2]).slice(-2)}/${('0' + m[3]).slice(-2)}`, timeMs: dt.getTime(), startMin, diffDays };
       })
       .filter(Boolean)
-      .sort((a, b) => a.timeMs - b.timeMs);
+      .sort((a, b) => (a.timeMs - b.timeMs) || (a.startMin - b.startMin));
 
     return sortedUpcoming.map(({ ev, dStr, diffDays }) => {
       const cleanEvId = String(ev.id || '').split('@')[0];
@@ -18787,6 +18788,9 @@ th.sort-active .sort-icon {
       return {
         eventId: ev.id || cleanEvId,
         eventDate: dStr,
+        eventTimeRange: ev.timeRange || '',
+        startTimeStr: ev.startTimeStr || '',
+        isAllDay: Boolean(ev.isAllDay || ev.timeRange === '終日'),
         eventTitle: String(ev.title || '').trim().replace(/^Benten[\s　]+/i, '').trim(),
         eventCategory: category,
         isWithinOneWeek: diffDays >= 0 && diffDays <= 7,
@@ -24124,6 +24128,52 @@ function formatLocationFullString(name, address) {
 window.parseLocationDisplayParts = parseLocationDisplayParts;
 window.formatLocationFullString = formatLocationFullString;
 
+/**
+ * 予定オブジェクトの開始時刻を「00:00からの分数」に変換する（比較用）
+ * 終日予定は先頭(-1)、時刻未定は末尾(9999)とする
+ * @param {Object} ev - 予定オブジェクト
+ * @returns {number}
+ */
+function getEventStartMinutes(ev) {
+  if (!ev) return 9999;
+  if (ev.isAllDay || ev.timeRange === '終日' || ev.eventTimeRange === '終日') return -1;
+  const raw = String(ev.startTimeStr || ev.timeRange || ev.eventTimeRange || '').trim();
+  const m = raw.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return 9999;
+  return (Number(m[1]) * 60) + Number(m[2]);
+}
+
+/**
+ * 予定を「日付昇順 → 同日内は開始時刻昇順 → タイトル昇順」で比較する
+ * @param {Object} a
+ * @param {Object} b
+ * @returns {number}
+ */
+function compareEventsAsc(a, b) {
+  const norm = (val) => {
+    const m = String(val || '').replace(/-/g, '/').trim().match(/(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+    if (!m) return '';
+    return `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}`;
+  };
+  const dateA = norm(a && (a.date || a.eventDate));
+  const dateB = norm(b && (b.date || b.eventDate));
+  if (!dateA && !dateB) return 0;
+  if (!dateA) return 1;
+  if (!dateB) return -1;
+  if (dateA !== dateB) return dateA.localeCompare(dateB);
+
+  const timeA = getEventStartMinutes(a);
+  const timeB = getEventStartMinutes(b);
+  if (timeA !== timeB) return timeA - timeB;
+
+  const titleA = String((a && (a.title || a.eventTitle)) || '');
+  const titleB = String((b && (b.title || b.eventTitle)) || '');
+  return titleA.localeCompare(titleB, 'ja');
+}
+
+window.getEventStartMinutes = getEventStartMinutes;
+window.compareEventsAsc = compareEventsAsc;
+
 </script>
   <script>
 // ../js/notifications.js
@@ -28817,8 +28867,12 @@ function renderHomeNoticeArea(data) {
     }
   });
 
-  urgentUnansweredEvents.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  normalUnansweredEvents.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  const sortEventsFn = (typeof window.compareEventsAsc === 'function')
+    ? window.compareEventsAsc
+    : ((a, b) => new Date(a.date || a.eventDate).getTime() - new Date(b.date || b.eventDate).getTime());
+
+  urgentUnansweredEvents.sort(sortEventsFn);
+  normalUnansweredEvents.sort(sortEventsFn);
 
   window.homeUrgentUnansweredEvents = urgentUnansweredEvents;
   window.homeNormalUnansweredEvents = normalUnansweredEvents;
@@ -29010,7 +29064,9 @@ function renderHomeNoticeArea(data) {
         const evDateStr = (typeof normalizeDateStr === 'function') ? normalizeDateStr(ev.eventDate) : String(ev.eventDate || '');
         return evDateStr >= todayStr;
       })
-      .sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
+      .sort((typeof window.compareEventsAsc === 'function')
+        ? window.compareEventsAsc
+        : ((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime()));
 
     dutyEvents.forEach(ev => {
       const myDutyItemNames = [];
@@ -29164,8 +29220,10 @@ function renderHomeEquipmentNotice(data) {
     return;
   }
 
-  // 直近開催日順（昇順）にソート
-  alertEvents.sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
+  // 直近開催日・開始時刻順（昇順）にソート
+  alertEvents.sort((typeof window.compareEventsAsc === 'function')
+    ? window.compareEventsAsc
+    : ((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime()));
 
   const anyRed = alertEvents.some(ev =>
     (ev.equipmentStatus || []).some(st => st.isAlert && st.alertLevel === 'RED')
@@ -29559,7 +29617,9 @@ function renderHomeNextEvent(data) {
     if (isNaN(d.getTime())) return false;
     d.setHours(0, 0, 0, 0);
     return d.getTime() >= today.getTime();
-  }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  }).sort((typeof window.compareEventsAsc === 'function')
+    ? window.compareEventsAsc
+    : ((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()));
 
   // 1. 次回の活動（直近の全活動）
   const nextEv = upcomingEvents.length > 0 ? upcomingEvents[0] : null;
@@ -32702,8 +32762,11 @@ function renderAgendaList() {
       return evDateStr >= todayStr;
     });
 
-    // 直近の予定から順に昇順ソート（近い日付が先頭）
+    // 直近の予定から順に昇順ソート（同日は開始時刻の早い順）
     futureItems.sort((a, b) => {
+      if (typeof window.compareEventsAsc === 'function') {
+        return window.compareEventsAsc(a, b);
+      }
       const strA = normalizeDateStr(a.date);
       const strB = normalizeDateStr(b.date);
       if (!strA) return 1;
@@ -32999,6 +33062,10 @@ function getEventsForDate(dateStr) {
       });
     }
     
+    if (typeof window.compareEventsAsc === 'function') {
+      events.sort(window.compareEventsAsc);
+    }
+
     return events;
   } catch (err) {
     console.error('getEventsForDate Error:', err);
