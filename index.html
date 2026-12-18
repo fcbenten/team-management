@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261218-202158";</script>
+  <script>window.APP_BUILD_VERSION = "20261218-203302";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -23474,6 +23474,7 @@ function classifyErrorSafety(errOrMsg) {
   var unsafePatterns = [
     /\b(Exception|Error|TypeError|ReferenceError|SyntaxError|NetworkError|AbortError|PGRST\d+)\b/i,
     /(violates |row-level security|constraint|duplicate key|foreign key|syntax error|relation "|column "|Failed to fetch|Load failed|Network request failed|timeout|ECONNREFUSED|status code \d+)/i,
+    /(returned\s+(false|true|null|undefined)|Rate Limit Exceeded|patchEventAttendance|->\s*(accepted|declined|tentative)|[a-z][A-Za-z0-9_]+\(\))/i,
     /[A-Za-z0-9_]+\.[A-Za-z0-9_]+Error/,
     /^\s*エラー\s*[:：]/,
     /\[object Object\]/i
