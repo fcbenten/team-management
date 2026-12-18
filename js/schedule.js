@@ -152,6 +152,32 @@ function setMyAttendance(evOrKey, status) {
   const previousSessionStatus = window.sessionAttendance[eventKey] || null;
   window.sessionAttendance[eventKey] = status;
 
+  const syncDetailModalDisplay = (targetEv, targetStatus) => {
+    const overlay = document.getElementById('eventDetailModalOverlay');
+    if (!overlay || !overlay.classList.contains('active') || !targetEv) return;
+
+    const yesBtn = document.getElementById('edmMockYesBtn');
+    const noBtn = document.getElementById('edmMockNoBtn');
+    const maybeBtn = document.getElementById('edmMockMaybeBtn');
+    if (yesBtn) yesBtn.classList.toggle('active', targetStatus === 'yes');
+    if (noBtn) noBtn.classList.toggle('active', targetStatus === 'no');
+    if (maybeBtn) maybeBtn.classList.toggle('active', targetStatus === 'maybe');
+
+    const detail = targetEv.attendeesDetail || {};
+    const setPair = (cid, nid, list) => {
+      const cEl = document.getElementById(cid);
+      const nEl = document.getElementById(nid);
+      if (cEl && nEl) {
+        cEl.textContent = (list || []).length;
+        nEl.textContent = (list || []).length > 0 ? list.join(', ') : 'なし';
+      }
+    };
+    setPair('edmYesCount', 'edmYesNames', detail.yes);
+    setPair('edmNoCount', 'edmNoNames', detail.no);
+    setPair('edmMaybeCount', 'edmMaybeNames', detail.maybe);
+    setPair('edmUnansweredCount', 'edmUnansweredNames', detail.unanswered);
+  };
+
   let backupEvStr = null;
   if (ev) {
     backupEvStr = JSON.stringify(ev);
@@ -200,47 +226,7 @@ function setMyAttendance(evOrKey, status) {
       }
     }
 
-    // 詳細モーダルが開いていれば出欠状況の表示を 0 秒で即座に再描画！
-    const overlay = document.getElementById('eventDetailModalOverlay');
-    if (overlay && overlay.classList.contains('active')) {
-      const yesBtn = document.getElementById('edmMockYesBtn');
-      const noBtn = document.getElementById('edmMockNoBtn');
-      const maybeBtn = document.getElementById('edmMockMaybeBtn');
-      if (yesBtn) yesBtn.classList.toggle('active', status === 'yes');
-      if (noBtn) noBtn.classList.toggle('active', status === 'no');
-      if (maybeBtn) maybeBtn.classList.toggle('active', status === 'maybe');
-
-      const yCount = document.getElementById('edmYesCount');
-      const yNames = document.getElementById('edmYesNames');
-      const nCount = document.getElementById('edmNoCount');
-      const nNames = document.getElementById('edmNoNames');
-      const mCount = document.getElementById('edmMaybeCount');
-      const mNames = document.getElementById('edmMaybeNames');
-      const uCount = document.getElementById('edmUnansweredCount');
-      const uNames = document.getElementById('edmUnansweredNames');
-
-      const yList = ev.attendeesDetail.yes || [];
-      const nList = ev.attendeesDetail.no || [];
-      const mbList = ev.attendeesDetail.maybe || [];
-      const uList = ev.attendeesDetail.unanswered || [];
-
-      if (yCount && yNames) {
-        yCount.textContent = yList.length;
-        yNames.textContent = yList.length > 0 ? yList.join(', ') : 'なし';
-      }
-      if (nCount && nNames) {
-        nCount.textContent = nList.length;
-        nNames.textContent = nList.length > 0 ? nList.join(', ') : 'なし';
-      }
-      if (mCount && mNames) {
-        mCount.textContent = mbList.length;
-        mNames.textContent = mbList.length > 0 ? mbList.join(', ') : 'なし';
-      }
-      if (uCount && uNames) {
-        uCount.textContent = uList.length;
-        uNames.textContent = uList.length > 0 ? uList.join(', ') : 'なし';
-      }
-    }
+    syncDetailModalDisplay(ev, status);
   }
 
   // 画面即時再描画（カレンダーマス・予定リストの色を即時更新）
@@ -248,9 +234,45 @@ function setMyAttendance(evOrKey, status) {
   renderAgendaList();
   updateUnansweredBadges();
 
+  const rollbackUiState = () => {
+    if (previousSessionStatus) {
+      window.sessionAttendance[eventKey] = previousSessionStatus;
+    } else if (window.sessionAttendance) {
+      delete window.sessionAttendance[eventKey];
+    }
+    if (backupEvStr && ev) {
+      try {
+        const restoredEv = JSON.parse(backupEvStr);
+        Object.keys(ev).forEach(k => delete ev[k]);
+        Object.assign(ev, restoredEv);
+        if (window.currentViewingEvent === ev) {
+          window.currentViewingEvent = ev;
+        }
+        syncDetailModalDisplay(ev, getMyEventStatus(ev));
+      } catch (e) {}
+    }
+    renderCalendar(window.calYear, window.calMonth);
+    renderAgendaList();
+    updateUnansweredBadges();
+  };
 
+  const handleAttendanceFailure = (errOrRes) => {
+    rollbackUiState();
+    console.error('Calendar update failed on backend:', errOrRes);
+    if (typeof reportSystemError === 'function') {
+      reportSystemError('スケジュール画面', errOrRes, { actionName: '出欠更新' });
+    }
+    const displayMsg = (typeof getSafeErrorMessage === 'function')
+      ? getSafeErrorMessage(errOrRes, '出欠の更新に失敗しました。しばらく経ってから再度お試しください。', 'スケジュール画面')
+      : '出欠の更新に失敗しました。しばらく経ってから再度お試しください。';
+    if (typeof showAppAlert === 'function') {
+      showAppAlert({ title: '出欠更新エラー', message: displayMsg, isError: true });
+    } else {
+      alert(displayMsg);
+    }
+  };
 
-  // ⚡ 2. バックエンド (GAS) 経由で Google カレンダーを非同期更新
+  // ⚡ 2. バックエンド (GAS) 経由で Google カレンダーを同期更新
   const myMemberId = user.memberId || user.id || '';
   const payload = {
     eventId: ev ? (ev.id || '') : (eventKey.length > 15 ? eventKey : ''),
@@ -279,17 +301,11 @@ function setMyAttendance(evOrKey, status) {
             updateUnansweredBadges();
           }
         } else {
-          console.error('Calendar update failed on backend:', res ? res.error : 'Unknown error');
-          if (typeof showToastMessage === 'function') {
-            showToastMessage('Googleカレンダーへの反映に失敗しました', true);
-          }
+          handleAttendanceFailure(res || '出欠の更新に失敗しました');
         }
       })
       .catch(err => {
-        console.error('updateEventAttendance Error:', err);
-        if (typeof showToastMessage === 'function') {
-          showToastMessage('Googleカレンダーへの反映に失敗しました', true);
-        }
+        handleAttendanceFailure(err);
       });
   }
 }

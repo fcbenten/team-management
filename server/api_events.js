@@ -819,15 +819,25 @@ function updateEventAttendance(payload) {
     // 2. チームカレンダー自体の出席ステータスを確実にパッチ更新（Advanced Calendar API）
     const targetStatusStr = (status === 'yes' ? 'accepted' : (status === 'no' ? 'declined' : 'tentative'));
     let patchOk = false;
+    let patchErrDetail = '';
     try {
       patchOk = CalendarService.patchEventAttendance(Config.CALENDAR_ID, actualEventId, userEmail, userName, targetStatusStr);
       if (patchOk) {
         SystemLogger.info(`[CalendarSync] patchEventAttendance success for ${userEmail} -> ${targetStatusStr}`);
       } else {
-        SystemLogger.warn(`[CalendarSync] patchEventAttendance returned false for ${userEmail} -> ${targetStatusStr}`);
+        patchErrDetail = `patchEventAttendance returned false for ${userEmail} (${actualEventId}) -> ${targetStatusStr}`;
+        SystemLogger.error(`[CalendarSync] ${patchErrDetail}`);
       }
     } catch (patchErr) {
-      SystemLogger.error(`[CalendarSync] patchEventAttendance error: ` + patchErr.toString());
+      patchErrDetail = patchErr.toString();
+      SystemLogger.error(`[CalendarSync] patchEventAttendance error: ` + patchErrDetail);
+    }
+
+    if (!patchOk) {
+      return {
+        success: false,
+        error: 'Googleカレンダーの出席ステータス更新に失敗しました' + (patchErrDetail ? `: ${patchErrDetail}` : '')
+      };
     }
 
     // 3. ユーザーの個人カレンダーへの非同期同期（トークンがある場合のみ確実に実施）

@@ -128,9 +128,11 @@ function doPost(e) {
         })).setMimeType(ContentService.MimeType.JSON);
       }
     } else if (!PUBLIC_OAUTH_FUNCTIONS.has(functionName)) {
+      const rpcErrMsg = `許可されていない RPC 呼び出しです: ${functionName}`;
+      SystemLogger.error(rpcErrMsg);
       return ContentService.createTextOutput(JSON.stringify({
         success: false,
-        error: `許可されていない RPC 呼び出しです: ${functionName}`
+        error: rpcErrMsg
       })).setMimeType(ContentService.MimeType.JSON);
     }
 

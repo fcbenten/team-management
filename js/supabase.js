@@ -1268,8 +1268,19 @@
       const comment = payload.comment || null;
       const category = payload.category || payload.originalCategory || 'その他';
 
-      // 2. Supabase attendance に即時 UPSERT (0.1秒)
+      // 2. ロールバック用に既存レコードを取得してから Supabase attendance に UPSERT
+      let prevAttRow = null;
       if (eventId && memberId) {
+        try {
+          const { data: existingRow } = await sb
+            .from('attendance')
+            .select('*')
+            .eq('event_id', eventId)
+            .eq('member_id', memberId)
+            .maybeSingle();
+          if (existingRow) prevAttRow = existingRow;
+        } catch (e) { }
+
         const { error: attError } = await sb.from('attendance').upsert({
           event_id: eventId,
           member_id: memberId,
@@ -1285,6 +1296,7 @@
 
         if (attError) {
           console.error('[Supabase] Attendance UPSERT error:', attError);
+          throw attError;
         } else {
           console.log(`[Supabase] Attendance updated: ${eventId} -> ${memberId}: ${status}`);
         }
@@ -1319,6 +1331,19 @@
         console.warn('[RealtimeUpdate] UI update warning:', uiErr);
       }
 
+      const rollbackSupabaseAttendance = async () => {
+        if (!eventId || !memberId) return;
+        try {
+          if (prevAttRow) {
+            await sb.from('attendance').upsert(prevAttRow, { onConflict: 'event_id,member_id' });
+          } else {
+            await sb.from('attendance').delete().eq('event_id', eventId).eq('member_id', memberId);
+          }
+        } catch (rbErr) {
+          console.warn('[Supabase] Attendance rollback warning:', rbErr);
+        }
+      };
+
       // 4. Google カレンダー同期を Supabase JWT 認可付き GAS RPC で実行
       const calPayload = {
         eventId: eventId,
@@ -1332,20 +1357,22 @@
       try {
         const res = await GasApi.updateEventAttendance(calPayload);
         if (!res || !res.success) {
+          await rollbackSupabaseAttendance();
           console.error('❌ [CalendarSync] Google Calendar sync failed:', res ? res.error : 'Unknown error');
           return {
             success: false,
-            supabaseSaved: true,
+            rolledBack: true,
             error: (res && res.error) || 'Googleカレンダーへの反映に失敗しました'
           };
         }
         console.log('⚡ [CalendarSync] Google Calendar sync response:', res);
         return res;
       } catch (syncErr) {
+        await rollbackSupabaseAttendance();
         console.error('❌ [CalendarSync] Google Calendar sync error:', syncErr);
         return {
           success: false,
-          supabaseSaved: true,
+          rolledBack: true,
           error: syncErr && syncErr.message ? syncErr.message : String(syncErr)
         };
       }
