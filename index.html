@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261218-105328";</script>
+  <script>window.APP_BUILD_VERSION = "20261218-193448";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -8617,88 +8617,9 @@ th.sort-active .sort-icon {
   border: 1px solid var(--border-strong, #cbd5e1) !important;
 }
 
-/* 出席(card-yes)、欠席(card-no)、未定(card-maybe)時のタグ表示を保護（色を確実に残す） */
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-official {
-  background-color: #ffffff !important;
-  color: #1d4ed8 !important;
-  border: 1.5px solid #3b82f6 !important;
-}
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-trm {
-  background-color: #ffffff !important;
-  color: #15803d !important;
-  border: 1.5px solid #22c55e !important;
-}
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-tr {
-  background-color: #ffffff !important;
-  color: #b45309 !important;
-  border: 1.5px solid #f59e0b !important;
-}
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-event {
-  background-color: #ffffff !important;
-  color: #6d28d9 !important;
-  border: 1.5px solid #8b5cf6 !important;
-}
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-other {
-  background-color: #ffffff !important;
-  color: var(--text-main) !important;
-  border: 1.5px solid var(--text-subtle, #94a3b8) !important;
-}
-
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-official {
-  background-color: #ffffff !important;
-  color: #1d4ed8 !important;
-  border: 1.5px solid #3b82f6 !important;
+/* 欠席(card-no)時の取り消し線がタグに継承されないよう保護 */
+.schedule-agenda-card.card-no .schedule-agenda-badge {
   text-decoration: none !important;
-}
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-trm {
-  background-color: #ffffff !important;
-  color: #15803d !important;
-  border: 1.5px solid #22c55e !important;
-  text-decoration: none !important;
-}
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-tr {
-  background-color: #ffffff !important;
-  color: #b45309 !important;
-  border: 1.5px solid #f59e0b !important;
-  text-decoration: none !important;
-}
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-event {
-  background-color: #ffffff !important;
-  color: #6d28d9 !important;
-  border: 1.5px solid #8b5cf6 !important;
-  text-decoration: none !important;
-}
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-other {
-  background-color: #ffffff !important;
-  color: var(--text-main) !important;
-  border: 1.5px solid var(--text-subtle, #94a3b8) !important;
-  text-decoration: none !important;
-}
-
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-official {
-  background-color: #ffffff !important;
-  color: #1d4ed8 !important;
-  border: 1.5px solid #3b82f6 !important;
-}
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-trm {
-  background-color: #ffffff !important;
-  color: #15803d !important;
-  border: 1.5px solid #22c55e !important;
-}
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-tr {
-  background-color: #ffffff !important;
-  color: #b45309 !important;
-  border: 1.5px solid #f59e0b !important;
-}
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-event {
-  background-color: #ffffff !important;
-  color: #6d28d9 !important;
-  border: 1.5px solid #8b5cf6 !important;
-}
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-other {
-  background-color: #ffffff !important;
-  color: var(--text-main) !important;
-  border: 1.5px solid var(--text-subtle, #94a3b8) !important;
 }
 
 .schedule-agenda-date {
@@ -14855,38 +14776,6 @@ th.sort-active .sort-icon {
   background-color: #f1eef7 !important;
   color: #615385 !important;
   border-color: #ded8eb !important;
-}
-
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-official,
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-official,
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-official {
-  background-color: #ffffff !important;
-  color: #3b6384 !important;
-  border-color: #b9cddf !important;
-}
-
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-trm,
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-trm,
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-trm {
-  background-color: #ffffff !important;
-  color: #3e694a !important;
-  border-color: #bdd4c1 !important;
-}
-
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-tr,
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-tr,
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-tr {
-  background-color: #ffffff !important;
-  color: #85612e !important;
-  border-color: #dec9a0 !important;
-}
-
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-event,
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-event,
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-event {
-  background-color: #ffffff !important;
-  color: #615385 !important;
-  border-color: #cbc2df !important;
 }
 
 #tab-bulletin .bulletin-post-card.is-pinned,
