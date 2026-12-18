@@ -344,6 +344,8 @@
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .notif-admin-group-header .material-symbols-outlined {
@@ -398,6 +400,8 @@
 }
 
 .notif-timing-select {
+  width: auto !important;
+  flex-shrink: 0;
   font-size: var(--fs-xs);
   padding: 4px 8px;
   border: 1px solid var(--border-strong, #cbd5e1);
