@@ -2068,88 +2068,9 @@
   border: 1px solid var(--border-strong, #cbd5e1) !important;
 }
 
-/* 出席(card-yes)、欠席(card-no)、未定(card-maybe)時のタグ表示を保護（色を確実に残す） */
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-official {
-  background-color: #ffffff !important;
-  color: #1d4ed8 !important;
-  border: 1.5px solid #3b82f6 !important;
-}
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-trm {
-  background-color: #ffffff !important;
-  color: #15803d !important;
-  border: 1.5px solid #22c55e !important;
-}
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-tr {
-  background-color: #ffffff !important;
-  color: #b45309 !important;
-  border: 1.5px solid #f59e0b !important;
-}
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-event {
-  background-color: #ffffff !important;
-  color: #6d28d9 !important;
-  border: 1.5px solid #8b5cf6 !important;
-}
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-other {
-  background-color: #ffffff !important;
-  color: var(--text-main) !important;
-  border: 1.5px solid var(--text-subtle, #94a3b8) !important;
-}
-
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-official {
-  background-color: #ffffff !important;
-  color: #1d4ed8 !important;
-  border: 1.5px solid #3b82f6 !important;
+/* 欠席(card-no)時の取り消し線がタグに継承されないよう保護 */
+.schedule-agenda-card.card-no .schedule-agenda-badge {
   text-decoration: none !important;
-}
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-trm {
-  background-color: #ffffff !important;
-  color: #15803d !important;
-  border: 1.5px solid #22c55e !important;
-  text-decoration: none !important;
-}
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-tr {
-  background-color: #ffffff !important;
-  color: #b45309 !important;
-  border: 1.5px solid #f59e0b !important;
-  text-decoration: none !important;
-}
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-event {
-  background-color: #ffffff !important;
-  color: #6d28d9 !important;
-  border: 1.5px solid #8b5cf6 !important;
-  text-decoration: none !important;
-}
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-other {
-  background-color: #ffffff !important;
-  color: var(--text-main) !important;
-  border: 1.5px solid var(--text-subtle, #94a3b8) !important;
-  text-decoration: none !important;
-}
-
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-official {
-  background-color: #ffffff !important;
-  color: #1d4ed8 !important;
-  border: 1.5px solid #3b82f6 !important;
-}
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-trm {
-  background-color: #ffffff !important;
-  color: #15803d !important;
-  border: 1.5px solid #22c55e !important;
-}
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-tr {
-  background-color: #ffffff !important;
-  color: #b45309 !important;
-  border: 1.5px solid #f59e0b !important;
-}
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-event {
-  background-color: #ffffff !important;
-  color: #6d28d9 !important;
-  border: 1.5px solid #8b5cf6 !important;
-}
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-other {
-  background-color: #ffffff !important;
-  color: var(--text-main) !important;
-  border: 1.5px solid var(--text-subtle, #94a3b8) !important;
 }
 
 .schedule-agenda-date {

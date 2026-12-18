@@ -476,38 +476,6 @@ th.sort-active .sort-icon {
   border-color: #ded8eb !important;
 }
 
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-official,
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-official,
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-official {
-  background-color: #ffffff !important;
-  color: #3b6384 !important;
-  border-color: #b9cddf !important;
-}
-
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-trm,
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-trm,
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-trm {
-  background-color: #ffffff !important;
-  color: #3e694a !important;
-  border-color: #bdd4c1 !important;
-}
-
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-tr,
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-tr,
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-tr {
-  background-color: #ffffff !important;
-  color: #85612e !important;
-  border-color: #dec9a0 !important;
-}
-
-.schedule-agenda-card.card-yes .schedule-agenda-badge.badge-event,
-.schedule-agenda-card.card-no .schedule-agenda-badge.badge-event,
-.schedule-agenda-card.card-maybe .schedule-agenda-badge.badge-event {
-  background-color: #ffffff !important;
-  color: #615385 !important;
-  border-color: #cbc2df !important;
-}
-
 #tab-bulletin .bulletin-post-card.is-pinned,
 .home-pinned-card,
 .home-recent-bulletin-card.is-pinned {
