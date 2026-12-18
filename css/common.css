@@ -774,18 +774,6 @@ html.no-scroll {
 }
 
 /* =========================================
-   トースト通知（完全廃止）
-   ========================================= */
-#app-toast,
-#app-toast.show,
-#app-toast.visible {
-  display: none !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-  opacity: 0 !important;
-}
-
-/* =========================================
    🔄 引っ張って更新 (Pull to Refresh)
    ========================================= */
 .ptr-indicator {

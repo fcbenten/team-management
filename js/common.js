@@ -48,38 +48,6 @@ function clearFieldError(fieldId) {
   }
 }
 
-let toastTimeoutId = null;
-let toastFadeTimeoutId = null;
-
-/**
- * トーストメッセージを非表示にする（廃止対応）
- */
-function hideToastMessage() {
-  const toast = document.getElementById('app-toast');
-  if (toast) {
-    toast.style.display = 'none';
-    toast.classList.remove('visible', 'show');
-  }
-}
-
-/**
- * トーストメッセージを表示する（廃止対応）
- * ※モーダルの裏での通知や画面操作妨害を防止するためトースト通知を完全廃止
- * @param {string} message - 表示するメッセージ
- * @param {boolean} isError - エラー用のスタイルにするかどうか
- * @param {number} [duration] - 表示秒数
- */
-function showToastMessage(message, isError = false, duration = null) {
-  if (isError) {
-    console.error('[Error Notification]', message);
-  }
-  // トースト通知は完全に無効化
-  return;
-}
-
-window.showToastMessage = showToastMessage;
-window.hideToastMessage = hideToastMessage;
-
 /**
  * 人物の名前を正規化（全角・半角スペースを除去し、小文字化して比較用にする）
  * @param {string} name 

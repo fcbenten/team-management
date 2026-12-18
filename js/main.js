@@ -3281,7 +3281,7 @@
      */
     function onStart(clientX, clientY, event) {
       if (isPTRRefreshing || isModalOpen() || window.isTabSwiping) return;
-      if (event && event.target && event.target.closest && event.target.closest('.modal-overlay, .modal-content, #app-toast')) return;
+      if (event && event.target && event.target.closest && event.target.closest('.modal-overlay, .modal-content')) return;
       if (!isAtTop()) return;
       startX = clientX;
       startY = clientY;
@@ -3313,7 +3313,7 @@
      */
     function onMove(clientX, clientY, event) {
       if (!isTracking || isPTRRefreshing || isModalOpen()) return;
-      if (event && event.target && event.target.closest && event.target.closest('.modal-overlay, .modal-content, #app-toast')) {
+      if (event && event.target && event.target.closest && event.target.closest('.modal-overlay, .modal-content')) {
         cancelPTR();
         return;
       }
