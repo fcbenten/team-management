@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261218-093716";</script>
+  <script>window.APP_BUILD_VERSION = "20261218-093829";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -14240,6 +14240,8 @@ textarea.comment-textarea:active {
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .notif-admin-group-header .material-symbols-outlined {
@@ -14294,6 +14296,8 @@ textarea.comment-textarea:active {
 }
 
 .notif-timing-select {
+  width: auto !important;
+  flex-shrink: 0;
   font-size: var(--fs-xs);
   padding: 4px 8px;
   border: 1px solid var(--border-strong, #cbd5e1);
