@@ -52,37 +52,49 @@ class CalendarService {
    * @param {string} targetResponseStatus 'accepted' | 'declined' | 'tentative'
    */
   static patchEventAttendance(calendarId, eventId, userEmail, userName, targetResponseStatus) {
-    try {
-      const cleanId = this.getCleanEventId(eventId);
-      const calEv = Calendar.Events.get(calendarId, cleanId);
-      
-      if (!calEv) return false;
-      
-      let attendees = calEv.attendees ? [...calEv.attendees] : [];
-      let found = false;
-      
-      for (let i = 0; i < attendees.length; i++) {
-        if (attendees[i].email && attendees[i].email.toLowerCase() === userEmail.toLowerCase()) {
-          attendees[i].responseStatus = targetResponseStatus;
-          found = true;
-          break;
+    const cleanId = this.getCleanEventId(eventId);
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const calEv = Calendar.Events.get(calendarId, cleanId);
+        if (!calEv) return false;
+
+        let attendees = calEv.attendees ? [...calEv.attendees] : [];
+        let found = false;
+
+        for (let i = 0; i < attendees.length; i++) {
+          if (attendees[i].email && attendees[i].email.toLowerCase() === userEmail.toLowerCase()) {
+            if (attendees[i].responseStatus === targetResponseStatus) {
+              return true;
+            }
+            attendees[i].responseStatus = targetResponseStatus;
+            found = true;
+            break;
+          }
         }
+
+        if (!found && userEmail) {
+          attendees.push({
+            email: userEmail,
+            displayName: userName || userEmail,
+            responseStatus: targetResponseStatus
+          });
+        }
+
+        Calendar.Events.patch({ attendees: attendees }, calendarId, cleanId, { sendUpdates: 'none' });
+        return true;
+      } catch (err) {
+        const msg = err ? err.toString() : '';
+        const isRateLimit = /Rate Limit Exceeded|Quota|429|403/i.test(msg);
+        if (isRateLimit && attempt < maxAttempts) {
+          Utilities.sleep(attempt * 800);
+          continue;
+        }
+        SystemLogger.warn(`Calendar patch failed for ${calendarId} (attempt ${attempt}): ${msg}`);
+        return false;
       }
-      
-      if (!found && userEmail) {
-        attendees.push({
-          email: userEmail,
-          displayName: userName || userEmail,
-          responseStatus: targetResponseStatus
-        });
-      }
-      
-      Calendar.Events.patch({ attendees: attendees }, calendarId, cleanId, { sendUpdates: 'none' });
-      return true;
-    } catch (err) {
-      SystemLogger.error(`Calendar patch error for ${calendarId}: ${err.toString()}`);
-      return false;
     }
+    return false;
   }
 
   /**

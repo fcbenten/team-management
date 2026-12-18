@@ -797,7 +797,7 @@ function updateEventAttendance(payload) {
 
     const actualEventId = targetEvent.getId();
 
-    // 1. チームカレンダー上のゲスト確認および追加
+    // 1. チームカレンダー上のゲスト確認（追記は下の patchEventAttendance の sendUpdates:'none' で一括実施して書き込み回数を節約）
     const guests = targetEvent.getGuestList(true);
     let guestObj = null;
     for (let i = 0; i < guests.length; i++) {
@@ -807,16 +807,7 @@ function updateEventAttendance(payload) {
       }
     }
 
-    if (!guestObj && userEmail) {
-      try {
-        targetEvent.addGuest(userEmail);
-        SystemLogger.info(`[CalendarSync] addGuest success for ${userEmail}`);
-      } catch (addErr) {
-        SystemLogger.error(`[CalendarSync] addGuest error for ${userEmail}: ` + addErr.toString());
-      }
-    }
-
-    // 2. チームカレンダー自体の出席ステータスを確実にパッチ更新（Advanced Calendar API）
+    // 2. チームカレンダー自体の出席ステータスをパッチ更新（Advanced Calendar API）
     const targetStatusStr = (status === 'yes' ? 'accepted' : (status === 'no' ? 'declined' : 'tentative'));
     let patchOk = false;
     let patchErrDetail = '';
@@ -826,29 +817,32 @@ function updateEventAttendance(payload) {
         SystemLogger.info(`[CalendarSync] patchEventAttendance success for ${userEmail} -> ${targetStatusStr}`);
       } else {
         patchErrDetail = `patchEventAttendance returned false for ${userEmail} (${actualEventId}) -> ${targetStatusStr}`;
-        SystemLogger.error(`[CalendarSync] ${patchErrDetail}`);
+        SystemLogger.warn(`[CalendarSync] ${patchErrDetail}`);
       }
     } catch (patchErr) {
       patchErrDetail = patchErr.toString();
-      SystemLogger.error(`[CalendarSync] patchEventAttendance error: ` + patchErrDetail);
+      SystemLogger.warn(`[CalendarSync] patchEventAttendance exception: ` + patchErrDetail);
     }
 
-    if (!patchOk) {
-      return {
-        success: false,
-        error: 'Googleカレンダーの出席ステータス更新に失敗しました' + (patchErrDetail ? `: ${patchErrDetail}` : '')
-      };
-    }
-
-    // 3. ユーザーの個人カレンダーへの非同期同期（トークンがある場合のみ確実に実施）
+    // 3. ユーザーの個人カレンダーへの同期（本人の OAuth トークン経由でも出欠がチームカレンダーへ自動反映される）
     const wasNewlyInvited = !guestObj && Boolean(userEmail);
+    let personalSyncOk = false;
     try {
       const refreshToken = GasSupabaseService.getMemberToken(userEmail);
       if (refreshToken) {
-        CalendarService.updateMemberCalendarAttendanceViaToken(refreshToken, actualEventId, userEmail, status, wasNewlyInvited);
+        personalSyncOk = CalendarService.updateMemberCalendarAttendanceViaToken(refreshToken, actualEventId, userEmail, status, wasNewlyInvited);
       }
     } catch (tokenErr) {
       SystemLogger.warn(`[CalendarSync] Personal calendar sync skipped or failed for ${userEmail}: ` + tokenErr.toString());
+    }
+
+    if (!patchOk && !personalSyncOk) {
+      // patchOk 失敗かつ個人カレンダー同期も失敗した場合のみ正式エラーとして通知・中断
+      SystemLogger.error(`[CalendarSync] Both team and personal calendar updates failed for ${userEmail} (${actualEventId}) -> ${targetStatusStr}` + (patchErrDetail ? ` | ${patchErrDetail}` : ''));
+      return {
+        success: false,
+        error: 'Googleカレンダーへの出欠反映に失敗しました。しばらく経ってから再度お試しください。'
+      };
     }
 
     clearAppCache();

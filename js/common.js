@@ -564,6 +564,7 @@ function classifyErrorSafety(errOrMsg) {
   var unsafePatterns = [
     /\b(Exception|Error|TypeError|ReferenceError|SyntaxError|NetworkError|AbortError|PGRST\d+)\b/i,
     /(violates |row-level security|constraint|duplicate key|foreign key|syntax error|relation "|column "|Failed to fetch|Load failed|Network request failed|timeout|ECONNREFUSED|status code \d+)/i,
+    /(returned\s+(false|true|null|undefined)|Rate Limit Exceeded|patchEventAttendance|->\s*(accepted|declined|tentative)|[a-z][A-Za-z0-9_]+\(\))/i,
     /[A-Za-z0-9_]+\.[A-Za-z0-9_]+Error/,
     /^\s*エラー\s*[:：]/,
     /\[object Object\]/i
