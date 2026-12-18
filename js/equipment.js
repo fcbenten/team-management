@@ -756,7 +756,12 @@ function openEquipmentAddModal(preselectedMemberId) {
   document.getElementById('equipmentEditModalTitle').textContent = '備品の新規登録';
   document.getElementById('equipmentEditItemId').value = '';
   document.getElementById('equipmentEditNotes').value = '';
-  document.getElementById('equipmentEditError').classList.add('hidden');
+  clearEquipmentFormError();
+  const saveBtn = document.getElementById('btnSaveEquipment');
+  if (saveBtn) {
+    saveBtn.disabled = false;
+    saveBtn.textContent = '保存';
+  }
   document.getElementById('btnDeleteEquipment').classList.add('hidden');
 
   populateEquipmentMasterSelect('');
@@ -773,7 +778,12 @@ function openEditEquipmentModal(item) {
   document.getElementById('equipmentEditModalTitle').textContent = '備品情報の編集';
   document.getElementById('equipmentEditItemId').value = item.itemId || '';
   document.getElementById('equipmentEditNotes').value = item.notes || '';
-  document.getElementById('equipmentEditError').classList.add('hidden');
+  clearEquipmentFormError();
+  const saveBtn = document.getElementById('btnSaveEquipment');
+  if (saveBtn) {
+    saveBtn.disabled = false;
+    saveBtn.textContent = '保存';
+  }
   document.getElementById('btnDeleteEquipment').classList.remove('hidden');
 
   populateEquipmentMasterSelect(item.itemCode);
@@ -849,24 +859,28 @@ function populateEquipmentMemberSelect(selectedMemberId) {
   });
 }
 
-function clearEquipmentFormError() {
-  const errEl = document.getElementById('equipmentEditError');
-  if (errEl) {
-    errEl.textContent = '';
-    errEl.classList.add('hidden');
+function setEquipmentStatusMessage(elId, msg, type) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (!msg) {
+    el.textContent = '';
+    el.className = 'form-status-msg hidden';
+    return;
   }
+  el.textContent = msg;
+  el.className = 'form-status-msg ' + (type || 'error');
+}
+
+function clearEquipmentFormError() {
+  setEquipmentStatusMessage('equipmentEditError', '', '');
 }
 
 function showEquipmentFormError(message) {
-  const errEl = document.getElementById('equipmentEditError');
-  if (errEl) {
-    errEl.textContent = message;
-    errEl.classList.remove('hidden');
-  }
+  setEquipmentStatusMessage('equipmentEditError', message, 'error');
 }
 
 /**
- * 備品保存の送信処理（楽観的UI更新で0秒即時反映）
+ * 備品保存の送信処理（結果受信後にモーダルを閉じ、失敗時はモーダル内エラー表示）
  */
 function handleSaveEquipmentSubmit(e) {
   if (e) e.preventDefault();
@@ -885,7 +899,6 @@ function handleSaveEquipmentSubmit(e) {
     return;
   }
 
-  // メンバー情報の解決（名前・背番号・アバターURL）
   const members = (window.scheduleRoster || window.adminMemberList || []);
   const mInfo = members.find(m => {
     const mId = m.memberId || ('MBR-' + ('000' + m.number).slice(-3));
@@ -893,86 +906,73 @@ function handleSaveEquipmentSubmit(e) {
   }) || null;
   const resolvedMemberNumber = (mInfo && mInfo.number != null && mInfo.number !== '' && Number(mInfo.number) !== 999) ? mInfo.number : null;
 
-  // 1. 楽観的UI更新（モーダルを即時閉じ、画面を0秒で即座に反映）
-  const previousItems = JSON.parse(JSON.stringify(window.equipmentState.itemsList || []));
-  const isNew = !itemId;
-  const tempId = itemId || ('TEMP-' + Date.now());
-
-  if (!isNew) {
-    const targetItem = (window.equipmentState.itemsList || []).find(it => it.itemId === itemId);
-    if (targetItem) {
-      targetItem.itemCode = itemCode;
-      targetItem.memberId = memberId;
-      targetItem.memberName = mInfo ? mInfo.name : (memberId ? '不明な部員' : '未割当');
-      targetItem.memberNumber = resolvedMemberNumber;
-      targetItem.memberAvatarUrl = mInfo ? (mInfo.avatarUrl || '') : '';
-      targetItem.notes = notes;
-    }
-  } else {
-    window.equipmentState.itemsList.push({
-      itemId: tempId,
-      itemCode: itemCode,
-      memberId: memberId,
-      memberName: mInfo ? mInfo.name : (memberId ? '不明な部員' : '未割当'),
-      memberNumber: resolvedMemberNumber,
-      memberAvatarUrl: mInfo ? (mInfo.avatarUrl || '') : '',
-      notes: notes,
-      updatedAt: 'たった今'
-    });
+  const saveBtn = document.getElementById('btnSaveEquipment');
+  const origBtnText = saveBtn ? saveBtn.textContent : '保存';
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = '保存中...';
   }
-
-  // 常に自動ソートして保持
-  window.equipmentState.itemsList = sortEquipmentItems(window.equipmentState.itemsList);
-
-  // グローバルキャッシュの同期
-  if (window.initialFullData && window.initialFullData.equipmentData) {
-    window.initialFullData.equipmentData.itemsList = window.equipmentState.itemsList;
-  }
-
-  // 画面即時再描画＆モーダルクローズ
-  renderEquipmentUI();
-  closeModalById('equipmentEditModal');
-
-  // ホームの備品アラート表示等も即時更新
-  if (typeof updateHomeEquipmentNotice === 'function') {
-    updateHomeEquipmentNotice();
-  }
+  clearEquipmentFormError();
 
   const actor = getAppActorUser();
   const actorEmail = actor ? (actor.email || '') : '';
   const actorName = actor ? (actor.name || '') : '';
 
-  // 2. バックグラウンドでSupabaseへ非同期保存
   window.SupabaseService.saveEquipmentItem({ itemId: itemId, itemCode: itemCode, memberId: memberId, notes: notes }, actorEmail, actorName)
     .then(function(res) {
-      if (!res || !res.success) {
-        console.error('saveEquipmentItem failed:', res ? res.error : 'Unknown');
-        // 保存失敗時は元の状態に戻して再描画
-        window.equipmentState.itemsList = previousItems;
-        if (window.initialFullData && window.initialFullData.equipmentData) {
-          window.initialFullData.equipmentData.itemsList = previousItems;
-        }
-        renderEquipmentUI();
-        showAppAlert({ title: '保存失敗', message: getSafeErrorMessage(res, '備品の保存に失敗しました。しばらく経ってから再度お試しください。'), isError: true });
-        return;
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = origBtnText;
       }
 
-      // 新規登録だった場合は生成された正規IDに差し替え
-      if (isNew && res.itemId) {
-        const tempItem = (window.equipmentState.itemsList || []).find(it => it.itemId === tempId);
-        if (tempItem) {
-          tempItem.itemId = res.itemId;
+      if (res && res.success) {
+        const isNew = !itemId;
+        if (!isNew) {
+          const targetItem = (window.equipmentState.itemsList || []).find(it => it.itemId === itemId);
+          if (targetItem) {
+            targetItem.itemCode = itemCode;
+            targetItem.memberId = memberId;
+            targetItem.memberName = mInfo ? mInfo.name : (memberId ? '不明な部員' : '未割当');
+            targetItem.memberNumber = resolvedMemberNumber;
+            targetItem.memberAvatarUrl = mInfo ? (mInfo.avatarUrl || '') : '';
+            targetItem.notes = notes;
+            if (res.updatedAt) targetItem.updatedAt = res.updatedAt;
+          }
+        } else {
+          window.equipmentState.itemsList.push({
+            itemId: res.itemId || ('EQ-' + Date.now()),
+            itemCode: itemCode,
+            memberId: memberId,
+            memberName: mInfo ? mInfo.name : (memberId ? '不明な部員' : '未割当'),
+            memberNumber: resolvedMemberNumber,
+            memberAvatarUrl: mInfo ? (mInfo.avatarUrl || '') : '',
+            notes: notes,
+            updatedAt: res.updatedAt || 'たった今'
+          });
         }
+
+        window.equipmentState.itemsList = sortEquipmentItems(window.equipmentState.itemsList);
+        if (window.initialFullData && window.initialFullData.equipmentData) {
+          window.initialFullData.equipmentData.itemsList = window.equipmentState.itemsList;
+        }
+
+        renderEquipmentUI();
+        if (typeof updateHomeEquipmentNotice === 'function') {
+          updateHomeEquipmentNotice();
+        }
+        closeModalById('equipmentEditModal');
+      } else {
+        console.error('saveEquipmentItem failed:', res ? res.error : 'Unknown');
+        showEquipmentFormError(getSafeErrorMessage(res, '備品の保存に失敗しました。しばらく経ってから再度お試しください。', '備品管理'));
       }
     })
     .catch(function(err) {
-      console.error('saveEquipmentItem failure:', err);
-      window.equipmentState.itemsList = previousItems;
-      if (window.initialFullData && window.initialFullData.equipmentData) {
-        window.initialFullData.equipmentData.itemsList = previousItems;
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = origBtnText;
       }
-      renderEquipmentUI();
-      showAppAlert({ title: '通信エラー', message: getSafeErrorMessage(err, '通信エラーが発生しました。通信環境をご確認の上、再度お試しください。'), isError: true });
+      console.error('saveEquipmentItem failure:', err);
+      showEquipmentFormError(getSafeErrorMessage(err, '通信エラーが発生しました。通信環境をご確認の上、再度お試しください。', '備品管理'));
     });
 }
 
@@ -1004,13 +1004,10 @@ function openEquipmentDeleteConfirmModal() {
   const deleteBtn = document.getElementById('btnConfirmDeleteEquipment');
   if (deleteBtn) {
     deleteBtn.disabled = false;
+    deleteBtn.textContent = '削除する';
   }
 
-  const statusEl = document.getElementById('equipmentDeleteStatus');
-  if (statusEl) {
-    statusEl.textContent = '';
-    statusEl.classList.add('hidden');
-  }
+  setEquipmentStatusMessage('equipmentDeleteStatus', '', '');
 
   openModalById('equipmentDeleteModal');
 }
@@ -1026,7 +1023,7 @@ function closeEquipmentDeleteModal(event) {
 }
 
 /**
- * 備品削除の実行（楽観的UI更新で0秒即時反映）
+ * 備品削除の実行（結果受信後にモーダルを閉じ、失敗時はモーダル内ステータス表示）
  */
 function executeDeleteEquipmentPermanently() {
   const itemId = document.getElementById('equipmentEditItemId').value;
@@ -1035,47 +1032,41 @@ function executeDeleteEquipmentPermanently() {
   const deleteBtn = document.getElementById('btnConfirmDeleteEquipment');
   if (deleteBtn) deleteBtn.disabled = true;
 
-  // 1. 楽観的UI更新（即時削除・両モーダルクローズ）
-  const previousItems = JSON.parse(JSON.stringify(window.equipmentState.itemsList || []));
-  window.equipmentState.itemsList = (window.equipmentState.itemsList || []).filter(it => it.itemId !== itemId);
-
-  if (window.initialFullData && window.initialFullData.equipmentData) {
-    window.initialFullData.equipmentData.itemsList = window.equipmentState.itemsList;
-  }
-
-  renderEquipmentUI();
-  closeModalById('equipmentDeleteModal');
-  closeModalById('equipmentEditModal');
-
-  if (typeof updateHomeEquipmentNotice === 'function') {
-    updateHomeEquipmentNotice();
-  }
+  setEquipmentStatusMessage('equipmentDeleteStatus', '削除を実行中...', 'loading');
 
   const actor = getAppActorUser();
   const actorEmail = actor ? (actor.email || '') : '';
   const actorName = actor ? (actor.name || '') : '';
 
-  // 2. バックグラウンドで削除リクエスト（Supabase Direct）
   window.SupabaseService.deleteEquipmentItem(itemId, actorEmail, actorName)
     .then(function(res) {
-      if (!res || !res.success) {
-        console.error('deleteEquipmentItem failed:', res ? res.error : 'Unknown');
-        window.equipmentState.itemsList = previousItems;
+      if (deleteBtn) deleteBtn.disabled = false;
+
+      if (res && res.success) {
+        setEquipmentStatusMessage('equipmentDeleteStatus', '削除が完了しました。', 'success');
+        window.equipmentState.itemsList = (window.equipmentState.itemsList || []).filter(it => it.itemId !== itemId);
         if (window.initialFullData && window.initialFullData.equipmentData) {
-          window.initialFullData.equipmentData.itemsList = previousItems;
+          window.initialFullData.equipmentData.itemsList = window.equipmentState.itemsList;
         }
+
         renderEquipmentUI();
-        showAppAlert({ title: '削除失敗', message: getSafeErrorMessage(res, '備品の削除に失敗しました。しばらく経ってから再度お試しください。'), isError: true });
+        if (typeof updateHomeEquipmentNotice === 'function') {
+          updateHomeEquipmentNotice();
+        }
+
+        setTimeout(function() {
+          closeModalById('equipmentDeleteModal');
+          closeModalById('equipmentEditModal');
+        }, 400);
+      } else {
+        console.error('deleteEquipmentItem failed:', res ? res.error : 'Unknown');
+        setEquipmentStatusMessage('equipmentDeleteStatus', getSafeErrorMessage(res, '備品の削除に失敗しました。しばらく経ってから再度お試しください。', '備品管理'), 'error');
       }
     })
     .catch(function(err) {
+      if (deleteBtn) deleteBtn.disabled = false;
       console.error('deleteEquipmentItem failure:', err);
-      window.equipmentState.itemsList = previousItems;
-      if (window.initialFullData && window.initialFullData.equipmentData) {
-        window.initialFullData.equipmentData.itemsList = previousItems;
-      }
-      renderEquipmentUI();
-      showAppAlert({ title: '通信エラー', message: getSafeErrorMessage(err, '通信エラーが発生しました。通信環境をご確認の上、再度お試しください。'), isError: true });
+      setEquipmentStatusMessage('equipmentDeleteStatus', getSafeErrorMessage(err, '通信エラーが発生しました。通信環境をご確認の上、再度お試しください。', '備品管理'), 'error');
     });
 }
 
