@@ -466,20 +466,38 @@
     return upcoming;
   }
 
+  let _cachedIdToMember = {};
+
+  function cleanEventId(eid) {
+    return String(eid || '').trim().split('@')[0];
+  }
+
+  function normalizeAttendanceName(name) {
+    return String(name || '').replace(/[\s\u3000]+/g, '').trim().toLowerCase();
+  }
+
   /**
    * カレンダーイベントと Supabase 出欠データを高速マージ
    */
   function mergeEventsWithAttendance(events, rawAttendance, idToMember) {
-    idToMember = idToMember || {};
+    const resolvedIdToMember = (idToMember && Object.keys(idToMember).length > 0) ? idToMember : (_cachedIdToMember || {});
     const attendanceByEvent = {};
     (rawAttendance || []).forEach(att => {
-      const eid = String(att.event_id || '').trim();
+      const eid = cleanEventId(att.event_id);
+      if (!eid) return;
       if (!attendanceByEvent[eid]) attendanceByEvent[eid] = [];
-      attendanceByEvent[eid].push(att);
+      const existingIdx = attendanceByEvent[eid].findIndex(a => a.member_id === att.member_id);
+      if (existingIdx >= 0) {
+        const prevTs = new Date(attendanceByEvent[eid][existingIdx].updated_at || 0).getTime();
+        const curTs = new Date(att.updated_at || 0).getTime();
+        if (curTs >= prevTs) attendanceByEvent[eid][existingIdx] = att;
+      } else {
+        attendanceByEvent[eid].push(att);
+      }
     });
 
     return (events || []).map(ev => {
-      const cleanEvId = String(ev.id || '').split('@')[0];
+      const cleanEvId = cleanEventId(ev.id);
       const eventAtts = attendanceByEvent[cleanEvId] || attendanceByEvent[ev.id] || [];
 
       const yesNames = [];
@@ -488,12 +506,20 @@
       const yesEmails = [];
       const noEmails = [];
       const maybeEmails = [];
+      const overriddenNames = new Set();
+      const overriddenEmails = new Set();
 
       eventAtts.forEach(att => {
-        const mem = idToMember[att.member_id];
+        const mem = resolvedIdToMember[att.member_id];
         const mName = mem ? mem.name : (att.member_id || '');
-        const mEmail = mem ? (mem.email || '').toLowerCase() : '';
+        const mEmail = mem ? (mem.email || '').trim().toLowerCase() : '';
         const st = String(att.status || '').toLowerCase();
+
+        if (st === 'yes' || st === 'no' || st === 'maybe') {
+          const normName = normalizeAttendanceName(mName);
+          if (normName) overriddenNames.add(normName);
+          if (mEmail) overriddenEmails.add(mEmail);
+        }
 
         if (st === 'yes') {
           yesNames.push(mName);
@@ -508,14 +534,28 @@
       });
 
       const existingDetail = ev.attendeesDetail || { yes: [], no: [], maybe: [], unanswered: [], yesEmails: [], noEmails: [], maybeEmails: [], unansweredEmails: [] };
+      const keepName = (n) => {
+        const norm = normalizeAttendanceName(n);
+        return norm && !overriddenNames.has(norm);
+      };
+      const keepEmail = (e) => {
+        const norm = String(e || '').trim().toLowerCase();
+        return norm && !overriddenEmails.has(norm);
+      };
 
-      const finalYes = Array.from(new Set([...yesNames, ...(existingDetail.yes || []).filter(n => !eventAtts.some(a => idToMember[a.member_id] && idToMember[a.member_id].name === n))]));
-      const finalNo = Array.from(new Set([...noNames, ...(existingDetail.no || []).filter(n => !eventAtts.some(a => idToMember[a.member_id] && idToMember[a.member_id].name === n))]));
-      const finalMaybe = Array.from(new Set([...maybeNames, ...(existingDetail.maybe || []).filter(n => !eventAtts.some(a => idToMember[a.member_id] && idToMember[a.member_id].name === n))]));
+      const finalYes = Array.from(new Set([...yesNames, ...(existingDetail.yes || []).filter(keepName)]));
+      const finalNo = Array.from(new Set([...noNames, ...(existingDetail.no || []).filter(keepName)]));
+      const finalMaybe = Array.from(new Set([...maybeNames, ...(existingDetail.maybe || []).filter(keepName)]));
+      const finalUnanswered = Array.from(new Set((existingDetail.unanswered || []).filter(keepName)));
+
+      const finalYesEmails = Array.from(new Set([...yesEmails, ...(existingDetail.yesEmails || []).filter(keepEmail)]));
+      const finalNoEmails = Array.from(new Set([...noEmails, ...(existingDetail.noEmails || []).filter(keepEmail)]));
+      const finalMaybeEmails = Array.from(new Set([...maybeEmails, ...(existingDetail.maybeEmails || []).filter(keepEmail)]));
+      const finalUnansweredEmails = Array.from(new Set((existingDetail.unansweredEmails || []).filter(keepEmail)));
 
       const mergedGoogleGuests = Array.isArray(ev.googleGuests) ? ev.googleGuests.map(g => Object.assign({}, g)) : [];
       eventAtts.forEach(att => {
-        const mem = idToMember[att.member_id];
+        const mem = resolvedIdToMember[att.member_id];
         const mEmail = mem && mem.email ? String(mem.email).trim().toLowerCase() : '';
         if (!mEmail) return;
         const st = String(att.status || '').toLowerCase();
@@ -531,15 +571,19 @@
 
       return {
         ...ev,
+        id: cleanEvId || ev.id,
+        calendarAttended: finalYes.join(', '),
         googleGuests: mergedGoogleGuests,
         attendeesDetail: {
           ...existingDetail,
           yes: finalYes,
           no: finalNo,
           maybe: finalMaybe,
-          yesEmails: Array.from(new Set([...yesEmails, ...(existingDetail.yesEmails || [])])),
-          noEmails: Array.from(new Set([...noEmails, ...(existingDetail.noEmails || [])])),
-          maybeEmails: Array.from(new Set([...maybeEmails, ...(existingDetail.maybeEmails || [])]))
+          unanswered: finalUnanswered,
+          yesEmails: finalYesEmails,
+          noEmails: finalNoEmails,
+          maybeEmails: finalMaybeEmails,
+          unansweredEmails: finalUnansweredEmails
         }
       };
     });
@@ -552,8 +596,16 @@
     try {
       const res = await GasApi.getCalendarEvents().catch(() => null);
       if (res && res.success && Array.isArray(res.events)) {
-        try { localStorage.setItem('fcb_cached_events', JSON.stringify(res.events)); } catch (e) { }
-        const merged = mergeEventsWithAttendance(res.events, rawAttendance, idToMember);
+        let latestRawAttendance = rawAttendance;
+        try {
+          const sb = getClient();
+          if (sb) {
+            const { data: freshAtt } = await sb.from('attendance').select('*');
+            if (Array.isArray(freshAtt)) latestRawAttendance = freshAtt;
+          }
+        } catch (e) { }
+        const merged = mergeEventsWithAttendance(res.events, latestRawAttendance, idToMember);
+        try { localStorage.setItem('fcb_cached_events', JSON.stringify(merged)); } catch (e) { }
         window.eventsData = merged;
         syncUpcomingEquipmentToUI(merged);
         if (typeof renderCalendar === 'function') {
@@ -1025,22 +1077,24 @@
       const rawAttendance = resAttendance.data || [];
       const attendanceByEvent = {};
       rawAttendance.forEach(att => {
-        if (!attendanceByEvent[att.event_id]) {
-          attendanceByEvent[att.event_id] = { yes: [], no: [], maybe: [], unanswered: [], yesEmails: [], noEmails: [], maybeEmails: [], unansweredEmails: [] };
+        const eid = cleanEventId(att.event_id);
+        if (!eid) return;
+        if (!attendanceByEvent[eid]) {
+          attendanceByEvent[eid] = { yes: [], no: [], maybe: [], unanswered: [], yesEmails: [], noEmails: [], maybeEmails: [], unansweredEmails: [] };
         }
         const mObj = idToMember[att.member_id];
         const mName = mObj ? mObj.name : att.member_id;
         const mEmail = mObj ? mObj.email : '';
         const st = (att.status || '').toLowerCase();
         if (st === 'yes') {
-          attendanceByEvent[att.event_id].yes.push(mName);
-          if (mEmail) attendanceByEvent[att.event_id].yesEmails.push(mEmail);
+          attendanceByEvent[eid].yes.push(mName);
+          if (mEmail) attendanceByEvent[eid].yesEmails.push(mEmail);
         } else if (st === 'no') {
-          attendanceByEvent[att.event_id].no.push(mName);
-          if (mEmail) attendanceByEvent[att.event_id].noEmails.push(mEmail);
+          attendanceByEvent[eid].no.push(mName);
+          if (mEmail) attendanceByEvent[eid].noEmails.push(mEmail);
         } else if (st === 'maybe') {
-          attendanceByEvent[att.event_id].maybe.push(mName);
-          if (mEmail) attendanceByEvent[att.event_id].maybeEmails.push(mEmail);
+          attendanceByEvent[eid].maybe.push(mName);
+          if (mEmail) attendanceByEvent[eid].maybeEmails.push(mEmail);
         }
       });
 
@@ -1092,6 +1146,7 @@
       });
 
       // 7. キャッシュイベントと Supabase 出欠を即時同期マージ (0ms で画面描画を即時解放)
+      _cachedIdToMember = idToMember;
       const mergedEvents = mergeEventsWithAttendance(initialEvents, resAttendance.data || [], idToMember);
       const upcomingEquipment = buildUpcomingEquipment(
         mergedEvents,
@@ -1181,7 +1236,7 @@
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
-      const eventId = String(payload.eventId || '').trim();
+      const eventId = cleanEventId(payload.eventId);
       let memberId = payload.memberId;
 
       // 1. memberId が未指定の場合、名前またはメールから確実に逆引き解決
@@ -1264,7 +1319,7 @@
         console.warn('[RealtimeUpdate] UI update warning:', uiErr);
       }
 
-      // 4. 裏側で Google カレンダー同期を確実に実行 (ユーザーは待たせない)
+      // 4. Google カレンダー同期を Supabase JWT 認可付き GAS RPC で実行
       const calPayload = {
         eventId: eventId,
         originalDate: payload.originalDate || '',
@@ -1275,24 +1330,25 @@
       };
 
       try {
-        fetch(GAS_ENDPOINT_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            functionName: 'updateEventAttendance',
-            args: [calPayload]
-          })
-        })
-          .then(r => r.json())
-          .then(res => {
-            console.log('⚡ [CalendarSync] Google Calendar sync response:', res);
-          })
-          .catch(e => console.warn('[CalendarSync] Non-blocking calendar sync warning:', e));
+        const res = await GasApi.updateEventAttendance(calPayload);
+        if (!res || !res.success) {
+          console.error('❌ [CalendarSync] Google Calendar sync failed:', res ? res.error : 'Unknown error');
+          return {
+            success: false,
+            supabaseSaved: true,
+            error: (res && res.error) || 'Googleカレンダーへの反映に失敗しました'
+          };
+        }
+        console.log('⚡ [CalendarSync] Google Calendar sync response:', res);
+        return res;
       } catch (syncErr) {
-        console.warn('[CalendarSync] Kick failed:', syncErr);
+        console.error('❌ [CalendarSync] Google Calendar sync error:', syncErr);
+        return {
+          success: false,
+          supabaseSaved: true,
+          error: syncErr && syncErr.message ? syncErr.message : String(syncErr)
+        };
       }
-
-      return { success: true };
     },
 
     /**
@@ -3527,6 +3583,7 @@
     'saveCalendarEvent',
     'deleteCalendarEvent',
     'getCalendarEventsForUser',
+    'updateEventAttendance',
     'apiGetOAuthAuthUrl',
     'apiExchangeOAuthCode'
   ]);
@@ -3536,7 +3593,7 @@
       if (!ALLOWED_GAS_FUNCTIONS.has(functionName)) {
         throw new Error(`許可されていない GAS RPC 呼び出しです: ${functionName}`);
       }
-      const needsUserJwt = ['saveCalendarEvent', 'deleteCalendarEvent', 'getCalendarEventsForUser'].includes(functionName);
+      const needsUserJwt = ['saveCalendarEvent', 'deleteCalendarEvent', 'getCalendarEventsForUser', 'updateEventAttendance'].includes(functionName);
       const accessToken = needsUserJwt ? await getAccessToken() : '';
       if (needsUserJwt && !accessToken) {
         throw new Error('ログインセッションが確認できません。再ログインしてください。');
@@ -3555,6 +3612,7 @@
     saveCalendarEvent(payload) { return this.call('saveCalendarEvent', payload); },
     deleteCalendarEvent(payload) { return this.call('deleteCalendarEvent', payload); },
     getCalendarEvents() { return this.call('getCalendarEventsForUser'); },
+    updateEventAttendance(payload) { return this.call('updateEventAttendance', payload); },
     getOAuthAuthUrl(email) { return this.call('apiGetOAuthAuthUrl', email); },
     exchangeOAuthCode(code, redirectUri) { return this.call('apiExchangeOAuthCode', code, redirectUri); }
   };
@@ -3586,39 +3644,56 @@
       const rawEvents = (resGCal && resGCal.success && Array.isArray(resGCal.events)) ? resGCal.events : null;
 
       // 2. Supabase の出欠テーブルから最新レコードを取得
-      const { data: rawAttendance } = await sb.from('attendance').select('*');
+      const { data: rawAttendance, error: attErr } = await sb.from('attendance').select('*');
+      if (attErr || !Array.isArray(rawAttendance)) {
+        console.warn('[Resume] Attendance fetch skipped or failed:', attErr);
+        return;
+      }
 
       if (rawEvents) {
-        try { localStorage.setItem('fcb_cached_events', JSON.stringify(rawEvents)); } catch (e) { }
-
         const attendanceByEvent = {};
-        (rawAttendance || []).forEach(att => {
-          const eid = String(att.event_id || '').trim();
+        const latestAttendance = Array.isArray(rawAttendance) ? rawAttendance.map(a => Object.assign({}, a)) : [];
+        latestAttendance.forEach(att => {
+          const eid = cleanEventId(att.event_id);
+          if (!eid) return;
           if (!attendanceByEvent[eid]) attendanceByEvent[eid] = [];
           attendanceByEvent[eid].push(att);
         });
 
         // カレンダー側で変更された全メンバーの最新ステータスを Supabase に自動一括同期
+        const idToMember = Object.assign({}, _cachedIdToMember);
         const emailToMember = {};
         const nameToMemberLocal = {};
+        Object.keys(idToMember).forEach(mid => {
+          const m = idToMember[mid];
+          if (!m) return;
+          if (m.email) emailToMember[String(m.email).trim().toLowerCase()] = m;
+          if (m.name) {
+            const cleanN = normalizeAttendanceName(m.name);
+            if (cleanN) nameToMemberLocal[cleanN] = m;
+          }
+        });
         try {
           const cachedRoster = localStorage.getItem('fcb_cached_roster');
           if (cachedRoster) {
             const rList = JSON.parse(cachedRoster);
             (rList || []).forEach(m => {
-              if (m.email && m.id) emailToMember[String(m.email).trim().toLowerCase()] = m;
-              if (m.name && m.id) {
-                const cleanN = String(m.name).replace(/[\s\u3000]+/g, '').toLowerCase();
+              const mId = m.id || m.memberId;
+              if (mId && !idToMember[mId]) idToMember[mId] = m;
+              if (m.email && mId) emailToMember[String(m.email).trim().toLowerCase()] = m;
+              if (m.name && mId) {
+                const cleanN = normalizeAttendanceName(m.name);
                 if (cleanN) nameToMemberLocal[cleanN] = m;
               }
             });
           }
         } catch (e) { }
 
+        const myMemberId = (window.currentUser && (window.currentUser.memberId || window.currentUser.id)) || '';
         const hasEmailMap = Object.keys(emailToMember).length > 0;
         const upsertBatch = [];
         for (const ev of rawEvents) {
-          const cleanEvId = String(ev.id || '').split('@')[0];
+          const cleanEvId = cleanEventId(ev.id);
           const detail = ev.attendeesDetail || {};
           const eventAtts = attendanceByEvent[cleanEvId] || attendanceByEvent[ev.id] || [];
 
@@ -3626,9 +3701,17 @@
             if (!mem) return;
             const mId = mem.id || mem.memberId;
             if (!mId) return;
+            // セッション直前の操作や直近30秒以内のアプリ更新は古いカレンダー状態で上書きしない
+            if (myMemberId && mId === myMemberId && window.sessionAttendance && (window.sessionAttendance[cleanEvId] || window.sessionAttendance[ev.id])) {
+              return;
+            }
             const existing = eventAtts.find(a => a.member_id === mId);
+            if (existing && existing.updated_at) {
+              const ageMs = Date.now() - new Date(existing.updated_at).getTime();
+              if (!isNaN(ageMs) && ageMs >= 0 && ageMs < 30000) return;
+            }
             if (!existing || existing.status !== status) {
-              upsertBatch.push({
+              const rec = {
                 event_id: cleanEvId,
                 member_id: mId,
                 event_date: ev.date || null,
@@ -3636,7 +3719,11 @@
                 category: ev.category || 'その他',
                 status: status,
                 updated_at: new Date().toISOString()
-              });
+              };
+              upsertBatch.push(rec);
+              const lIdx = latestAttendance.findIndex(a => cleanEventId(a.event_id) === cleanEvId && a.member_id === mId);
+              if (lIdx >= 0) latestAttendance[lIdx] = rec;
+              else latestAttendance.push(rec);
             }
           };
 
@@ -3647,7 +3734,7 @@
           };
           const processNameList = (names, status) => {
             (names || []).forEach(nm => {
-              const cleanN = String(nm).replace(/[\s\u3000]+/g, '').toLowerCase();
+              const cleanN = normalizeAttendanceName(nm);
               pushUpsert(nameToMemberLocal[cleanN], status);
             });
           };
@@ -3668,8 +3755,11 @@
           await sb.from('attendance').upsert(upsertBatch, { onConflict: 'event_id,member_id' });
         }
 
-        // 最新イベントをアプリのメモリに適用
-        window.eventsData = rawEvents;
+        // Supabase 出欠データとマージしてからキャッシュ・画面に適用
+        const mergedEvents = mergeEventsWithAttendance(rawEvents, latestAttendance, idToMember);
+        try { localStorage.setItem('fcb_cached_events', JSON.stringify(mergedEvents)); } catch (e) { }
+        window.eventsData = mergedEvents;
+        syncUpcomingEquipmentToUI(mergedEvents);
 
         // 画面の即時再描画
         if (typeof renderCalendar === 'function') {

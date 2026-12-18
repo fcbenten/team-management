@@ -97,7 +97,8 @@ function doPost(e) {
     const USER_AUTH_FUNCTIONS = new Set([
       'saveCalendarEvent',
       'deleteCalendarEvent',
-      'getCalendarEventsForUser'
+      'getCalendarEventsForUser',
+      'updateEventAttendance'
     ]);
     const PUBLIC_OAUTH_FUNCTIONS = new Set([
       'apiGetOAuthAuthUrl',
@@ -116,6 +117,9 @@ function doPost(e) {
         })).setMimeType(ContentService.MimeType.JSON);
       }
       GasSupabaseService.setRequestAccessToken(postData.accessToken);
+      if (typeof GasSupabaseService.setRequestUser === 'function') {
+        GasSupabaseService.setRequestUser(authCheck);
+      }
     } else if (INTERNAL_FUNCTIONS.has(functionName)) {
       if (!isValidGasInternalSecret(postData.internalSecret)) {
         return ContentService.createTextOutput(JSON.stringify({

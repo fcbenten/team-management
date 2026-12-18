@@ -12,6 +12,15 @@ class GasSupabaseService {
 
   static clearRequestAccessToken() {
     this._requestAccessToken = '';
+    this._requestUser = null;
+  }
+
+  static setRequestUser(authCheck) {
+    this._requestUser = authCheck || null;
+  }
+
+  static getRequestUser() {
+    return this._requestUser || null;
   }
 
   /**
@@ -42,7 +51,7 @@ class GasSupabaseService {
         return { valid: false, error: 'ユーザー認証に失敗しました。' };
       }
 
-      const memUrl = `${Config.SUPABASE.URL}/rest/v1/members?auth_user_id=eq.${encodeURIComponent(user.id)}&is_past=eq.false&select=member_id,name,role&limit=1`;
+      const memUrl = `${Config.SUPABASE.URL}/rest/v1/members?auth_user_id=eq.${encodeURIComponent(user.id)}&is_past=eq.false&select=member_id,name,role,email&limit=1`;
       const memRes = UrlFetchApp.fetch(memUrl, {
         method: 'get',
         headers: {

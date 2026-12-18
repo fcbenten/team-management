@@ -268,18 +268,28 @@ function setMyAttendance(evOrKey, status) {
       .then(res => {
         if (res && res.success) {
           if (res.event && window.eventsData) {
-            const idx = window.eventsData.findIndex(e => (res.event.id && e.id === res.event.id) || (e.date === res.event.date && e.title === res.event.title));
+            const targetCleanId = String(res.event.id || '').split('@')[0];
+            const idx = window.eventsData.findIndex(e => (targetCleanId && String(e.id || '').split('@')[0] === targetCleanId) || (e.date === res.event.date && e.title === res.event.title));
             if (idx >= 0) {
-              window.eventsData[idx] = res.event;
+              window.eventsData[idx] = Object.assign({}, window.eventsData[idx], res.event, {
+                id: targetCleanId || window.eventsData[idx].id
+              });
             }
+            try { localStorage.setItem('fcb_cached_events', JSON.stringify(window.eventsData)); } catch (e) {}
             updateUnansweredBadges();
           }
         } else {
           console.error('Calendar update failed on backend:', res ? res.error : 'Unknown error');
+          if (typeof showToastMessage === 'function') {
+            showToastMessage('Googleカレンダーへの反映に失敗しました', true);
+          }
         }
       })
       .catch(err => {
         console.error('updateEventAttendance Error:', err);
+        if (typeof showToastMessage === 'function') {
+          showToastMessage('Googleカレンダーへの反映に失敗しました', true);
+        }
       });
   }
 }
@@ -2175,7 +2185,7 @@ window.currentEditRemovedGuests = [];
 
             for (let i = 0; i < window.eventsData.length; i++) {
               const cur = window.eventsData[i];
-              const isIdMatch = (res.event.id && cur.id && cur.id === res.event.id);
+              const isIdMatch = (res.event.id && cur.id && String(cur.id).split('@')[0] === String(res.event.id).split('@')[0]);
               const isInfoMatch = (normOrigDate && normalizeDateStr(cur.date) === normOrigDate && String(cur.title || '').trim() === String(payload.originalTitle || '').trim());
               const isRefMatch = (window.currentViewingEvent && cur === window.currentViewingEvent);
 

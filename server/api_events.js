@@ -637,7 +637,7 @@ function saveCalendarEvent(payload) {
     const guestSummary = buildCalendarAppGuestSummary(event, memberMap);
 
     const eventResult = {
-      id: event ? event.getId() : (eventId || ''),
+      id: CalendarService.getCleanEventId(event ? event.getId() : (eventId || '')),
       title: title,
       date: dateStr,
       timeRange: timeRange,
@@ -745,17 +745,20 @@ function updateEventAttendance(payload) {
     const originalTitle = String(payload.originalTitle || '').trim();
     const status = String(payload.status || '').trim().toLowerCase(); // 'yes' | 'no' | 'maybe'
 
-    let userEmail = '';
-    try {
-      userEmail = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
-    } catch (e) {}
-
+    const reqUser = (typeof GasSupabaseService.getRequestUser === 'function') ? GasSupabaseService.getRequestUser() : null;
+    const verifiedEmail = reqUser
+      ? String((reqUser.member && reqUser.member.email) || (reqUser.user && reqUser.user.email) || '').trim().toLowerCase()
+      : '';
+    let userEmail = verifiedEmail;
     if (!userEmail) {
       userEmail = String(payload.userEmail || '').trim().toLowerCase();
     }
+    if (!userEmail) {
+      return { success: false, error: 'ユーザーメールアドレスを特定できませんでした' };
+    }
 
     const memberMap = GasSupabaseService.getMemberMap();
-    const userName = payload.userName || memberMap[userEmail] || userEmail.split('@')[0];
+    const userName = (reqUser && reqUser.member && reqUser.member.name) || memberMap[userEmail] || payload.userName || userEmail.split('@')[0];
 
     // CalendarApp.GuestStatus のマッピング
     let targetGuestStatus = CalendarApp.GuestStatus.MAYBE;
@@ -815,9 +818,14 @@ function updateEventAttendance(payload) {
 
     // 2. チームカレンダー自体の出席ステータスを確実にパッチ更新（Advanced Calendar API）
     const targetStatusStr = (status === 'yes' ? 'accepted' : (status === 'no' ? 'declined' : 'tentative'));
+    let patchOk = false;
     try {
-      CalendarService.patchEventAttendance(Config.CALENDAR_ID, actualEventId, userEmail, userName, targetStatusStr);
-      SystemLogger.info(`[CalendarSync] patchEventAttendance success for ${userEmail} -> ${targetStatusStr}`);
+      patchOk = CalendarService.patchEventAttendance(Config.CALENDAR_ID, actualEventId, userEmail, userName, targetStatusStr);
+      if (patchOk) {
+        SystemLogger.info(`[CalendarSync] patchEventAttendance success for ${userEmail} -> ${targetStatusStr}`);
+      } else {
+        SystemLogger.warn(`[CalendarSync] patchEventAttendance returned false for ${userEmail} -> ${targetStatusStr}`);
+      }
     } catch (patchErr) {
       SystemLogger.error(`[CalendarSync] patchEventAttendance error: ` + patchErr.toString());
     }
@@ -894,10 +902,22 @@ function updateEventAttendance(payload) {
 
     const startH = Utilities.formatDate(sTime, 'Asia/Tokyo', 'HH:mm');
     const endH = Utilities.formatDate(eTime, 'Asia/Tokyo', 'HH:mm');
+    const evTitle = targetEvent.getTitle();
+    const catMeta = classifyCalendarEventTitle(evTitle);
+    const guestSummary = buildCalendarAppGuestSummary(targetEvent, memberMap);
+    const guestStatusCode = status === 'yes' ? 'YES' : (status === 'no' ? 'NO' : (status === 'maybe' ? 'MAYBE' : 'UNKNOWN'));
+    const mergedGoogleGuests = Array.isArray(guestSummary.googleGuests) ? guestSummary.googleGuests.slice() : [];
+    const existingGuest = mergedGoogleGuests.find(gg => String(gg.email || '').trim().toLowerCase() === userEmail);
+    if (existingGuest) {
+      existingGuest.status = guestStatusCode;
+      if (userName) existingGuest.name = userName;
+    } else if (userEmail) {
+      mergedGoogleGuests.push({ email: userEmail, name: userName || userEmail, status: guestStatusCode });
+    }
 
     const updatedEventData = {
-      id: targetEvent.getId(),
-      title: targetEvent.getTitle(),
+      id: CalendarService.getCleanEventId(targetEvent.getId()),
+      title: evTitle,
       date: Utilities.formatDate(sTime, 'Asia/Tokyo', 'yyyy/MM/dd'),
       timeRange: isAllDay ? '終日' : `${startH} - ${endH}`,
       isAllDay: isAllDay,
@@ -905,7 +925,11 @@ function updateEventAttendance(payload) {
       endTimeStr: isAllDay ? '12:00' : endH,
       location: targetEvent.getLocation() || '',
       description: cleanDescriptionText(targetEvent.getDescription()),
+      category: catMeta.category,
+      isMatch: catMeta.isMatch,
+      opponent: catMeta.opponent,
       calendarAttended: yesList.join(', '),
+      googleGuests: mergedGoogleGuests,
       attendeesDetail: {
         yes: yesList,
         no: noList,
@@ -920,6 +944,7 @@ function updateEventAttendance(payload) {
 
     return {
       success: true,
+      patchOk: patchOk,
       message: 'Googleカレンダーに出欠を保存しました',
       event: updatedEventData,
       status: status,
