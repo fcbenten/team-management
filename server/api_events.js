@@ -961,3 +961,154 @@ function updateEventAttendance(payload) {
     return { success: false, error: '出欠更新エラー: ' + err.toString() };
   }
 }
+
+/**
+ * 1月以降（2027/01/01〜）の既存予定に対し、未招待の現役メンバーのみをゲスト追加する（プレビュー）
+ */
+function previewAddMissingActiveMembersFromJan2027() {
+  return _syncMissingActiveMembersFromDate('2027-01-01T00:00:00+09:00', true);
+}
+
+/**
+ * 1月以降（2027/01/01〜）の既存予定に対し、未招待の現役メンバーのみをゲスト追加する（本番実行）
+ */
+function runAddMissingActiveMembersFromJan2027() {
+  return _syncMissingActiveMembersFromDate('2027-01-01T00:00:00+09:00', false);
+}
+
+/**
+ * 指定日時以降のチームカレンダー予定へ、未招待の現役メンバーをゲスト追加する共通ヘルパー
+ * 既存のゲストおよび回答済みステータスは維持し、未追加メンバーのみを追加する
+ *
+ * @param {string} timeMinIso - 検索開始日時 (ISO 8601)
+ * @param {boolean} dryRun - true の場合は変更せず対象のみログ出力
+ * @returns {Object} 実行結果サマリー
+ */
+function _syncMissingActiveMembersFromDate(timeMinIso, dryRun) {
+  const activeMembers = GasSupabaseService.getActiveRegularMembersWithEmail();
+  if (!activeMembers || activeMembers.length === 0) {
+    throw new Error('現役メンバーの取得に失敗しました（0件）');
+  }
+
+  // Supabase 側の回答済み出欠も照合し、万一カレンダー未登録のまま回答済みだった場合もステータスを保持する
+  const sbStatusByEventMember = {};
+  try {
+    const attUrl = `${Config.SUPABASE.URL}/rest/v1/attendance?event_date=gte.2027/01/01&select=event_id,member_id,status`;
+    const attRes = UrlFetchApp.fetch(attUrl, {
+      method: 'get',
+      headers: GasSupabaseService.getHeaders(),
+      muteHttpExceptions: true
+    });
+    if (attRes.getResponseCode() === 200) {
+      const attRows = JSON.parse(attRes.getContentText()) || [];
+      attRows.forEach(r => {
+        const cleanId = CalendarService.getCleanEventId(r.event_id);
+        if (cleanId && r.member_id && r.status) {
+          sbStatusByEventMember[`${cleanId}::${r.member_id}`] = String(r.status).toLowerCase();
+        }
+      });
+    }
+  } catch (e) {
+    SystemLogger.warn('[GuestBackfill] Supabase attendance lookup skipped: ' + e.toString());
+  }
+
+  const teamCalLower = String(Config.CALENDAR_ID || '').trim().toLowerCase();
+  const events = [];
+  let pageToken = null;
+  do {
+    const params = {
+      timeMin: timeMinIso,
+      singleEvents: true,
+      orderBy: 'startTime',
+      maxResults: 250
+    };
+    if (pageToken) params.pageToken = pageToken;
+    const calRes = Calendar.Events.list(Config.CALENDAR_ID, params);
+    if (calRes && Array.isArray(calRes.items)) {
+      events.push.apply(events, calRes.items);
+    }
+    pageToken = calRes && calRes.nextPageToken ? calRes.nextPageToken : null;
+  } while (pageToken);
+
+  const summary = {
+    dryRun: !!dryRun,
+    activeMemberCount: activeMembers.length,
+    scannedEvents: events.length,
+    updatedEvents: 0,
+    addedGuestsTotal: 0,
+    details: []
+  };
+
+  events.forEach(item => {
+    if (!item || item.status === 'cancelled') return;
+    const cleanId = CalendarService.getCleanEventId(item.id);
+    const existingAttendees = Array.isArray(item.attendees) ? item.attendees.slice() : [];
+    const existingEmails = new Set(
+      existingAttendees
+        .map(a => String((a && a.email) || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+
+    const addedNames = [];
+    const nextAttendees = existingAttendees.slice();
+
+    activeMembers.forEach(mem => {
+      const em = String(mem.email || '').trim().toLowerCase();
+      if (!em || em === teamCalLower || existingEmails.has(em)) return;
+
+      const sbSt = sbStatusByEventMember[`${cleanId}::${mem.member_id}`] || '';
+      let respStatus = 'needsAction';
+      if (sbSt === 'yes') respStatus = 'accepted';
+      else if (sbSt === 'no') respStatus = 'declined';
+      else if (sbSt === 'maybe') respStatus = 'tentative';
+
+      nextAttendees.push({
+        email: em,
+        displayName: mem.name || em,
+        responseStatus: respStatus
+      });
+      existingEmails.add(em);
+      addedNames.push(`${mem.name}(${respStatus})`);
+    });
+
+    if (addedNames.length === 0) return;
+
+    const dateLabel = (item.start && (item.start.date || item.start.dateTime)) || '';
+    if (!dryRun) {
+      let patched = false;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          Calendar.Events.patch({ attendees: nextAttendees }, Config.CALENDAR_ID, item.id, { sendUpdates: 'none' });
+          patched = true;
+          break;
+        } catch (err) {
+          if (/Rate Limit Exceeded|Quota|429|403/i.test(err.toString()) && attempt < 3) {
+            Utilities.sleep(attempt * 800);
+            continue;
+          }
+          throw err;
+        }
+      }
+      if (patched) Utilities.sleep(300);
+    }
+
+    summary.updatedEvents++;
+    summary.addedGuestsTotal += addedNames.length;
+    const entry = {
+      id: item.id,
+      date: dateLabel,
+      title: item.summary || '',
+      addedCount: addedNames.length,
+      added: addedNames
+    };
+    summary.details.push(entry);
+    SystemLogger.info(`[GuestBackfill${dryRun ? ':DRY' : ''}] ${dateLabel} ${item.summary || ''} -> +${addedNames.length} (${addedNames.join(', ')})`);
+  });
+
+  if (!dryRun && summary.updatedEvents > 0) {
+    clearAppCache();
+  }
+
+  Logger.log(JSON.stringify(summary, null, 2));
+  return summary;
+}

@@ -266,6 +266,29 @@ class GasSupabaseService {
   }
 
   /**
+   * 現役メンバー（OB・特殊枠・休部中を除外しメール登録済のみ）を取得
+   * @returns {Array<Object>}
+   */
+  static getActiveRegularMembersWithEmail() {
+    try {
+      const url = `${Config.SUPABASE.URL}/rest/v1/members?is_past=eq.false&is_suspended=eq.false&member_type=eq.REGULAR&select=member_id,name,number,role,email&order=number.asc`;
+      const res = UrlFetchApp.fetch(url, {
+        method: 'get',
+        headers: this.getHeaders(),
+        muteHttpExceptions: true
+      });
+
+      if (res.getResponseCode() === 200) {
+        const rows = JSON.parse(res.getContentText()) || [];
+        return rows.filter(m => String(m.email || '').trim().includes('@'));
+      }
+    } catch (e) {
+      SystemLogger.error('[SupabaseService] Error in getActiveRegularMembersWithEmail: ' + e.toString());
+    }
+    return [];
+  }
+
+  /**
    * Googleカレンダー出欠照合用: { [email]: name } のマッピングマップを取得
    * @returns {Object}
    */
