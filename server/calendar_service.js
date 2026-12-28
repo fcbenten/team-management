@@ -281,46 +281,65 @@ class CalendarService {
       if (!accessToken) return false;
 
       const cleanId = this.getCleanEventId(eventId);
-      const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${cleanId}`;
-      
+      const quotaParam = 'quotaUser=' + encodeURIComponent(String(userEmail).trim().toLowerCase());
+      const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${cleanId}?${quotaParam}`;
+
+      const fetchWithBackoff = (options, retryOn404) => {
+        let resp = null;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          resp = UrlFetchApp.fetch(url, options);
+          const code = resp.getResponseCode();
+          if (code === 404 && retryOn404 && attempt === 1) {
+            Utilities.sleep(1200);
+            continue;
+          }
+          if ((code === 403 || code === 429) && attempt < 3) {
+            Utilities.sleep(attempt * 800);
+            continue;
+          }
+          return resp;
+        }
+        return resp;
+      };
+
       // 1. GET request to fetch the existing attendees array
       const getOptions = {
         method: 'get',
         headers: { Authorization: `Bearer ${accessToken}` },
         muteHttpExceptions: true
       };
-      
-      let getResp = UrlFetchApp.fetch(url, getOptions);
-      if (getResp.getResponseCode() === 404 && waitForInvite) {
-        // チームカレンダー側でゲスト追加した直後は個人カレンダーへの招待反映が遅れるため1回だけ待機リトライ
-        Utilities.sleep(1200);
-        getResp = UrlFetchApp.fetch(url, getOptions);
-      }
+
+      const getResp = fetchWithBackoff(getOptions, waitForInvite);
       if (getResp.getResponseCode() !== 200) {
         this._logPersonalSyncHttpFailure('GET', cleanId, getResp);
         return false;
       }
-      
+
       const eventData = JSON.parse(getResp.getContentText());
       if (eventData.status === 'cancelled') {
         SystemLogger.info(`[CalendarSync] Personal event ${cleanId} is cancelled for ${userEmail}; skipping patch.`);
         return false;
       }
-      let attendees = eventData.attendees || [];
+      const attendees = eventData.attendees || [];
       let found = false;
-      
+      let targetAttendeeEmail = userEmail;
+
       SystemLogger.info(`[CalendarSync] GET Event success for ${cleanId}. Found ${attendees.length} attendees.`);
-      
+
       const targetResponse = (status === 'yes' ? 'accepted' : (status === 'no' ? 'declined' : 'tentative'));
-      
+
       for (let i = 0; i < attendees.length; i++) {
         if (attendees[i].self || (attendees[i].email && attendees[i].email.toLowerCase() === userEmail.toLowerCase())) {
+          if (attendees[i].responseStatus === targetResponse) {
+            return true;
+          }
           attendees[i].responseStatus = targetResponse;
+          if (attendees[i].email) targetAttendeeEmail = attendees[i].email;
           found = true;
           break;
         }
       }
-      
+
       if (!found) {
         attendees.push({
           email: userEmail,
@@ -328,9 +347,12 @@ class CalendarService {
         });
       }
 
-      // 2. PATCH request with the updated attendees array
+      // 2. PATCH request: 主催者でなければ本人のみ送信してクォータ消費と競合を最小化
+      const isOrganizerSelf = Boolean(eventData.organizer && eventData.organizer.self);
       const patchBody = {
-        attendees: attendees
+        attendees: isOrganizerSelf
+          ? attendees
+          : [{ email: targetAttendeeEmail, responseStatus: targetResponse }]
       };
 
       const patchOptions = {
@@ -343,7 +365,7 @@ class CalendarService {
         muteHttpExceptions: true
       };
 
-      const patchResp = UrlFetchApp.fetch(url, patchOptions);
+      const patchResp = fetchWithBackoff(patchOptions, false);
       if (patchResp.getResponseCode() >= 200 && patchResp.getResponseCode() < 300) {
         SystemLogger.info(`[CalendarSync] PATCH Event success for ${cleanId}. Updated ${userEmail} to ${targetResponse}.`);
         return true;

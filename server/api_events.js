@@ -170,6 +170,7 @@ function parseEventItemDetails(item, memberMap, teamCalEmail) {
     location: location,
     description: description,
     googleCalendarUrl: googleCalendarUrl,
+    calendarUpdatedAt: item.updated || '',
     category: category,
     isMatch: isMatch,
     opponent: opponent,
@@ -339,6 +340,7 @@ function getCalendarEvents(memberMap) {
         location: location,
         description: cleanDescriptionText(description),
         googleCalendarUrl: googleCalendarUrl,
+        calendarUpdatedAt: (typeof event.getLastUpdated === 'function' && event.getLastUpdated()) ? event.getLastUpdated().toISOString() : '',
         category: category,
         isMatch: isMatch,
         opponent: opponent,
@@ -797,7 +799,7 @@ function updateEventAttendance(payload) {
 
     const actualEventId = targetEvent.getId();
 
-    // 1. チームカレンダー上のゲスト確認（追記は下の patchEventAttendance の sendUpdates:'none' で一括実施して書き込み回数を節約）
+    // 1. チームカレンダー上のゲスト確認
     const guests = targetEvent.getGuestList(true);
     let guestObj = null;
     for (let i = 0; i < guests.length; i++) {
@@ -807,33 +809,47 @@ function updateEventAttendance(payload) {
       }
     }
 
-    // 2. チームカレンダー自体の出席ステータスをパッチ更新（Advanced Calendar API）
     const targetStatusStr = (status === 'yes' ? 'accepted' : (status === 'no' ? 'declined' : 'tentative'));
-    let patchOk = false;
-    let patchErrDetail = '';
-    try {
-      patchOk = CalendarService.patchEventAttendance(Config.CALENDAR_ID, actualEventId, userEmail, userName, targetStatusStr);
-      if (patchOk) {
-        SystemLogger.info(`[CalendarSync] patchEventAttendance success for ${userEmail} -> ${targetStatusStr}`);
-      } else {
-        patchErrDetail = `patchEventAttendance returned false for ${userEmail} (${actualEventId}) -> ${targetStatusStr}`;
-        SystemLogger.warn(`[CalendarSync] ${patchErrDetail}`);
-      }
-    } catch (patchErr) {
-      patchErrDetail = patchErr.toString();
-      SystemLogger.warn(`[CalendarSync] patchEventAttendance exception: ` + patchErrDetail);
-    }
-
-    // 3. ユーザーの個人カレンダーへの同期（本人の OAuth トークン経由でも出欠がチームカレンダーへ自動反映される）
     const wasNewlyInvited = !guestObj && Boolean(userEmail);
     let personalSyncOk = false;
+    let patchOk = false;
+    let patchErrDetail = '';
+    let refreshToken = null;
     try {
-      const refreshToken = GasSupabaseService.getMemberToken(userEmail);
-      if (refreshToken) {
-        personalSyncOk = CalendarService.updateMemberCalendarAttendanceViaToken(refreshToken, actualEventId, userEmail, status, wasNewlyInvited);
+      refreshToken = GasSupabaseService.getMemberToken(userEmail);
+    } catch (tokErr) {}
+
+    // 2. 既に招待済みで本人カレンダー連携がある場合は、まず本人の OAuth トークンで正規の RSVP 更新を実行
+    if (refreshToken && !wasNewlyInvited) {
+      try {
+        personalSyncOk = CalendarService.updateMemberCalendarAttendanceViaToken(refreshToken, actualEventId, userEmail, status, false);
+      } catch (tokenErr) {
+        SystemLogger.warn(`[CalendarSync] Personal calendar sync skipped or failed for ${userEmail}: ` + tokenErr.toString());
       }
-    } catch (tokenErr) {
-      SystemLogger.warn(`[CalendarSync] Personal calendar sync skipped or failed for ${userEmail}: ` + tokenErr.toString());
+    }
+
+    // 3. 未招待ゲストの追加、未連携メンバー、または個人カレンダー更新ができなかった場合はチームカレンダー側もパッチ
+    if (wasNewlyInvited || !personalSyncOk) {
+      try {
+        patchOk = CalendarService.patchEventAttendance(Config.CALENDAR_ID, actualEventId, userEmail, userName, targetStatusStr);
+        if (patchOk) {
+          SystemLogger.info(`[CalendarSync] patchEventAttendance success for ${userEmail} -> ${targetStatusStr}`);
+        } else {
+          patchErrDetail = `patchEventAttendance returned false for ${userEmail} (${actualEventId}) -> ${targetStatusStr}`;
+          SystemLogger.warn(`[CalendarSync] ${patchErrDetail}`);
+        }
+      } catch (patchErr) {
+        patchErrDetail = patchErr.toString();
+        SystemLogger.warn(`[CalendarSync] patchEventAttendance exception: ` + patchErrDetail);
+      }
+
+      if (refreshToken && wasNewlyInvited && !personalSyncOk) {
+        try {
+          personalSyncOk = CalendarService.updateMemberCalendarAttendanceViaToken(refreshToken, actualEventId, userEmail, status, true);
+        } catch (tokenErr) {
+          SystemLogger.warn(`[CalendarSync] Personal calendar sync skipped or failed for ${userEmail}: ` + tokenErr.toString());
+        }
+      }
     }
 
     if (!patchOk && !personalSyncOk) {
@@ -929,6 +945,7 @@ function updateEventAttendance(payload) {
       endTimeStr: isAllDay ? '12:00' : endH,
       location: targetEvent.getLocation() || '',
       description: cleanDescriptionText(targetEvent.getDescription()),
+      calendarUpdatedAt: new Date().toISOString(),
       category: catMeta.category,
       isMatch: catMeta.isMatch,
       opponent: catMeta.opponent,
