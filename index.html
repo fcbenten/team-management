@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261218-204956";</script>
+  <script>window.APP_BUILD_VERSION = "20261228-105839";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -3540,69 +3540,6 @@ html.no-scroll {
 .home-block-icon {
   font-size: 1rem;
   color: var(--text-muted);
-}
-
-/* 次節未定カード */
-.home-tbd-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px;
-  background: var(--bg-subtle, #f8fafc);
-  border: 1px dashed var(--border-color);
-  border-radius: var(--radius);
-  transition: border-color 0.2s ease, background-color 0.2s ease;
-}
-
-.home-tbd-icon-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--bg-muted, #f1f5f9);
-  flex-shrink: 0;
-}
-
-.home-tbd-icon {
-  font-size: 22px;
-  color: var(--text-muted);
-}
-
-.home-tbd-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.home-tbd-badge-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.tbd-status-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 20px;
-  box-sizing: border-box;
-  padding: 0 7px;
-  font-size: 0.68rem;
-  font-weight: var(--fw-medium);
-  line-height: 1;
-  color: var(--text-muted);
-  background: var(--border-color, #e2e8f0);
-  border-radius: 4px;
-  white-space: nowrap;
-}
-
-.home-tbd-desc {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  line-height: 1.4;
 }
 
 /* 7. ホーム最上部「あなたの未対応」統合アラートカード */
@@ -15771,17 +15708,8 @@ th.sort-active .sort-icon {
           <div id="homeNextOfficialContent" class="home-shared-card-wrap">
             <div id="homeNextOfficialMount"></div>
           </div>
-          <div id="homeNoNextOfficialMsg" class="home-tbd-card hidden">
-            <div class="home-tbd-icon-wrap">
-              <span class="material-symbols-outlined home-tbd-icon">calendar_month</span>
-            </div>
-            <div class="home-tbd-info">
-              <div class="home-tbd-badge-row">
-                <span class="category-badge badge-official">公式戦</span>
-                <span class="tbd-status-pill">次節未定</span>
-              </div>
-              <div class="home-tbd-desc">現在、確定している公式戦（都リーグ・大会等）の予定はありません</div>
-            </div>
+          <div id="homeNoNextOfficialMsg" class="home-empty-state hidden">
+            現在、確定している公式戦（都リーグ・大会等）の予定はありません
           </div>
         </div>
       </div>
@@ -15804,7 +15732,7 @@ th.sort-active .sort-icon {
           </div>
 
           <div id="homeNoRecentMatchMsg" class="home-empty-state hidden">
-            登録されている試合記録がありません
+            試合記録がありません
           </div>
         </div>
 
@@ -15963,9 +15891,13 @@ th.sort-active .sort-icon {
   </div>
 </template>
 
-<!-- 試合結果一覧 検索・絞り込み結果0件時の空状態メッセージテンプレート -->
+<!-- 試合結果一覧 0件時・絞り込み結果0件時の空状態メッセージテンプレート -->
 <template id="tpl-results-empty">
-  <div class="card-box text-center text-muted py-2 text-sm results-empty-msg"></div>
+  <div class="empty-state p-32">
+    <span class="material-symbols-outlined text-4xl text-muted mb-8" style="display:block;">sports_soccer</span>
+    <div class="font-bold text-muted mb-4 results-empty-msg"></div>
+    <div class="text-xs text-muted results-empty-sub"></div>
+  </div>
 </template>
       <div id="tab-input" class="content-area">
   <div class="tab-loading-placeholder">
@@ -29692,7 +29624,7 @@ function initMatchHistory(data) {
   if (data.error) window.matchHistoryError = data.error;
   
   // シーズン（年）のフィルター用プルダウンを構築
-  const seasons = data.seasons || [];
+  const seasons = (data.seasons && data.seasons.length > 0) ? data.seasons : [String(new Date().getFullYear())];
   const seasonSelect = document.getElementById('seasonFilter');
   
   if (seasonSelect) {
@@ -29716,7 +29648,7 @@ window.filteredMatchResults = [];
 /**
  * 試合結果一覧の空状態メッセージをテンプレートから描画する
  */
-function setResultsEmptyMessage(container, message) {
+function setResultsEmptyMessage(container, message, subMessage) {
   if (!container) return;
   container.innerHTML = '';
   const tpl = document.getElementById('tpl-results-empty');
@@ -29724,6 +29656,8 @@ function setResultsEmptyMessage(container, message) {
     const clone = tpl.content.cloneNode(true);
     const msgEl = clone.querySelector('.results-empty-msg');
     if (msgEl) msgEl.textContent = message;
+    const subEl = clone.querySelector('.results-empty-sub');
+    if (subEl) subEl.textContent = subMessage || '';
     container.appendChild(clone);
   } else {
     container.textContent = message;
@@ -29746,7 +29680,7 @@ function filterMatchResults() {
   
   // データが存在しない場合
   if (!window.allMatchResults || window.allMatchResults.length === 0) {
-    setResultsEmptyMessage(container, '試合結果がありません');
+    setResultsEmptyMessage(container, '試合記録がありません', '「新規試合結果の作成」ボタンから試合結果を登録してみましょう。');
     if (loadMoreContainer) loadMoreContainer.classList.add('hidden');
     return;
   }
@@ -29773,7 +29707,7 @@ function renderMatchResults() {
   
   // 絞り込んだ結果が0件だった場合
   if (window.filteredMatchResults.length === 0) {
-    setResultsEmptyMessage(container, '条件に一致する試合がありません');
+    setResultsEmptyMessage(container, '条件に一致する試合がありません', '検索条件やフィルターを変更してお試しください。');
     if (loadMoreContainer) loadMoreContainer.classList.add('hidden');
     return;
   }
