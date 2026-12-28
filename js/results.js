@@ -15,7 +15,7 @@ function initMatchHistory(data) {
   if (data.error) window.matchHistoryError = data.error;
   
   // シーズン（年）のフィルター用プルダウンを構築
-  const seasons = data.seasons || [];
+  const seasons = (data.seasons && data.seasons.length > 0) ? data.seasons : [String(new Date().getFullYear())];
   const seasonSelect = document.getElementById('seasonFilter');
   
   if (seasonSelect) {
@@ -39,7 +39,7 @@ window.filteredMatchResults = [];
 /**
  * 試合結果一覧の空状態メッセージをテンプレートから描画する
  */
-function setResultsEmptyMessage(container, message) {
+function setResultsEmptyMessage(container, message, subMessage) {
   if (!container) return;
   container.innerHTML = '';
   const tpl = document.getElementById('tpl-results-empty');
@@ -47,6 +47,8 @@ function setResultsEmptyMessage(container, message) {
     const clone = tpl.content.cloneNode(true);
     const msgEl = clone.querySelector('.results-empty-msg');
     if (msgEl) msgEl.textContent = message;
+    const subEl = clone.querySelector('.results-empty-sub');
+    if (subEl) subEl.textContent = subMessage || '';
     container.appendChild(clone);
   } else {
     container.textContent = message;
@@ -69,7 +71,7 @@ function filterMatchResults() {
   
   // データが存在しない場合
   if (!window.allMatchResults || window.allMatchResults.length === 0) {
-    setResultsEmptyMessage(container, '試合結果がありません');
+    setResultsEmptyMessage(container, '試合記録がありません', '「新規試合結果の作成」ボタンから試合結果を登録してみましょう。');
     if (loadMoreContainer) loadMoreContainer.classList.add('hidden');
     return;
   }
@@ -96,7 +98,7 @@ function renderMatchResults() {
   
   // 絞り込んだ結果が0件だった場合
   if (window.filteredMatchResults.length === 0) {
-    setResultsEmptyMessage(container, '条件に一致する試合がありません');
+    setResultsEmptyMessage(container, '条件に一致する試合がありません', '検索条件やフィルターを変更してお試しください。');
     if (loadMoreContainer) loadMoreContainer.classList.add('hidden');
     return;
   }

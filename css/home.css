@@ -266,69 +266,6 @@
   color: var(--text-muted);
 }
 
-/* 次節未定カード */
-.home-tbd-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px;
-  background: var(--bg-subtle, #f8fafc);
-  border: 1px dashed var(--border-color);
-  border-radius: var(--radius);
-  transition: border-color 0.2s ease, background-color 0.2s ease;
-}
-
-.home-tbd-icon-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--bg-muted, #f1f5f9);
-  flex-shrink: 0;
-}
-
-.home-tbd-icon {
-  font-size: 22px;
-  color: var(--text-muted);
-}
-
-.home-tbd-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.home-tbd-badge-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.tbd-status-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 20px;
-  box-sizing: border-box;
-  padding: 0 7px;
-  font-size: 0.68rem;
-  font-weight: var(--fw-medium);
-  line-height: 1;
-  color: var(--text-muted);
-  background: var(--border-color, #e2e8f0);
-  border-radius: 4px;
-  white-space: nowrap;
-}
-
-.home-tbd-desc {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  line-height: 1.4;
-}
-
 /* 7. ホーム最上部「あなたの未対応」統合アラートカード */
 .app-notice-banner.home-todo-alert-card {
   display: flex;
