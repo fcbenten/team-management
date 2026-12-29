@@ -1402,7 +1402,7 @@ function renderModalEquipmentStatus(ev) {
           : '代理';
         valSpan.textContent = proxyText;
       } else if (st.assignedMemberName && st.assignedMemberName !== '不在') {
-        valSpan.textContent = st.assignedMemberName;
+        valSpan.textContent = st.assignedMemberName + (st.isManual ? '（手動）' : '');
       } else {
         valSpan.textContent = '不在';
       }
@@ -1425,11 +1425,274 @@ function renderModalEquipmentStatus(ev) {
       chip.appendChild(resolveBtn);
     }
 
+    // ボール（COUNT）以外は手動で担当を変更できる「変更」ボタンを表示
+    if (st.ruleType !== 'COUNT') {
+      const changeBtn = document.createElement('button');
+      changeBtn.type = 'button';
+      changeBtn.className = 'btn-edm-change';
+      changeBtn.innerHTML = '<span class="material-symbols-outlined">edit</span><span>変更</span>';
+      changeBtn.title = `${st.name}の担当を手動で変更`;
+      changeBtn.onclick = function(e) {
+        e.stopPropagation();
+        openEquipmentDutyAssignModal(ev, evEq, st);
+      };
+      chip.appendChild(changeBtn);
+    }
+
     chipsContainer.appendChild(chip);
   });
 
   contentEl.appendChild(chipsContainer);
 }
+
+let _currentDutyAssignContext = null;
+
+function setEquipmentDutyAssignStatus(msg, type) {
+  const el = document.getElementById('edmDutyAssignStatus');
+  if (!el) return;
+  if (!msg) {
+    el.textContent = '';
+    el.className = 'form-status-msg hidden';
+    return;
+  }
+  el.textContent = msg;
+  el.className = 'form-status-msg ' + (type === 'error' ? 'is-error' : 'is-success');
+}
+
+function clearEquipmentDutyAssignStatus() {
+  setEquipmentDutyAssignStatus('', '');
+}
+
+function getDutyMemberAttendanceStatus(ev, member) {
+  if (!ev || !member) return 'unknown';
+  const details = ev.attendeesDetail || {};
+  const email = String(member.email || '').trim().toLowerCase();
+  const normName = String(member.name || '').replace(/[\s\u3000]+/g, '').trim().toLowerCase();
+  const matchList = (emails, names) => {
+    if (email && Array.isArray(emails) && emails.some(e => String(e || '').trim().toLowerCase() === email)) return true;
+    if (normName && Array.isArray(names) && names.some(n => String(n || '').replace(/[\s\u3000]+/g, '').trim().toLowerCase() === normName)) return true;
+    return false;
+  };
+  if (matchList(details.yesEmails, details.yes)) return 'yes';
+  if (matchList(details.noEmails, details.no)) return 'no';
+  if (matchList(details.maybeEmails, details.maybe)) return 'maybe';
+  return 'unknown';
+}
+
+function openEquipmentDutyAssignModal(ev, evEq, st) {
+  const overlay = document.getElementById('equipmentDutyAssignModalOverlay');
+  const evLabelEl = document.getElementById('edmDutyAssignEventLabel');
+  const itemNameEl = document.getElementById('edmDutyAssignItemName');
+  const holderEl = document.getElementById('edmDutyAssignCurrentHolder');
+  const sel = document.getElementById('edmDutyAssignMemberSelect');
+  const resetBtn = document.getElementById('edmDutyResetAutoBtn');
+  const saveBtn = document.getElementById('edmDutySaveBtn');
+  if (!overlay || !sel || !evEq || !st) return;
+
+  _currentDutyAssignContext = { ev, evEq, st };
+
+  const formattedDate = (typeof formatDisplayDateWithDay === 'function')
+    ? formatDisplayDateWithDay(evEq.eventDate)
+    : evEq.eventDate;
+  const evName = evEq.eventTitle || evEq.eventCategory || '活動';
+  if (evLabelEl) evLabelEl.textContent = `${formattedDate} ${evName}`.trim();
+  if (itemNameEl) itemNameEl.textContent = st.name || '';
+  if (holderEl) {
+    let curLabel = st.assignedMemberName || '不在';
+    if (st.isResolved) curLabel = st.assignedMemberName && st.assignedMemberName !== '代理' ? `代理: ${st.assignedMemberName}` : '代理';
+    else if (st.isManual) curLabel = `${curLabel}（手動変更中）`;
+    holderEl.textContent = `現在の担当: ${curLabel}`;
+  }
+
+  if (resetBtn) {
+    const canReset = Boolean(st.isManual || st.isResolved);
+    resetBtn.classList.toggle('hidden', !canReset);
+    resetBtn.disabled = false;
+  }
+  if (saveBtn) {
+    saveBtn.disabled = false;
+    saveBtn.textContent = '変更を保存';
+  }
+  clearEquipmentDutyAssignStatus();
+
+  const ctx = (window.SupabaseService && typeof window.SupabaseService.getEquipmentDutyContext === 'function')
+    ? window.SupabaseService.getEquipmentDutyContext()
+    : { rawItems: [], dutyStatsByYear: {} };
+  const slotCodesSet = new Set(Array.isArray(st.slotCodes) && st.slotCodes.length > 0 ? st.slotCodes : [st.code]);
+  const holderMemberIds = new Set(
+    (ctx.rawItems || [])
+      .filter(it => it && slotCodesSet.has(it.equipment_code) && it.member_id)
+      .map(it => it.member_id)
+  );
+  const eventYear = String(evEq.eventDate || '').slice(0, 4);
+  const yearStats = (ctx.dutyStatsByYear && ctx.dutyStatsByYear[eventYear]) || {};
+
+  const activePool = getScheduleRosterPool()
+    .filter(m => {
+      if (!m || !m.name) return false;
+      const mId = m.memberId || m.id || '';
+      if (!mId) return false;
+      if (m.isPast || m.memberType === 'PAST' || m.memberType === 'SPECIAL' || m.isSuspended) return false;
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      const nA = (a.number != null && a.number !== '' && Number(a.number) !== 999 && !isNaN(Number(a.number))) ? Number(a.number) : 9999;
+      const nB = (b.number != null && b.number !== '' && Number(b.number) !== 999 && !isNaN(Number(b.number))) ? Number(b.number) : 9999;
+      if (nA !== nB) return nA - nB;
+      return String(a.memberId || a.id).localeCompare(String(b.memberId || b.id));
+    });
+
+  const groups = {
+    holderYes: [],
+    holderOther: [],
+    otherYes: [],
+    otherRest: []
+  };
+  const attLabelMap = { yes: '出席', no: '欠席', maybe: '未定', unknown: '未回答' };
+
+  activePool.forEach(m => {
+    const mId = m.memberId || m.id;
+    const isHolder = holderMemberIds.has(mId);
+    const att = getDutyMemberAttendanceStatus(ev, m);
+    const cnt = (yearStats[mId] && yearStats[mId].count) ? yearStats[mId].count : 0;
+    const numPrefix = (m.number != null && m.number !== '' && Number(m.number) !== 999 && !isNaN(Number(m.number))) ? `#${m.number} ` : '';
+    const extraParts = [`今年度${cnt}回`];
+    if (att !== 'yes') extraParts.unshift(attLabelMap[att] || '未回答');
+    const optionLabel = `${numPrefix}${m.name}（${extraParts.join('・')}）`;
+    const entry = { memberId: mId, label: optionLabel };
+    if (isHolder && att === 'yes') groups.holderYes.push(entry);
+    else if (isHolder) groups.holderOther.push(entry);
+    else if (att === 'yes') groups.otherYes.push(entry);
+    else groups.otherRest.push(entry);
+  });
+
+  sel.replaceChildren();
+  const placeholderOpt = document.createElement('option');
+  placeholderOpt.value = '';
+  placeholderOpt.textContent = '担当者を選択してください...';
+  sel.appendChild(placeholderOpt);
+
+  const appendGroup = (groupTitle, items) => {
+    if (!items || items.length === 0) return;
+    const grp = document.createElement('optgroup');
+    grp.label = groupTitle;
+    items.forEach(item => {
+      const opt = document.createElement('option');
+      opt.value = item.memberId;
+      opt.textContent = item.label;
+      grp.appendChild(opt);
+    });
+    sel.appendChild(grp);
+  };
+
+  appendGroup('この備品の保管者（出席）', groups.holderYes);
+  appendGroup('この備品の他の保管者', groups.holderOther);
+  appendGroup('その他の出席メンバー', groups.otherYes);
+  appendGroup('その他の現役メンバー', groups.otherRest);
+
+  if (st.assignedMemberId && st.assignedMemberId !== '代理') {
+    sel.value = st.assignedMemberId;
+  } else {
+    sel.value = '';
+  }
+
+  overlay.classList.add('active');
+}
+
+function closeEquipmentDutyAssignModal(e) {
+  const overlay = document.getElementById('equipmentDutyAssignModalOverlay');
+  if (!overlay) return;
+  if (e && e.target !== overlay && !e.target.closest('.modal-close') && !e.target.closest('.btn-cancel-action')) {
+    return;
+  }
+  if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+  overlay.classList.remove('active');
+  _currentDutyAssignContext = null;
+}
+
+async function executeEquipmentDutyChange(assignedMemberId) {
+  if (!_currentDutyAssignContext || !window.SupabaseService || typeof window.SupabaseService.updateEventEquipmentDuty !== 'function') {
+    return;
+  }
+  const { evEq, st } = _currentDutyAssignContext;
+  const saveBtn = document.getElementById('edmDutySaveBtn');
+  const resetBtn = document.getElementById('edmDutyResetAutoBtn');
+  const isReset = assignedMemberId === '__AUTO__';
+
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    if (!isReset) saveBtn.textContent = '保存中...';
+  }
+  if (resetBtn) {
+    resetBtn.disabled = true;
+  }
+  clearEquipmentDutyAssignStatus();
+
+  try {
+    const res = await window.SupabaseService.updateEventEquipmentDuty({
+      eventId: evEq.eventId,
+      eventDate: evEq.eventDate,
+      itemCode: st.code,
+      slotCodes: st.slotCodes,
+      slotKey: st.slotKey,
+      assignedMemberId
+    });
+
+    if (!res || !res.success) {
+      setEquipmentDutyAssignStatus((res && res.error) || '備品担当の変更に失敗しました。', 'error');
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '変更を保存';
+      }
+      if (resetBtn) resetBtn.disabled = false;
+      return;
+    }
+
+    if (typeof window.updateScheduleModalEquipmentStatus === 'function') {
+      window.updateScheduleModalEquipmentStatus();
+    }
+    if (typeof window.updateHomeEquipmentNotice === 'function') {
+      window.updateHomeEquipmentNotice();
+    }
+    if (typeof refreshEquipmentData === 'function') {
+      refreshEquipmentData(true, true);
+    }
+    closeEquipmentDutyAssignModal();
+  } catch (err) {
+    console.error('updateEventEquipmentDuty error:', err);
+    const msg = (typeof getSafeErrorMessage === 'function')
+      ? getSafeErrorMessage(err, '備品担当の変更に失敗しました。しばらく経ってから再度お試しください。')
+      : '備品担当の変更に失敗しました。';
+    setEquipmentDutyAssignStatus(msg, 'error');
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = '変更を保存';
+    }
+    if (resetBtn) resetBtn.disabled = false;
+  }
+}
+
+function submitEquipmentDutyAssignForm(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  const sel = document.getElementById('edmDutyAssignMemberSelect');
+  const val = sel ? String(sel.value || '').trim() : '';
+  if (!val) {
+    setEquipmentDutyAssignStatus('新しい担当者を選択してください。', 'error');
+    return;
+  }
+  executeEquipmentDutyChange(val);
+}
+
+function resetEquipmentDutyToAuto() {
+  executeEquipmentDutyChange('__AUTO__');
+}
+
+window.openEquipmentDutyAssignModal = openEquipmentDutyAssignModal;
+window.closeEquipmentDutyAssignModal = closeEquipmentDutyAssignModal;
+window.submitEquipmentDutyAssignForm = submitEquipmentDutyAssignForm;
+window.resetEquipmentDutyToAuto = resetEquipmentDutyToAuto;
+window.clearEquipmentDutyAssignStatus = clearEquipmentDutyAssignStatus;
 
 window.updateScheduleModalEquipmentStatus = function() {
   if (window.currentViewingEvent) {

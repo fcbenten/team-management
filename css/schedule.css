@@ -2278,3 +2278,100 @@
   cursor: wait !important;
   opacity: 0.85;
 }
+
+.btn-edm-change {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 7px;
+  font-size: 0.68rem;
+  font-weight: var(--fw-medium);
+  border-radius: var(--radius);
+  border: 1px solid #d1d5db;
+  cursor: pointer;
+  background: #ffffff;
+  color: var(--text-main, #374151);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: 4px;
+}
+
+.btn-edm-change .material-symbols-outlined {
+  font-size: 12px !important;
+  line-height: 1;
+}
+
+.btn-edm-change:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.equipment-duty-modal-overlay {
+  z-index: 10050 !important;
+}
+
+.equipment-duty-modal {
+  max-width: 440px !important;
+}
+
+.equipment-duty-summary-box {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-color);
+}
+
+.equipment-duty-event-label {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.equipment-duty-item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.equipment-duty-item-name {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text-heading, var(--text-main));
+}
+
+.equipment-duty-current-holder {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.btn-duty-reset-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-duty-reset-auto .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.btn-duty-reset-auto:hover {
+  background: var(--bg-subtle, #f1f5f9);
+  color: var(--text-main);
+}

@@ -139,6 +139,22 @@
     return String(val || '').replace(/[\s\u3000]+/g, '').trim().toLowerCase();
   }
 
+  function buildDutyHashId(prefix, cleanEvId, slotKey) {
+    const input = `${cleanEvId}::${slotKey}`;
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < input.length; i++) {
+      const ch = input.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 0x01000193);
+      h2 ^= ch;
+      h2 = Math.imul(h2, 0x85ebca6b);
+    }
+    const hex1 = (h1 >>> 0).toString(16).padStart(8, '0');
+    const hex2 = (h2 >>> 0).toString(16).padStart(8, '0');
+    return `${prefix}_${hex1}${hex2}`;
+  }
+
   function normalizeEqMemberNumber(mem) {
     if (!mem || mem.number === null || mem.number === undefined || mem.number === '') return 9999;
     const n = Number(mem.number);
@@ -260,7 +276,10 @@
     });
 
     Object.values(historicalLogGroups).forEach(logs => {
-      const winner = logs.find(l => String(l.status || '').trim() === '代理済') || logs[0];
+      const winner = logs.find(l => {
+        const st = String(l.status || '').trim();
+        return st === '代理済' || st === '手動割当';
+      }) || logs[0];
       if (!winner || !winner.assigned_member_id || winner.assigned_member_id === '代理') return;
       const logDate = normalizeDateStr(winner.event_date);
       const yearStr = logDate.slice(0, 4);
@@ -269,7 +288,7 @@
       }
     });
 
-    return sortedUpcoming.map(({ ev, dStr, diffDays, category, cleanEvId }) => {
+    const results = sortedUpcoming.map(({ ev, dStr, diffDays, category, cleanEvId }) => {
       const eventYear = dStr.slice(0, 4);
       const details = ev.attendeesDetail || {};
       const yesNameSet = new Set((details.yes || []).map(normalizePersonKey).filter(Boolean));
@@ -330,17 +349,20 @@
           eitherGroupHandled = true;
           const preferredEntry = eitherEntries.find(e => (itemsByCode[e.master.equipment_code] || []).length > 0) || eitherEntries[0];
           const allBibs = eitherEntries.every(e => String(e.master.equipment_code || '').startsWith('BIBS_') || String(e.master.name || '').includes('ビブス'));
+          const sortedCodes = eitherEntries.map(e => e.master.equipment_code).sort();
           slots.push({
             code: preferredEntry.master.equipment_code,
+            slotKey: allBibs ? 'GROUP_BIBS' : `GROUP_${sortedCodes.join('+')}`,
             name: allBibs ? 'ビブス' : eitherEntries.map(e => e.master.name).join(' / '),
             ruleType: preferredEntry.master.rule_type || 'ROTATION',
             reqLevel: 'REQUIRED_EITHER',
-            slotCodes: eitherEntries.map(e => e.master.equipment_code)
+            slotCodes: sortedCodes
           });
           return;
         }
         slots.push({
           code: master.equipment_code,
+          slotKey: master.equipment_code,
           name: master.name,
           ruleType: master.rule_type || 'ROTATION',
           reqLevel,
@@ -355,8 +377,14 @@
           const linkedItem = log.item_id ? itemById[log.item_id] : null;
           return Boolean(linkedItem && slotCodeSet.has(linkedItem.equipment_code));
         });
-        const proxyLog = matchingLogs.find(l => String(l.status || '').trim() === '代理済') || null;
-        const assignedLog = matchingLogs.find(l => String(l.status || '').trim() !== '代理済') || null;
+        const overrideLog = matchingLogs.find(l => {
+          const st = String(l.status || '').trim();
+          return st === '代理済' || st === '手動割当';
+        }) || null;
+        const assignedLog = matchingLogs.find(l => {
+          const st = String(l.status || '').trim();
+          return st !== '代理済' && st !== '手動割当';
+        }) || null;
 
         // 1. ボール（COUNT）：保管している出席者全員で球数カウント
         if (slot.ruleType === 'COUNT') {
@@ -371,7 +399,7 @@
           });
           const count = attendingNames.length;
           const totalCovered = (slot.code === 'BALL_TEAM' || slot.code === 'BALL_PERSONAL') ? totalAttendingBalls : count;
-          const resolved = proxyLog || assignedLog;
+          const resolved = overrideLog || assignedLog;
           let isAlert = false;
           let alertLevel = 'NONE';
           if (slot.reqLevel === 'REQUIRED' && !resolved && totalCovered === 0) {
@@ -383,12 +411,15 @@
           }
           equipmentStatus.push({
             code: slot.code,
+            slotKey: slot.slotKey,
+            slotCodes: slot.slotCodes,
             name: slot.name,
             ruleType: slot.ruleType,
             count,
             isAlert,
             alertLevel,
             isResolved: Boolean(resolved),
+            isManual: false,
             assignedMemberId: resolved ? (resolved.assigned_member_id || null) : null,
             assignedMemberName: resolved ? formatProxyName(resolved) : (attendingNames.length > 0 ? attendingNames.join(', ') : null)
           });
@@ -396,24 +427,30 @@
         }
 
         // 2. 非COUNT（ビブス・三脚・マーカー・作戦ボード・審判道具等）：1人に絞る
-        // 2-a. 手動の「解決（代理済）」がある場合は最優先
-        if (proxyLog) {
-          const proxyMemberId = (proxyLog.assigned_member_id && proxyLog.assigned_member_id !== '代理')
-            ? proxyLog.assigned_member_id
+        // 2-a. 手動変更（手動割当）または「解決（代理済）」がある場合は最優先
+        if (overrideLog) {
+          const overrideStatus = String(overrideLog.status || '').trim();
+          const isManualOverride = overrideStatus === '手動割当';
+          const overrideMemberId = (overrideLog.assigned_member_id && overrideLog.assigned_member_id !== '代理')
+            ? overrideLog.assigned_member_id
             : null;
-          if (proxyMemberId && idToMember && idToMember[proxyMemberId]) {
-            bumpEquipmentDutyStat(dutyStatsByYear, eventYear, proxyMemberId, dStr);
+          if (overrideMemberId && idToMember && idToMember[overrideMemberId]) {
+            bumpEquipmentDutyStat(dutyStatsByYear, eventYear, overrideMemberId, dStr);
           }
           equipmentStatus.push({
             code: slot.code,
+            slotKey: slot.slotKey,
+            slotCodes: slot.slotCodes,
             name: slot.name,
             ruleType: slot.ruleType,
             count: 0,
             isAlert: false,
             alertLevel: 'NONE',
-            isResolved: true,
-            assignedMemberId: proxyLog.assigned_member_id || null,
-            assignedMemberName: formatProxyName(proxyLog)
+            isResolved: !isManualOverride,
+            isManual: isManualOverride,
+            assignmentMode: isManualOverride ? 'manual' : 'proxy',
+            assignedMemberId: overrideLog.assigned_member_id || null,
+            assignedMemberName: formatProxyName(overrideLog)
           });
           return;
         }
@@ -426,12 +463,16 @@
             bumpEquipmentDutyStat(dutyStatsByYear, eventYear, savedMemberId, dStr);
             equipmentStatus.push({
               code: slot.code,
+              slotKey: slot.slotKey,
+              slotCodes: slot.slotCodes,
               name: slot.name,
               ruleType: slot.ruleType,
               count: 0,
               isAlert: false,
               alertLevel: 'NONE',
               isResolved: false,
+              isManual: false,
+              assignmentMode: 'locked',
               assignedMemberId: savedMemberId,
               assignedMemberName: savedMem.name
             });
@@ -476,12 +517,16 @@
           bumpEquipmentDutyStat(dutyStatsByYear, eventYear, chosen.memberId, dStr);
           equipmentStatus.push({
             code: slot.code,
+            slotKey: slot.slotKey,
+            slotCodes: slot.slotCodes,
             name: slot.name,
             ruleType: slot.ruleType,
             count: 0,
             isAlert: false,
             alertLevel: 'NONE',
             isResolved: false,
+            isManual: false,
+            assignmentMode: 'auto',
             assignedMemberId: chosen.memberId,
             assignedMemberName: chosen.member.name
           });
@@ -501,12 +546,16 @@
 
         equipmentStatus.push({
           code: slot.code,
+          slotKey: slot.slotKey,
+          slotCodes: slot.slotCodes,
           name: slot.name,
           ruleType: slot.ruleType,
           count: 0,
           isAlert,
           alertLevel,
           isResolved: false,
+          isManual: false,
+          assignmentMode: 'absent',
           assignedMemberId: null,
           assignedMemberName: '不在'
         });
@@ -525,6 +574,11 @@
         equipmentStatus
       };
     }).filter(item => item && item.equipmentStatus && item.equipmentStatus.length > 0);
+
+    if (typeof _cachedEquipmentContext !== 'undefined' && _cachedEquipmentContext && typeof _cachedEquipmentContext === 'object') {
+      _cachedEquipmentContext.dutyStatsByYear = dutyStatsByYear;
+    }
+    return results;
   }
 
   function syncUpcomingEquipmentToUI(events) {
@@ -2642,6 +2696,87 @@
       if (error) throw error;
 
       return { success: true, message: '持参担当の解決を記録しました。' };
+    },
+
+    /**
+     * 備品コンテキスト取得（担当変更モーダル候補生成用）
+     */
+    getEquipmentDutyContext() {
+      return _cachedEquipmentContext || { rawMaster: [], rawItems: [], rawEqLogs: [], idToMember: {}, dutyStatsByYear: {} };
+    },
+
+    /**
+     * 予定の備品当番を手動変更・または自動割り振りへリセット (Supabase Direct)
+     */
+    async updateEventEquipmentDuty(payload) {
+      const sb = getClient();
+      if (!sb) throw new Error('Supabase クライアントが利用できません。');
+
+      const rawEvId = String((payload && payload.eventId) || '').trim();
+      const cleanEvId = cleanEventId(rawEvId);
+      const evDate = normalizeDateStr((payload && payload.eventDate) || '');
+      const itCode = String((payload && payload.itemCode) || '').trim();
+      const slotCodes = (payload && Array.isArray(payload.slotCodes) && payload.slotCodes.length > 0)
+        ? payload.slotCodes.map(c => String(c || '').trim()).filter(Boolean)
+        : (itCode ? [itCode] : []);
+      const slotKey = String((payload && payload.slotKey) || (slotCodes.length > 1 ? `GROUP_${slotCodes.slice().sort().join('+')}` : itCode)).trim();
+      const assignedMemberId = String((payload && payload.assignedMemberId) || '').trim();
+
+      if (!cleanEvId || slotCodes.length === 0 || !assignedMemberId) {
+        return { success: false, error: '予定・備品・担当者の情報が不足しています。' };
+      }
+
+      const [resItems, resLogs] = await Promise.all([
+        sb.from('equipment_items').select('item_id, equipment_code, member_id').in('equipment_code', slotCodes).order('item_id', { ascending: true }),
+        sb.from('equipment_event_logs').select('log_id, event_id, item_id')
+      ]);
+      if (resItems.error) throw resItems.error;
+      if (resLogs.error) throw resLogs.error;
+
+      const slotItems = resItems.data || [];
+      const slotItemIds = new Set(slotItems.map(it => it.item_id));
+      const existingLogs = resLogs.data || [];
+
+      const logIdsToDelete = existingLogs
+        .filter(l => l && cleanEventId(l.event_id) === cleanEvId && l.item_id && slotItemIds.has(l.item_id))
+        .map(l => l.log_id)
+        .filter(Boolean);
+
+      if (logIdsToDelete.length > 0) {
+        const { error: delErr } = await sb.from('equipment_event_logs').delete().in('log_id', logIdsToDelete);
+        if (delErr) throw delErr;
+      }
+
+      let nextRawLogs = (_cachedEquipmentContext.rawEqLogs || []).filter(l => !logIdsToDelete.includes(l.log_id));
+
+      if (assignedMemberId !== '__AUTO__') {
+        const holderItem = slotItems.find(it => it.member_id === assignedMemberId);
+        const targetItemId = holderItem ? holderItem.item_id : (slotItems[0] ? slotItems[0].item_id : null);
+        if (!targetItemId) {
+          return { success: false, error: '対象の備品アイテムが台帳に見つかりません。' };
+        }
+        const logId = buildDutyHashId('MAN', cleanEvId, slotKey);
+        const logData = {
+          log_id: logId,
+          event_id: cleanEvId,
+          event_date: evDate,
+          item_id: targetItemId,
+          assigned_member_id: assignedMemberId,
+          status: '手動割当',
+          created_at: new Date().toISOString()
+        };
+        const { error: upErr } = await sb.from('equipment_event_logs').upsert(logData, { onConflict: 'log_id' });
+        if (upErr) throw upErr;
+        nextRawLogs = [logData, ...nextRawLogs.filter(l => l.log_id !== logId)];
+      }
+
+      _cachedEquipmentContext.rawEqLogs = nextRawLogs;
+      syncUpcomingEquipmentToUI();
+
+      return {
+        success: true,
+        message: assignedMemberId === '__AUTO__' ? '自動割り振りに戻しました。' : '備品担当を変更しました。'
+      };
     },
 
     /**

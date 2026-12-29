@@ -435,6 +435,22 @@ th.sort-active .sort-icon {
   box-shadow: none;
 }
 
+.btn-edm-change {
+  background: #f5f2eb;
+  border-color: #dad4c8;
+  color: #57534e;
+}
+
+.btn-edm-change:hover {
+  background: #ebe6dc;
+  border-color: #c8c0b0;
+}
+
+.equipment-duty-summary-box {
+  background: #f6f4ef;
+  border-color: #e4e0d6;
+}
+
 /* カテゴリバッジ・ピン留め・スケジュールタグ（ペールトーン統一） */
 .category-badge.badge-official,
 .schedule-agenda-badge.badge-official,

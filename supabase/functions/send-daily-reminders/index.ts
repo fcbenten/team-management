@@ -970,7 +970,10 @@ Deno.serve(async (req: Request) => {
         }
 
         for (const logs of historicalLogGroups.values()) {
-          const winner = logs.find((l) => String(l.status || "").trim() === "代理済") || logs[0];
+          const winner = logs.find((l) => {
+            const st = String(l.status || "").trim();
+            return st === "代理済" || st === "手動割当";
+          }) || logs[0];
           if (!winner || !winner.assigned_member_id || winner.assigned_member_id === "代理") continue;
           const logDate = normalizeDateSlash(winner.event_date);
           const yearStr = logDate.slice(0, 4);
@@ -1065,14 +1068,20 @@ Deno.serve(async (req: Request) => {
               const linked = log.item_id ? eqItemById.get(log.item_id) : undefined;
               return Boolean(linked && slotCodeSet.has(linked.equipment_code));
             });
-            const proxyLog = matchingLogs.find((l) => String(l.status || "").trim() === "代理済");
-            const assignedLogs = matchingLogs.filter((l) => String(l.status || "").trim() !== "代理済");
+            const overrideLog = matchingLogs.find((l) => {
+              const st = String(l.status || "").trim();
+              return st === "代理済" || st === "手動割当";
+            });
+            const assignedLogs = matchingLogs.filter((l) => {
+              const st = String(l.status || "").trim();
+              return st !== "代理済" && st !== "手動割当";
+            });
             const assignedLog = assignedLogs[0];
 
             // 1. ボール（COUNT）は従来通り出席している保管者全員（＋代理）に通知
             if (slot.ruleType === "COUNT") {
-              if (proxyLog && proxyLog.assigned_member_id && proxyLog.assigned_member_id !== "代理") {
-                addMemberItem(proxyLog.assigned_member_id, slot.name);
+              if (overrideLog && overrideLog.assigned_member_id && overrideLog.assigned_member_id !== "代理") {
+                addMemberItem(overrideLog.assigned_member_id, slot.name);
                 continue;
               }
               for (const it of eqItemsByCode.get(slot.code) || []) {
@@ -1082,11 +1091,11 @@ Deno.serve(async (req: Request) => {
               continue;
             }
 
-            // 2. 非COUNT：1人に絞る（代理済 > 有効な割当済 > 今年度累計最小ローテーション）
-            if (proxyLog) {
-              if (proxyLog.assigned_member_id && proxyLog.assigned_member_id !== "代理" && memberById.has(proxyLog.assigned_member_id)) {
-                bumpDutyStat(dutyStatsByYear, eventYear, proxyLog.assigned_member_id, dStr);
-                if (isTargetDay) addMemberItem(proxyLog.assigned_member_id, slot.name);
+            // 2. 非COUNT：1人に絞る（手動割当・代理済 > 有効な割当済 > 今年度累計最小ローテーション）
+            if (overrideLog) {
+              if (overrideLog.assigned_member_id && overrideLog.assigned_member_id !== "代理" && memberById.has(overrideLog.assigned_member_id)) {
+                bumpDutyStat(dutyStatsByYear, eventYear, overrideLog.assigned_member_id, dStr);
+                if (isTargetDay) addMemberItem(overrideLog.assigned_member_id, slot.name);
               }
               continue;
             }
