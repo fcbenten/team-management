@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261229-123900";</script>
+  <script>window.APP_BUILD_VERSION = "20261229-124902";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -8753,6 +8753,103 @@ th.sort-active .sort-icon {
   opacity: 0.85;
 }
 
+.btn-edm-change {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 7px;
+  font-size: 0.68rem;
+  font-weight: var(--fw-medium);
+  border-radius: var(--radius);
+  border: 1px solid #d1d5db;
+  cursor: pointer;
+  background: #ffffff;
+  color: var(--text-main, #374151);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: 4px;
+}
+
+.btn-edm-change .material-symbols-outlined {
+  font-size: 12px !important;
+  line-height: 1;
+}
+
+.btn-edm-change:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.equipment-duty-modal-overlay {
+  z-index: 10050 !important;
+}
+
+.equipment-duty-modal {
+  max-width: 440px !important;
+}
+
+.equipment-duty-summary-box {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border-color);
+}
+
+.equipment-duty-event-label {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.equipment-duty-item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.equipment-duty-item-name {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text-heading, var(--text-main));
+}
+
+.equipment-duty-current-holder {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.btn-duty-reset-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-duty-reset-auto .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.btn-duty-reset-auto:hover {
+  background: var(--bg-subtle, #f1f5f9);
+  color: var(--text-main);
+}
+
 </style>
   <style>
 /* ../css/members.css */
@@ -14662,6 +14759,22 @@ th.sort-active .sort-icon {
   box-shadow: none;
 }
 
+.btn-edm-change {
+  background: #f5f2eb;
+  border-color: #dad4c8;
+  color: #57534e;
+}
+
+.btn-edm-change:hover {
+  background: #ebe6dc;
+  border-color: #c8c0b0;
+}
+
+.equipment-duty-summary-box {
+  background: #f6f4ef;
+  border-color: #e4e0d6;
+}
+
 /* カテゴリバッジ・ピン留め・スケジュールタグ（ペールトーン統一） */
 .category-badge.badge-official,
 .schedule-agenda-badge.badge-official,
@@ -16711,6 +16824,48 @@ th.sort-active .sort-icon {
     </div>
   </div>
 
+  <!-- =========================================
+       備品担当 変更モーダル（予定詳細から起動）
+       ========================================= -->
+  <div id="equipmentDutyAssignModalOverlay" class="modal-overlay equipment-duty-modal-overlay" onclick="closeEquipmentDutyAssignModal(event)">
+    <div class="modal-content equipment-duty-modal" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title font-bold">備品担当の変更</div>
+        <button type="button" class="modal-close" onclick="closeEquipmentDutyAssignModal(event)">&times;</button>
+      </div>
+      <form id="equipmentDutyAssignForm" onsubmit="event.preventDefault(); submitEquipmentDutyAssignForm(event); return false;">
+        <div class="modal-body event-modal-body">
+          <div class="equipment-duty-summary-box mb-12">
+            <div id="edmDutyAssignEventLabel" class="equipment-duty-event-label"></div>
+            <div class="equipment-duty-item-row">
+              <span id="edmDutyAssignItemName" class="equipment-duty-item-name"></span>
+              <span id="edmDutyAssignCurrentHolder" class="equipment-duty-current-holder"></span>
+            </div>
+          </div>
+
+          <div class="form-group mb-12">
+            <label class="form-label" for="edmDutyAssignMemberSelect">新しい担当者 <span class="badge-required">必須</span></label>
+            <select id="edmDutyAssignMemberSelect" class="form-control" required onchange="clearEquipmentDutyAssignStatus()">
+            </select>
+            <div class="text-xs text-muted mt-4">※ 直前の変更や代理持参にも対応できるよう、全現役メンバーから選択できます。</div>
+          </div>
+
+          <div id="edmDutyAssignStatus" class="form-status-msg hidden"></div>
+        </div>
+        <div class="modal-footer event-modal-footer">
+          <button type="button" id="edmDutyResetAutoBtn" class="btn-duty-reset-auto hidden" onclick="resetEquipmentDutyToAuto()">
+            <span class="material-symbols-outlined">restart_alt</span>
+            <span>自動に戻す</span>
+          </button>
+          <div class="footer-right-btns">
+            <button type="button" class="btn-cancel-action" onclick="closeEquipmentDutyAssignModal(event)">キャンセル</button>
+            <button type="button" id="edmDutySaveBtn" class="btn-submit-action" onclick="submitEquipmentDutyAssignForm(event)">変更を保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
 <!-- =========================================
      予定・アジェンダ描画用 HTMLテンプレート
      （JavaScriptから複製・データ注入して使用する骨組み）
@@ -18303,6 +18458,22 @@ th.sort-active .sort-icon {
     return String(val || '').replace(/[\s\u3000]+/g, '').trim().toLowerCase();
   }
 
+  function buildDutyHashId(prefix, cleanEvId, slotKey) {
+    const input = `${cleanEvId}::${slotKey}`;
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < input.length; i++) {
+      const ch = input.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 0x01000193);
+      h2 ^= ch;
+      h2 = Math.imul(h2, 0x85ebca6b);
+    }
+    const hex1 = (h1 >>> 0).toString(16).padStart(8, '0');
+    const hex2 = (h2 >>> 0).toString(16).padStart(8, '0');
+    return `${prefix}_${hex1}${hex2}`;
+  }
+
   function normalizeEqMemberNumber(mem) {
     if (!mem || mem.number === null || mem.number === undefined || mem.number === '') return 9999;
     const n = Number(mem.number);
@@ -18424,7 +18595,10 @@ th.sort-active .sort-icon {
     });
 
     Object.values(historicalLogGroups).forEach(logs => {
-      const winner = logs.find(l => String(l.status || '').trim() === '代理済') || logs[0];
+      const winner = logs.find(l => {
+        const st = String(l.status || '').trim();
+        return st === '代理済' || st === '手動割当';
+      }) || logs[0];
       if (!winner || !winner.assigned_member_id || winner.assigned_member_id === '代理') return;
       const logDate = normalizeDateStr(winner.event_date);
       const yearStr = logDate.slice(0, 4);
@@ -18433,7 +18607,7 @@ th.sort-active .sort-icon {
       }
     });
 
-    return sortedUpcoming.map(({ ev, dStr, diffDays, category, cleanEvId }) => {
+    const results = sortedUpcoming.map(({ ev, dStr, diffDays, category, cleanEvId }) => {
       const eventYear = dStr.slice(0, 4);
       const details = ev.attendeesDetail || {};
       const yesNameSet = new Set((details.yes || []).map(normalizePersonKey).filter(Boolean));
@@ -18494,17 +18668,20 @@ th.sort-active .sort-icon {
           eitherGroupHandled = true;
           const preferredEntry = eitherEntries.find(e => (itemsByCode[e.master.equipment_code] || []).length > 0) || eitherEntries[0];
           const allBibs = eitherEntries.every(e => String(e.master.equipment_code || '').startsWith('BIBS_') || String(e.master.name || '').includes('ビブス'));
+          const sortedCodes = eitherEntries.map(e => e.master.equipment_code).sort();
           slots.push({
             code: preferredEntry.master.equipment_code,
+            slotKey: allBibs ? 'GROUP_BIBS' : `GROUP_${sortedCodes.join('+')}`,
             name: allBibs ? 'ビブス' : eitherEntries.map(e => e.master.name).join(' / '),
             ruleType: preferredEntry.master.rule_type || 'ROTATION',
             reqLevel: 'REQUIRED_EITHER',
-            slotCodes: eitherEntries.map(e => e.master.equipment_code)
+            slotCodes: sortedCodes
           });
           return;
         }
         slots.push({
           code: master.equipment_code,
+          slotKey: master.equipment_code,
           name: master.name,
           ruleType: master.rule_type || 'ROTATION',
           reqLevel,
@@ -18519,8 +18696,14 @@ th.sort-active .sort-icon {
           const linkedItem = log.item_id ? itemById[log.item_id] : null;
           return Boolean(linkedItem && slotCodeSet.has(linkedItem.equipment_code));
         });
-        const proxyLog = matchingLogs.find(l => String(l.status || '').trim() === '代理済') || null;
-        const assignedLog = matchingLogs.find(l => String(l.status || '').trim() !== '代理済') || null;
+        const overrideLog = matchingLogs.find(l => {
+          const st = String(l.status || '').trim();
+          return st === '代理済' || st === '手動割当';
+        }) || null;
+        const assignedLog = matchingLogs.find(l => {
+          const st = String(l.status || '').trim();
+          return st !== '代理済' && st !== '手動割当';
+        }) || null;
 
         // 1. ボール（COUNT）：保管している出席者全員で球数カウント
         if (slot.ruleType === 'COUNT') {
@@ -18535,7 +18718,7 @@ th.sort-active .sort-icon {
           });
           const count = attendingNames.length;
           const totalCovered = (slot.code === 'BALL_TEAM' || slot.code === 'BALL_PERSONAL') ? totalAttendingBalls : count;
-          const resolved = proxyLog || assignedLog;
+          const resolved = overrideLog || assignedLog;
           let isAlert = false;
           let alertLevel = 'NONE';
           if (slot.reqLevel === 'REQUIRED' && !resolved && totalCovered === 0) {
@@ -18547,12 +18730,15 @@ th.sort-active .sort-icon {
           }
           equipmentStatus.push({
             code: slot.code,
+            slotKey: slot.slotKey,
+            slotCodes: slot.slotCodes,
             name: slot.name,
             ruleType: slot.ruleType,
             count,
             isAlert,
             alertLevel,
             isResolved: Boolean(resolved),
+            isManual: false,
             assignedMemberId: resolved ? (resolved.assigned_member_id || null) : null,
             assignedMemberName: resolved ? formatProxyName(resolved) : (attendingNames.length > 0 ? attendingNames.join(', ') : null)
           });
@@ -18560,24 +18746,30 @@ th.sort-active .sort-icon {
         }
 
         // 2. 非COUNT（ビブス・三脚・マーカー・作戦ボード・審判道具等）：1人に絞る
-        // 2-a. 手動の「解決（代理済）」がある場合は最優先
-        if (proxyLog) {
-          const proxyMemberId = (proxyLog.assigned_member_id && proxyLog.assigned_member_id !== '代理')
-            ? proxyLog.assigned_member_id
+        // 2-a. 手動変更（手動割当）または「解決（代理済）」がある場合は最優先
+        if (overrideLog) {
+          const overrideStatus = String(overrideLog.status || '').trim();
+          const isManualOverride = overrideStatus === '手動割当';
+          const overrideMemberId = (overrideLog.assigned_member_id && overrideLog.assigned_member_id !== '代理')
+            ? overrideLog.assigned_member_id
             : null;
-          if (proxyMemberId && idToMember && idToMember[proxyMemberId]) {
-            bumpEquipmentDutyStat(dutyStatsByYear, eventYear, proxyMemberId, dStr);
+          if (overrideMemberId && idToMember && idToMember[overrideMemberId]) {
+            bumpEquipmentDutyStat(dutyStatsByYear, eventYear, overrideMemberId, dStr);
           }
           equipmentStatus.push({
             code: slot.code,
+            slotKey: slot.slotKey,
+            slotCodes: slot.slotCodes,
             name: slot.name,
             ruleType: slot.ruleType,
             count: 0,
             isAlert: false,
             alertLevel: 'NONE',
-            isResolved: true,
-            assignedMemberId: proxyLog.assigned_member_id || null,
-            assignedMemberName: formatProxyName(proxyLog)
+            isResolved: !isManualOverride,
+            isManual: isManualOverride,
+            assignmentMode: isManualOverride ? 'manual' : 'proxy',
+            assignedMemberId: overrideLog.assigned_member_id || null,
+            assignedMemberName: formatProxyName(overrideLog)
           });
           return;
         }
@@ -18590,12 +18782,16 @@ th.sort-active .sort-icon {
             bumpEquipmentDutyStat(dutyStatsByYear, eventYear, savedMemberId, dStr);
             equipmentStatus.push({
               code: slot.code,
+              slotKey: slot.slotKey,
+              slotCodes: slot.slotCodes,
               name: slot.name,
               ruleType: slot.ruleType,
               count: 0,
               isAlert: false,
               alertLevel: 'NONE',
               isResolved: false,
+              isManual: false,
+              assignmentMode: 'locked',
               assignedMemberId: savedMemberId,
               assignedMemberName: savedMem.name
             });
@@ -18640,12 +18836,16 @@ th.sort-active .sort-icon {
           bumpEquipmentDutyStat(dutyStatsByYear, eventYear, chosen.memberId, dStr);
           equipmentStatus.push({
             code: slot.code,
+            slotKey: slot.slotKey,
+            slotCodes: slot.slotCodes,
             name: slot.name,
             ruleType: slot.ruleType,
             count: 0,
             isAlert: false,
             alertLevel: 'NONE',
             isResolved: false,
+            isManual: false,
+            assignmentMode: 'auto',
             assignedMemberId: chosen.memberId,
             assignedMemberName: chosen.member.name
           });
@@ -18665,12 +18865,16 @@ th.sort-active .sort-icon {
 
         equipmentStatus.push({
           code: slot.code,
+          slotKey: slot.slotKey,
+          slotCodes: slot.slotCodes,
           name: slot.name,
           ruleType: slot.ruleType,
           count: 0,
           isAlert,
           alertLevel,
           isResolved: false,
+          isManual: false,
+          assignmentMode: 'absent',
           assignedMemberId: null,
           assignedMemberName: '不在'
         });
@@ -18689,6 +18893,11 @@ th.sort-active .sort-icon {
         equipmentStatus
       };
     }).filter(item => item && item.equipmentStatus && item.equipmentStatus.length > 0);
+
+    if (typeof _cachedEquipmentContext !== 'undefined' && _cachedEquipmentContext && typeof _cachedEquipmentContext === 'object') {
+      _cachedEquipmentContext.dutyStatsByYear = dutyStatsByYear;
+    }
+    return results;
   }
 
   function syncUpcomingEquipmentToUI(events) {
@@ -20806,6 +21015,87 @@ th.sort-active .sort-icon {
       if (error) throw error;
 
       return { success: true, message: '持参担当の解決を記録しました。' };
+    },
+
+    /**
+     * 備品コンテキスト取得（担当変更モーダル候補生成用）
+     */
+    getEquipmentDutyContext() {
+      return _cachedEquipmentContext || { rawMaster: [], rawItems: [], rawEqLogs: [], idToMember: {}, dutyStatsByYear: {} };
+    },
+
+    /**
+     * 予定の備品当番を手動変更・または自動割り振りへリセット (Supabase Direct)
+     */
+    async updateEventEquipmentDuty(payload) {
+      const sb = getClient();
+      if (!sb) throw new Error('Supabase クライアントが利用できません。');
+
+      const rawEvId = String((payload && payload.eventId) || '').trim();
+      const cleanEvId = cleanEventId(rawEvId);
+      const evDate = normalizeDateStr((payload && payload.eventDate) || '');
+      const itCode = String((payload && payload.itemCode) || '').trim();
+      const slotCodes = (payload && Array.isArray(payload.slotCodes) && payload.slotCodes.length > 0)
+        ? payload.slotCodes.map(c => String(c || '').trim()).filter(Boolean)
+        : (itCode ? [itCode] : []);
+      const slotKey = String((payload && payload.slotKey) || (slotCodes.length > 1 ? `GROUP_${slotCodes.slice().sort().join('+')}` : itCode)).trim();
+      const assignedMemberId = String((payload && payload.assignedMemberId) || '').trim();
+
+      if (!cleanEvId || slotCodes.length === 0 || !assignedMemberId) {
+        return { success: false, error: '予定・備品・担当者の情報が不足しています。' };
+      }
+
+      const [resItems, resLogs] = await Promise.all([
+        sb.from('equipment_items').select('item_id, equipment_code, member_id').in('equipment_code', slotCodes).order('item_id', { ascending: true }),
+        sb.from('equipment_event_logs').select('log_id, event_id, item_id')
+      ]);
+      if (resItems.error) throw resItems.error;
+      if (resLogs.error) throw resLogs.error;
+
+      const slotItems = resItems.data || [];
+      const slotItemIds = new Set(slotItems.map(it => it.item_id));
+      const existingLogs = resLogs.data || [];
+
+      const logIdsToDelete = existingLogs
+        .filter(l => l && cleanEventId(l.event_id) === cleanEvId && l.item_id && slotItemIds.has(l.item_id))
+        .map(l => l.log_id)
+        .filter(Boolean);
+
+      if (logIdsToDelete.length > 0) {
+        const { error: delErr } = await sb.from('equipment_event_logs').delete().in('log_id', logIdsToDelete);
+        if (delErr) throw delErr;
+      }
+
+      let nextRawLogs = (_cachedEquipmentContext.rawEqLogs || []).filter(l => !logIdsToDelete.includes(l.log_id));
+
+      if (assignedMemberId !== '__AUTO__') {
+        const holderItem = slotItems.find(it => it.member_id === assignedMemberId);
+        const targetItemId = holderItem ? holderItem.item_id : (slotItems[0] ? slotItems[0].item_id : null);
+        if (!targetItemId) {
+          return { success: false, error: '対象の備品アイテムが台帳に見つかりません。' };
+        }
+        const logId = buildDutyHashId('MAN', cleanEvId, slotKey);
+        const logData = {
+          log_id: logId,
+          event_id: cleanEvId,
+          event_date: evDate,
+          item_id: targetItemId,
+          assigned_member_id: assignedMemberId,
+          status: '手動割当',
+          created_at: new Date().toISOString()
+        };
+        const { error: upErr } = await sb.from('equipment_event_logs').upsert(logData, { onConflict: 'log_id' });
+        if (upErr) throw upErr;
+        nextRawLogs = [logData, ...nextRawLogs.filter(l => l.log_id !== logId)];
+      }
+
+      _cachedEquipmentContext.rawEqLogs = nextRawLogs;
+      syncUpcomingEquipmentToUI();
+
+      return {
+        success: true,
+        message: assignedMemberId === '__AUTO__' ? '自動割り振りに戻しました。' : '備品担当を変更しました。'
+      };
     },
 
     /**
@@ -33399,7 +33689,7 @@ function renderModalEquipmentStatus(ev) {
           : '代理';
         valSpan.textContent = proxyText;
       } else if (st.assignedMemberName && st.assignedMemberName !== '不在') {
-        valSpan.textContent = st.assignedMemberName;
+        valSpan.textContent = st.assignedMemberName + (st.isManual ? '（手動）' : '');
       } else {
         valSpan.textContent = '不在';
       }
@@ -33422,11 +33712,274 @@ function renderModalEquipmentStatus(ev) {
       chip.appendChild(resolveBtn);
     }
 
+    // ボール（COUNT）以外は手動で担当を変更できる「変更」ボタンを表示
+    if (st.ruleType !== 'COUNT') {
+      const changeBtn = document.createElement('button');
+      changeBtn.type = 'button';
+      changeBtn.className = 'btn-edm-change';
+      changeBtn.innerHTML = '<span class="material-symbols-outlined">edit</span><span>変更</span>';
+      changeBtn.title = `${st.name}の担当を手動で変更`;
+      changeBtn.onclick = function(e) {
+        e.stopPropagation();
+        openEquipmentDutyAssignModal(ev, evEq, st);
+      };
+      chip.appendChild(changeBtn);
+    }
+
     chipsContainer.appendChild(chip);
   });
 
   contentEl.appendChild(chipsContainer);
 }
+
+let _currentDutyAssignContext = null;
+
+function setEquipmentDutyAssignStatus(msg, type) {
+  const el = document.getElementById('edmDutyAssignStatus');
+  if (!el) return;
+  if (!msg) {
+    el.textContent = '';
+    el.className = 'form-status-msg hidden';
+    return;
+  }
+  el.textContent = msg;
+  el.className = 'form-status-msg ' + (type === 'error' ? 'is-error' : 'is-success');
+}
+
+function clearEquipmentDutyAssignStatus() {
+  setEquipmentDutyAssignStatus('', '');
+}
+
+function getDutyMemberAttendanceStatus(ev, member) {
+  if (!ev || !member) return 'unknown';
+  const details = ev.attendeesDetail || {};
+  const email = String(member.email || '').trim().toLowerCase();
+  const normName = String(member.name || '').replace(/[\s\u3000]+/g, '').trim().toLowerCase();
+  const matchList = (emails, names) => {
+    if (email && Array.isArray(emails) && emails.some(e => String(e || '').trim().toLowerCase() === email)) return true;
+    if (normName && Array.isArray(names) && names.some(n => String(n || '').replace(/[\s\u3000]+/g, '').trim().toLowerCase() === normName)) return true;
+    return false;
+  };
+  if (matchList(details.yesEmails, details.yes)) return 'yes';
+  if (matchList(details.noEmails, details.no)) return 'no';
+  if (matchList(details.maybeEmails, details.maybe)) return 'maybe';
+  return 'unknown';
+}
+
+function openEquipmentDutyAssignModal(ev, evEq, st) {
+  const overlay = document.getElementById('equipmentDutyAssignModalOverlay');
+  const evLabelEl = document.getElementById('edmDutyAssignEventLabel');
+  const itemNameEl = document.getElementById('edmDutyAssignItemName');
+  const holderEl = document.getElementById('edmDutyAssignCurrentHolder');
+  const sel = document.getElementById('edmDutyAssignMemberSelect');
+  const resetBtn = document.getElementById('edmDutyResetAutoBtn');
+  const saveBtn = document.getElementById('edmDutySaveBtn');
+  if (!overlay || !sel || !evEq || !st) return;
+
+  _currentDutyAssignContext = { ev, evEq, st };
+
+  const formattedDate = (typeof formatDisplayDateWithDay === 'function')
+    ? formatDisplayDateWithDay(evEq.eventDate)
+    : evEq.eventDate;
+  const evName = evEq.eventTitle || evEq.eventCategory || '活動';
+  if (evLabelEl) evLabelEl.textContent = `${formattedDate} ${evName}`.trim();
+  if (itemNameEl) itemNameEl.textContent = st.name || '';
+  if (holderEl) {
+    let curLabel = st.assignedMemberName || '不在';
+    if (st.isResolved) curLabel = st.assignedMemberName && st.assignedMemberName !== '代理' ? `代理: ${st.assignedMemberName}` : '代理';
+    else if (st.isManual) curLabel = `${curLabel}（手動変更中）`;
+    holderEl.textContent = `現在の担当: ${curLabel}`;
+  }
+
+  if (resetBtn) {
+    const canReset = Boolean(st.isManual || st.isResolved);
+    resetBtn.classList.toggle('hidden', !canReset);
+    resetBtn.disabled = false;
+  }
+  if (saveBtn) {
+    saveBtn.disabled = false;
+    saveBtn.textContent = '変更を保存';
+  }
+  clearEquipmentDutyAssignStatus();
+
+  const ctx = (window.SupabaseService && typeof window.SupabaseService.getEquipmentDutyContext === 'function')
+    ? window.SupabaseService.getEquipmentDutyContext()
+    : { rawItems: [], dutyStatsByYear: {} };
+  const slotCodesSet = new Set(Array.isArray(st.slotCodes) && st.slotCodes.length > 0 ? st.slotCodes : [st.code]);
+  const holderMemberIds = new Set(
+    (ctx.rawItems || [])
+      .filter(it => it && slotCodesSet.has(it.equipment_code) && it.member_id)
+      .map(it => it.member_id)
+  );
+  const eventYear = String(evEq.eventDate || '').slice(0, 4);
+  const yearStats = (ctx.dutyStatsByYear && ctx.dutyStatsByYear[eventYear]) || {};
+
+  const activePool = getScheduleRosterPool()
+    .filter(m => {
+      if (!m || !m.name) return false;
+      const mId = m.memberId || m.id || '';
+      if (!mId) return false;
+      if (m.isPast || m.memberType === 'PAST' || m.memberType === 'SPECIAL' || m.isSuspended) return false;
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      const nA = (a.number != null && a.number !== '' && Number(a.number) !== 999 && !isNaN(Number(a.number))) ? Number(a.number) : 9999;
+      const nB = (b.number != null && b.number !== '' && Number(b.number) !== 999 && !isNaN(Number(b.number))) ? Number(b.number) : 9999;
+      if (nA !== nB) return nA - nB;
+      return String(a.memberId || a.id).localeCompare(String(b.memberId || b.id));
+    });
+
+  const groups = {
+    holderYes: [],
+    holderOther: [],
+    otherYes: [],
+    otherRest: []
+  };
+  const attLabelMap = { yes: '出席', no: '欠席', maybe: '未定', unknown: '未回答' };
+
+  activePool.forEach(m => {
+    const mId = m.memberId || m.id;
+    const isHolder = holderMemberIds.has(mId);
+    const att = getDutyMemberAttendanceStatus(ev, m);
+    const cnt = (yearStats[mId] && yearStats[mId].count) ? yearStats[mId].count : 0;
+    const numPrefix = (m.number != null && m.number !== '' && Number(m.number) !== 999 && !isNaN(Number(m.number))) ? `#${m.number} ` : '';
+    const extraParts = [`今年度${cnt}回`];
+    if (att !== 'yes') extraParts.unshift(attLabelMap[att] || '未回答');
+    const optionLabel = `${numPrefix}${m.name}（${extraParts.join('・')}）`;
+    const entry = { memberId: mId, label: optionLabel };
+    if (isHolder && att === 'yes') groups.holderYes.push(entry);
+    else if (isHolder) groups.holderOther.push(entry);
+    else if (att === 'yes') groups.otherYes.push(entry);
+    else groups.otherRest.push(entry);
+  });
+
+  sel.replaceChildren();
+  const placeholderOpt = document.createElement('option');
+  placeholderOpt.value = '';
+  placeholderOpt.textContent = '担当者を選択してください...';
+  sel.appendChild(placeholderOpt);
+
+  const appendGroup = (groupTitle, items) => {
+    if (!items || items.length === 0) return;
+    const grp = document.createElement('optgroup');
+    grp.label = groupTitle;
+    items.forEach(item => {
+      const opt = document.createElement('option');
+      opt.value = item.memberId;
+      opt.textContent = item.label;
+      grp.appendChild(opt);
+    });
+    sel.appendChild(grp);
+  };
+
+  appendGroup('この備品の保管者（出席）', groups.holderYes);
+  appendGroup('この備品の他の保管者', groups.holderOther);
+  appendGroup('その他の出席メンバー', groups.otherYes);
+  appendGroup('その他の現役メンバー', groups.otherRest);
+
+  if (st.assignedMemberId && st.assignedMemberId !== '代理') {
+    sel.value = st.assignedMemberId;
+  } else {
+    sel.value = '';
+  }
+
+  overlay.classList.add('active');
+}
+
+function closeEquipmentDutyAssignModal(e) {
+  const overlay = document.getElementById('equipmentDutyAssignModalOverlay');
+  if (!overlay) return;
+  if (e && e.target !== overlay && !e.target.closest('.modal-close') && !e.target.closest('.btn-cancel-action')) {
+    return;
+  }
+  if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+  overlay.classList.remove('active');
+  _currentDutyAssignContext = null;
+}
+
+async function executeEquipmentDutyChange(assignedMemberId) {
+  if (!_currentDutyAssignContext || !window.SupabaseService || typeof window.SupabaseService.updateEventEquipmentDuty !== 'function') {
+    return;
+  }
+  const { evEq, st } = _currentDutyAssignContext;
+  const saveBtn = document.getElementById('edmDutySaveBtn');
+  const resetBtn = document.getElementById('edmDutyResetAutoBtn');
+  const isReset = assignedMemberId === '__AUTO__';
+
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    if (!isReset) saveBtn.textContent = '保存中...';
+  }
+  if (resetBtn) {
+    resetBtn.disabled = true;
+  }
+  clearEquipmentDutyAssignStatus();
+
+  try {
+    const res = await window.SupabaseService.updateEventEquipmentDuty({
+      eventId: evEq.eventId,
+      eventDate: evEq.eventDate,
+      itemCode: st.code,
+      slotCodes: st.slotCodes,
+      slotKey: st.slotKey,
+      assignedMemberId
+    });
+
+    if (!res || !res.success) {
+      setEquipmentDutyAssignStatus((res && res.error) || '備品担当の変更に失敗しました。', 'error');
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '変更を保存';
+      }
+      if (resetBtn) resetBtn.disabled = false;
+      return;
+    }
+
+    if (typeof window.updateScheduleModalEquipmentStatus === 'function') {
+      window.updateScheduleModalEquipmentStatus();
+    }
+    if (typeof window.updateHomeEquipmentNotice === 'function') {
+      window.updateHomeEquipmentNotice();
+    }
+    if (typeof refreshEquipmentData === 'function') {
+      refreshEquipmentData(true, true);
+    }
+    closeEquipmentDutyAssignModal();
+  } catch (err) {
+    console.error('updateEventEquipmentDuty error:', err);
+    const msg = (typeof getSafeErrorMessage === 'function')
+      ? getSafeErrorMessage(err, '備品担当の変更に失敗しました。しばらく経ってから再度お試しください。')
+      : '備品担当の変更に失敗しました。';
+    setEquipmentDutyAssignStatus(msg, 'error');
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = '変更を保存';
+    }
+    if (resetBtn) resetBtn.disabled = false;
+  }
+}
+
+function submitEquipmentDutyAssignForm(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  const sel = document.getElementById('edmDutyAssignMemberSelect');
+  const val = sel ? String(sel.value || '').trim() : '';
+  if (!val) {
+    setEquipmentDutyAssignStatus('新しい担当者を選択してください。', 'error');
+    return;
+  }
+  executeEquipmentDutyChange(val);
+}
+
+function resetEquipmentDutyToAuto() {
+  executeEquipmentDutyChange('__AUTO__');
+}
+
+window.openEquipmentDutyAssignModal = openEquipmentDutyAssignModal;
+window.closeEquipmentDutyAssignModal = closeEquipmentDutyAssignModal;
+window.submitEquipmentDutyAssignForm = submitEquipmentDutyAssignForm;
+window.resetEquipmentDutyToAuto = resetEquipmentDutyToAuto;
+window.clearEquipmentDutyAssignStatus = clearEquipmentDutyAssignStatus;
 
 window.updateScheduleModalEquipmentStatus = function() {
   if (window.currentViewingEvent) {
