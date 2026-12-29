@@ -30,6 +30,7 @@ interface NotificationRuleRow {
 interface MemberRow {
   member_id: string;
   name: string;
+  number?: string | number | null;
   email: string | null;
   notification_type: string | null;
   line_user_id: string | null;
@@ -77,6 +78,9 @@ interface CalendarEventItem {
   timeRange?: string;
   category?: string;
   attendeesDetail?: {
+    yes?: string[];
+    no?: string[];
+    maybe?: string[];
     yesEmails?: string[];
     noEmails?: string[];
     maybeEmails?: string[];
@@ -181,6 +185,98 @@ function getEventStartMinutes(ev: CalendarEventItem): number {
   const m = raw.match(/^(\d{1,2}):(\d{2})/);
   if (!m) return 9999;
   return (Number(m[1]) * 60) + Number(m[2]);
+}
+
+function normalizePersonKey(val?: string | null): string {
+  return String(val || "").replace(/[\s\u3000]+/g, "").trim().toLowerCase();
+}
+
+function compareLex(a?: string | null, b?: string | null): number {
+  const sa = String(a || "");
+  const sb = String(b || "");
+  if (sa < sb) return -1;
+  if (sa > sb) return 1;
+  return 0;
+}
+
+function normalizeEqMemberNumber(num?: string | number | null): number {
+  if (num === null || num === undefined || num === "") return 9999;
+  const n = Number(num);
+  return (!isNaN(n) && n !== 999) ? n : 9999;
+}
+
+function classifyEventCategory(ev: CalendarEventItem): string {
+  if (!ev) return "その他";
+  const rawTitle = String(ev.title || "").trim().replace(/^Benten[\s　]+/i, "").trim();
+  const titleUpper = rawTitle.toUpperCase();
+  if (
+    titleUpper.includes("公式戦") ||
+    titleUpper.includes("都リーグ") ||
+    titleUpper.includes("リーグ") ||
+    titleUpper.includes("選手権") ||
+    titleUpper.includes("カップ") ||
+    titleUpper.includes("大会")
+  ) {
+    return "公式戦";
+  }
+  if (
+    titleUpper.includes("TRM") ||
+    titleUpper.includes("練習試合") ||
+    titleUpper.includes(" VS ") ||
+    titleUpper.startsWith("VS ") ||
+    titleUpper.includes("VS")
+  ) {
+    return "TRM";
+  }
+  if (
+    titleUpper === "TR" ||
+    titleUpper.startsWith("TR ") ||
+    titleUpper.endsWith(" TR") ||
+    titleUpper.includes("トレーニング") ||
+    (titleUpper.includes("練習") && !titleUpper.includes("練習試合"))
+  ) {
+    return "TR";
+  }
+  return (ev.category && ev.category !== "イベント") ? ev.category : "その他";
+}
+
+function buildAutoDutyLogId(cleanEvId: string, slotKey: string): string {
+  const input = `${cleanEvId}::${slotKey}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const hex1 = (h1 >>> 0).toString(16).padStart(8, "0");
+  const hex2 = (h2 >>> 0).toString(16).padStart(8, "0");
+  return `AUTO_${hex1}${hex2}`;
+}
+
+interface DutyStatRec {
+  count: number;
+  lastDate: string;
+}
+
+function bumpDutyStat(
+  statsByYear: Record<string, Record<string, DutyStatRec>>,
+  yearStr: string,
+  memberId: string,
+  dateStr: string,
+) {
+  if (!yearStr || !memberId || memberId === "代理") return;
+  if (!statsByYear[yearStr]) statsByYear[yearStr] = {};
+  if (!statsByYear[yearStr][memberId]) {
+    statsByYear[yearStr][memberId] = { count: 0, lastDate: "" };
+  }
+  const rec = statsByYear[yearStr][memberId];
+  rec.count += 1;
+  if (dateStr && (!rec.lastDate || compareLex(dateStr, rec.lastDate) > 0)) {
+    rec.lastDate = dateStr;
+  }
 }
 
 function parsePrefs(raw: string | null): Record<string, unknown> {
@@ -540,19 +636,118 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const attendanceRows = (attRes.data || []) as Array<{ event_id: string; member_id: string; status: string }>;
-    const eqMasterRows = (eqMasterRes.data || []) as Array<{ equipment_code: string; name: string; req_tr: string; req_trm: string; req_official: string }>;
-    const eqItemsRows = (eqItemsRes.data || []) as Array<{ item_id: string; equipment_code: string; item_name: string; member_id: string | null }>;
-    const eqLogsRows = (eqLogsRes.data || []) as Array<{ event_id: string; item_id: string | null; assigned_member_id: string | null }>;
+    const attendanceRows = (attRes.data || []) as Array<{ event_id: string; member_id: string; status: string; updated_at?: string | null }>;
+    const eqMasterRows = ((eqMasterRes.data || []) as Array<{
+      equipment_code: string;
+      name: string;
+      rule_type?: string | null;
+      req_tr: string;
+      req_trm: string;
+      req_official: string;
+      sort_order?: number | null;
+    }>).slice().sort((a, b) => {
+      const sa = (a.sort_order !== null && a.sort_order !== undefined) ? Number(a.sort_order) : 999;
+      const sb = (b.sort_order !== null && b.sort_order !== undefined) ? Number(b.sort_order) : 999;
+      if (sa !== sb) return sa - sb;
+      return compareLex(a.equipment_code, b.equipment_code);
+    });
+    const eqItemsRows = ((eqItemsRes.data || []) as Array<{
+      item_id: string;
+      equipment_code: string;
+      item_name: string;
+      member_id: string | null;
+    }>).slice().sort((a, b) => compareLex(a.item_id, b.item_id));
+    const eqLogsRows = ((eqLogsRes.data || []) as Array<{
+      log_id: string;
+      event_id: string;
+      event_date?: string | null;
+      item_id: string | null;
+      assigned_member_id: string | null;
+      status?: string | null;
+      created_at?: string | null;
+    }>).slice().sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
 
     const emailToMemberId = new Map<string, string>();
+    const nameKeyToMemberId = new Map<string, string>();
     const memberById = new Map<string, MemberRow>();
     const memberPrefsById = new Map<string, Record<string, unknown>>();
     for (const m of members) {
       memberById.set(m.member_id, m);
       memberPrefsById.set(m.member_id, parsePrefs(m.notify_settings));
       if (m.email) emailToMemberId.set(m.email.trim().toLowerCase(), m.member_id);
+      const nKey = normalizePersonKey(m.name);
+      if (nKey) nameKeyToMemberId.set(nKey, m.member_id);
     }
+
+    const computeEventAttendance = (ev: CalendarEventItem) => {
+      const cleanEvId = String(ev.id || "").split("@")[0];
+      const latestAttByMember = new Map<string, { status: string; updatedAt: number }>();
+      for (const att of attendanceRows) {
+        if (String(att.event_id || "").split("@")[0] !== cleanEvId) continue;
+        const ts = new Date(att.updated_at || 0).getTime();
+        const prev = latestAttByMember.get(att.member_id);
+        if (!prev || ts >= prev.updatedAt) {
+          latestAttByMember.set(att.member_id, {
+            status: String(att.status || "").toLowerCase(),
+            updatedAt: ts,
+          });
+        }
+      }
+
+      const yesMemberIds = new Set<string>();
+      const answeredMemberIds = new Set<string>();
+      const overriddenMemberIds = new Set<string>();
+      const overriddenEmails = new Set<string>();
+      const overriddenNameKeys = new Set<string>();
+
+      for (const [mId, rec] of latestAttByMember.entries()) {
+        if (rec.status === "yes" || rec.status === "no" || rec.status === "maybe") {
+          answeredMemberIds.add(mId);
+          overriddenMemberIds.add(mId);
+          if (rec.status === "yes") yesMemberIds.add(mId);
+          const mObj = memberById.get(mId);
+          if (mObj?.email) overriddenEmails.add(mObj.email.trim().toLowerCase());
+          if (mObj?.name) {
+            const nk = normalizePersonKey(mObj.name);
+            if (nk) overriddenNameKeys.add(nk);
+          }
+        }
+      }
+
+      const detail = ev.attendeesDetail || {};
+      for (const em of detail.yesEmails || []) {
+        const normEm = String(em).trim().toLowerCase();
+        if (!normEm || overriddenEmails.has(normEm)) continue;
+        const id = emailToMemberId.get(normEm);
+        if (id && !overriddenMemberIds.has(id)) {
+          answeredMemberIds.add(id);
+          yesMemberIds.add(id);
+        }
+      }
+      for (const em of [...(detail.noEmails || []), ...(detail.maybeEmails || [])]) {
+        const normEm = String(em).trim().toLowerCase();
+        if (!normEm || overriddenEmails.has(normEm)) continue;
+        const id = emailToMemberId.get(normEm);
+        if (id && !overriddenMemberIds.has(id)) answeredMemberIds.add(id);
+      }
+      for (const nm of detail.yes || []) {
+        const nk = normalizePersonKey(nm);
+        if (!nk || overriddenNameKeys.has(nk)) continue;
+        const id = nameKeyToMemberId.get(nk);
+        if (id && !overriddenMemberIds.has(id)) {
+          answeredMemberIds.add(id);
+          yesMemberIds.add(id);
+        }
+      }
+      for (const nm of [...(detail.no || []), ...(detail.maybe || [])]) {
+        const nk = normalizePersonKey(nm);
+        if (!nk || overriddenNameKeys.has(nk)) continue;
+        const id = nameKeyToMemberId.get(nk);
+        if (id && !overriddenMemberIds.has(id)) answeredMemberIds.add(id);
+      }
+
+      return { yesMemberIds, answeredMemberIds };
+    };
 
     const digestMap = new Map<string, MemberDigest>();
     const getOrCreateDigest = (m: MemberRow): MemberDigest => {
@@ -725,34 +920,266 @@ Deno.serve(async (req: Request) => {
 
       let queuedItems = 0;
 
+      const eqMasterByCode = new Map(eqMasterRows.map((m) => [m.equipment_code, m]));
+      const eqItemById = new Map(eqItemsRows.map((it) => [it.item_id, it]));
+      const eqItemsByCode = new Map<string, typeof eqItemsRows>();
+      for (const it of eqItemsRows) {
+        if (!eqItemsByCode.has(it.equipment_code)) eqItemsByCode.set(it.equipment_code, []);
+        eqItemsByCode.get(it.equipment_code)!.push(it);
+      }
+
+      // 備品当番リマインド時は、対象日のイベントに先立ち今日以降の時系列ローテーションで1人に確定保存
+      const finalizedDutiesByEventId = new Map<string, Map<string, Set<string>>>();
+      if (rule.rule_key === "reminder_equipment_duty") {
+        const sortedUpcoming = events
+          .map((ev) => {
+            const normDate = normalizeDateSlash(ev.date);
+            if (!normDate || compareLex(normDate, todaySlash) < 0) return null;
+            const category = classifyEventCategory(ev);
+            if (category !== "公式戦" && category !== "TRM" && category !== "TR") return null;
+            const cleanEvId = String(ev.id || "").split("@")[0];
+            if (!cleanEvId) return null;
+            return { ev, dStr: normDate, startMin: getEventStartMinutes(ev), category, cleanEvId };
+          })
+          .filter((x): x is NonNullable<typeof x> => Boolean(x))
+          .sort((a, b) =>
+            compareLex(a.dStr, b.dStr) ||
+            (a.startMin - b.startMin) ||
+            compareLex(a.cleanEvId, b.cleanEvId),
+          );
+
+        const upcomingIdSet = new Set(sortedUpcoming.map((x) => x.cleanEvId));
+        const dutyStatsByYear: Record<string, Record<string, DutyStatRec>> = {};
+        const historicalLogGroups = new Map<string, typeof eqLogsRows>();
+
+        for (const log of eqLogsRows) {
+          const cleanLogEvId = String(log.event_id || "").split("@")[0];
+          const logDate = normalizeDateSlash(log.event_date);
+          if (cleanLogEvId && upcomingIdSet.has(cleanLogEvId)) continue;
+          if (!cleanLogEvId && logDate && compareLex(logDate, todaySlash) >= 0) continue;
+
+          const linkedItem = log.item_id ? eqItemById.get(log.item_id) : undefined;
+          const eqCode = linkedItem ? linkedItem.equipment_code : "";
+          if (!eqCode) continue;
+          const mInfo = eqMasterByCode.get(eqCode);
+          if (mInfo && mInfo.rule_type === "COUNT") continue;
+
+          const groupKey = `${cleanLogEvId || (`DATE:${logDate}`)}::${eqCode}`;
+          if (!historicalLogGroups.has(groupKey)) historicalLogGroups.set(groupKey, []);
+          historicalLogGroups.get(groupKey)!.push(log);
+        }
+
+        for (const logs of historicalLogGroups.values()) {
+          const winner = logs.find((l) => String(l.status || "").trim() === "代理済") || logs[0];
+          if (!winner || !winner.assigned_member_id || winner.assigned_member_id === "代理") continue;
+          const logDate = normalizeDateSlash(winner.event_date);
+          const yearStr = logDate.slice(0, 4);
+          if (/^\d{4}$/.test(yearStr)) {
+            bumpDutyStat(dutyStatsByYear, yearStr, winner.assigned_member_id, logDate);
+          }
+        }
+
+        const logsToUpsert: Array<{
+          log_id: string;
+          event_id: string;
+          event_date: string;
+          item_id: string;
+          assigned_member_id: string;
+          status: string;
+          created_at: string;
+        }> = [];
+        const logIdsToDelete: string[] = [];
+
+        for (const item of sortedUpcoming) {
+          const { ev, dStr, category, cleanEvId } = item;
+          const isTargetDay = dStr === targetDate;
+          const eventYear = dStr.slice(0, 4);
+          const { yesMemberIds } = computeEventAttendance(ev);
+
+          const eventLogs = eqLogsRows.filter((log) => {
+            const cleanLogId = String(log.event_id || "").split("@")[0];
+            const logDate = normalizeDateSlash(log.event_date);
+            return (cleanEvId && cleanLogId)
+              ? (cleanEvId === cleanLogId)
+              : Boolean(dStr && logDate && dStr === logDate);
+          });
+
+          const activeEntries = eqMasterRows
+            .map((master) => {
+              const reqLevel = category === "公式戦"
+                ? master.req_official
+                : (category === "TRM" ? master.req_trm : (category === "TR" ? master.req_tr : "NONE"));
+              if (!reqLevel || reqLevel === "NONE") return null;
+              return { master, reqLevel };
+            })
+            .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+          const eitherEntries = activeEntries.filter((e) => e.reqLevel === "REQUIRED_EITHER");
+          let eitherHandled = false;
+
+          const slots: Array<{
+            code: string;
+            slotKey: string;
+            name: string;
+            ruleType: string;
+            slotCodes: string[];
+          }> = [];
+
+          for (const { master, reqLevel } of activeEntries) {
+            if (reqLevel === "REQUIRED_EITHER") {
+              if (eitherHandled) continue;
+              eitherHandled = true;
+              const preferredEntry = eitherEntries.find((e) => (eqItemsByCode.get(e.master.equipment_code) || []).length > 0) || eitherEntries[0];
+              const allBibs = eitherEntries.every((e) =>
+                String(e.master.equipment_code || "").startsWith("BIBS_") || String(e.master.name || "").includes("ビブス")
+              );
+              const sortedCodes = eitherEntries.map((e) => e.master.equipment_code).sort();
+              slots.push({
+                code: preferredEntry.master.equipment_code,
+                slotKey: allBibs ? "GROUP_BIBS" : `GROUP_${sortedCodes.join("+")}`,
+                name: allBibs ? "ビブス" : eitherEntries.map((e) => e.master.name).join(" / "),
+                ruleType: preferredEntry.master.rule_type || "ROTATION",
+                slotCodes: sortedCodes,
+              });
+              continue;
+            }
+            slots.push({
+              code: master.equipment_code,
+              slotKey: master.equipment_code,
+              name: master.name,
+              ruleType: master.rule_type || "ROTATION",
+              slotCodes: [master.equipment_code],
+            });
+          }
+
+          const memberItemsMap = new Map<string, Set<string>>();
+          const addMemberItem = (memberId: string, label: string) => {
+            if (!memberById.has(memberId)) return;
+            if (!memberItemsMap.has(memberId)) memberItemsMap.set(memberId, new Set());
+            memberItemsMap.get(memberId)!.add(label);
+          };
+
+          for (const slot of slots) {
+            const slotCodeSet = new Set(slot.slotCodes);
+            const matchingLogs = eventLogs.filter((log) => {
+              const linked = log.item_id ? eqItemById.get(log.item_id) : undefined;
+              return Boolean(linked && slotCodeSet.has(linked.equipment_code));
+            });
+            const proxyLog = matchingLogs.find((l) => String(l.status || "").trim() === "代理済");
+            const assignedLogs = matchingLogs.filter((l) => String(l.status || "").trim() !== "代理済");
+            const assignedLog = assignedLogs[0];
+
+            // 1. ボール（COUNT）は従来通り出席している保管者全員（＋代理）に通知
+            if (slot.ruleType === "COUNT") {
+              if (proxyLog && proxyLog.assigned_member_id && proxyLog.assigned_member_id !== "代理") {
+                addMemberItem(proxyLog.assigned_member_id, slot.name);
+                continue;
+              }
+              for (const it of eqItemsByCode.get(slot.code) || []) {
+                if (!it.member_id || !yesMemberIds.has(it.member_id)) continue;
+                addMemberItem(it.member_id, it.item_name || slot.name);
+              }
+              continue;
+            }
+
+            // 2. 非COUNT：1人に絞る（代理済 > 有効な割当済 > 今年度累計最小ローテーション）
+            if (proxyLog) {
+              if (proxyLog.assigned_member_id && proxyLog.assigned_member_id !== "代理" && memberById.has(proxyLog.assigned_member_id)) {
+                bumpDutyStat(dutyStatsByYear, eventYear, proxyLog.assigned_member_id, dStr);
+                if (isTargetDay) addMemberItem(proxyLog.assigned_member_id, slot.name);
+              }
+              continue;
+            }
+
+            if (
+              assignedLog &&
+              assignedLog.assigned_member_id &&
+              assignedLog.assigned_member_id !== "代理" &&
+              memberById.has(assignedLog.assigned_member_id) &&
+              yesMemberIds.has(assignedLog.assigned_member_id)
+            ) {
+              bumpDutyStat(dutyStatsByYear, eventYear, assignedLog.assigned_member_id, dStr);
+              if (isTargetDay) addMemberItem(assignedLog.assigned_member_id, slot.name);
+              continue;
+            }
+
+            const seenIds = new Set<string>();
+            const candidates: Array<{ memberId: string; member: MemberRow; itemId: string }> = [];
+            for (const eCode of slot.slotCodes) {
+              for (const it of eqItemsByCode.get(eCode) || []) {
+                if (!it.member_id || !yesMemberIds.has(it.member_id)) continue;
+                if (seenIds.has(it.member_id)) continue;
+                const mem = memberById.get(it.member_id);
+                if (!mem) continue;
+                seenIds.add(it.member_id);
+                candidates.push({ memberId: it.member_id, member: mem, itemId: it.item_id });
+              }
+            }
+
+            const yearStats = dutyStatsByYear[eventYear] || {};
+            candidates.sort((a, b) => {
+              const statA = yearStats[a.memberId] || { count: 0, lastDate: "" };
+              const statB = yearStats[b.memberId] || { count: 0, lastDate: "" };
+              if (statA.count !== statB.count) return statA.count - statB.count;
+              const dateCmp = compareLex(statA.lastDate, statB.lastDate);
+              if (dateCmp !== 0) return dateCmp;
+              const numCmp = normalizeEqMemberNumber(a.member.number) - normalizeEqMemberNumber(b.member.number);
+              if (numCmp !== 0) return numCmp;
+              return compareLex(a.memberId, b.memberId);
+            });
+
+            const autoLogId = buildAutoDutyLogId(cleanEvId, slot.slotKey);
+
+            if (candidates.length > 0) {
+              const chosen = candidates[0];
+              bumpDutyStat(dutyStatsByYear, eventYear, chosen.memberId, dStr);
+              if (isTargetDay) {
+                addMemberItem(chosen.memberId, slot.name);
+                for (const stale of assignedLogs) {
+                  if (stale.log_id && stale.log_id !== autoLogId) {
+                    logIdsToDelete.push(stale.log_id);
+                  }
+                }
+                logsToUpsert.push({
+                  log_id: autoLogId,
+                  event_id: cleanEvId,
+                  event_date: dStr,
+                  item_id: chosen.itemId,
+                  assigned_member_id: chosen.memberId,
+                  status: "割当済",
+                  created_at: new Date().toISOString(),
+                });
+              }
+            } else if (isTargetDay) {
+              for (const stale of assignedLogs) {
+                if (stale.log_id) logIdsToDelete.push(stale.log_id);
+              }
+            }
+          }
+
+          if (isTargetDay) {
+            finalizedDutiesByEventId.set(cleanEvId, memberItemsMap);
+          }
+        }
+
+        if (logIdsToDelete.length > 0) {
+          await supabaseAdmin.from("equipment_event_logs").delete().in("log_id", logIdsToDelete);
+        }
+        if (logsToUpsert.length > 0) {
+          const { error: eqUpsertErr } = await supabaseAdmin
+            .from("equipment_event_logs")
+            .upsert(logsToUpsert, { onConflict: "log_id" });
+          if (eqUpsertErr) {
+            throw new Error(`equipment_event_logs upsert failed: ${eqUpsertErr.message}`);
+          }
+        }
+      }
+
       for (const ev of targetEvents) {
         const cleanEvId = String(ev.id || "").split("@")[0];
         if (!cleanEvId) continue;
 
-        const yesMemberIds = new Set<string>();
-        const answeredMemberIds = new Set<string>();
-
-        for (const att of attendanceRows) {
-          if (String(att.event_id || "").split("@")[0] === cleanEvId) {
-            const st = String(att.status || "").toLowerCase();
-            if (st === "yes" || st === "no" || st === "maybe") {
-              answeredMemberIds.add(att.member_id);
-              if (st === "yes") yesMemberIds.add(att.member_id);
-            }
-          }
-        }
-        const detail = ev.attendeesDetail || {};
-        for (const em of detail.yesEmails || []) {
-          const id = emailToMemberId.get(String(em).trim().toLowerCase());
-          if (id) {
-            answeredMemberIds.add(id);
-            yesMemberIds.add(id);
-          }
-        }
-        for (const em of [...(detail.noEmails || []), ...(detail.maybeEmails || [])]) {
-          const id = emailToMemberId.get(String(em).trim().toLowerCase());
-          if (id) answeredMemberIds.add(id);
-        }
+        const { answeredMemberIds } = computeEventAttendance(ev);
 
         const displayTitle = formatEventDisplayTitle(ev.title);
         const dateStr = ev.date || targetDate;
@@ -783,34 +1210,7 @@ Deno.serve(async (req: Request) => {
             queuedItems += 1;
           }
         } else if (rule.rule_key === "reminder_equipment_duty") {
-          const cat = String(ev.category || "");
-          const reqCodes = new Set<string>();
-          for (const master of eqMasterRows) {
-            const reqVal =
-              cat === "公式戦" ? master.req_official :
-              cat === "TRM" ? master.req_trm :
-              cat === "TR" ? master.req_tr : "NONE";
-            if (reqVal && reqVal !== "NONE") {
-              reqCodes.add(master.equipment_code);
-            }
-          }
-
-          const memberItemsMap = new Map<string, Set<string>>();
-          for (const item of eqItemsRows) {
-            if (!reqCodes.has(item.equipment_code)) continue;
-            if (!item.member_id || !yesMemberIds.has(item.member_id)) continue;
-            if (!memberItemsMap.has(item.member_id)) memberItemsMap.set(item.member_id, new Set());
-            memberItemsMap.get(item.member_id)!.add(item.item_name || item.equipment_code);
-          }
-
-          for (const eqLog of eqLogsRows) {
-            if (String(eqLog.event_id || "").split("@")[0] !== cleanEvId) continue;
-            if (!eqLog.assigned_member_id || !memberById.has(eqLog.assigned_member_id)) continue;
-            const matchedItem = eqItemsRows.find((it) => it.item_id === eqLog.item_id);
-            const itemName = matchedItem ? (matchedItem.item_name || matchedItem.equipment_code) : "備品";
-            if (!memberItemsMap.has(eqLog.assigned_member_id)) memberItemsMap.set(eqLog.assigned_member_id, new Set());
-            memberItemsMap.get(eqLog.assigned_member_id)!.add(itemName);
-          }
+          const memberItemsMap = finalizedDutiesByEventId.get(cleanEvId) || new Map<string, Set<string>>();
 
           for (const [mId, itemNamesSet] of memberItemsMap.entries()) {
             if (sentKeySet.has(`${cleanEvId}::${mId}`)) continue;
