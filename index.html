@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261229-232503";</script>
+  <script>window.APP_BUILD_VERSION = "20261229-232801";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -8593,7 +8593,7 @@ th.sort-active .sort-icon {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 6px 10px;
   font-size: var(--fs-xs);
   color: var(--text-muted);
 }
@@ -33277,6 +33277,7 @@ function createScheduleAgendaCardElement(ev, options = {}) {
         : (ev.calendarAttended ? String(ev.calendarAttended).split(',').map(s => s.trim()).filter(Boolean).length : 0);
       const noCount = Array.isArray(details.no) ? details.no.length : 0;
       const maybeCount = Array.isArray(details.maybe) ? details.maybe.length : 0;
+      const unansweredCount = Array.isArray(details.unanswered) ? details.unanswered.length : 0;
       countTextEl.replaceChildren();
 
       const addCountItem = (label, num) => {
@@ -33292,6 +33293,7 @@ function createScheduleAgendaCardElement(ev, options = {}) {
       addCountItem('出席', yesCount);
       addCountItem('欠席', noCount);
       addCountItem('未定', maybeCount);
+      addCountItem('未入力', unansweredCount);
     }
 
     // 出欠ボタン（インライン）のアクティブ化＆クリックイベント
