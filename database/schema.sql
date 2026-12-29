@@ -1238,6 +1238,7 @@ CREATE TABLE IF NOT EXISTS public.annual_fee_settings (
     monthly_amount INTEGER NOT NULL DEFAULT 0,
     annual_lump_amount INTEGER NOT NULL DEFAULT 0,
     league_fee_amount INTEGER NOT NULL DEFAULT 0,
+    league_fee_new_amount INTEGER NOT NULL DEFAULT 0,
     notes TEXT,
     updated_by_member_id VARCHAR(50) REFERENCES public.members(member_id) ON DELETE SET NULL,
     updated_at TIMESTAMPTZ DEFAULT NOW()

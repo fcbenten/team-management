@@ -5,9 +5,13 @@
  * ==========================================
  */
 
+function getDefaultAccountingFiscalYear() {
+  return Math.max(2027, new Date().getFullYear());
+}
+
 window.accountingState = {
   subTab: 'annual',
-  fiscalYear: new Date().getFullYear(),
+  fiscalYear: getDefaultAccountingFiscalYear(),
   availableYears: [],
   yearSettings: null,
   feePayments: [],
@@ -261,7 +265,7 @@ function renderAccountingUI() {
 function populateAccountingYearSelect() {
   const sel = document.getElementById('accountingYearSelect');
   if (!sel) return;
-  const years = window.accountingState.availableYears || [new Date().getFullYear()];
+  const years = window.accountingState.availableYears || [getDefaultAccountingFiscalYear()];
   const current = Number(window.accountingState.fiscalYear);
   sel.replaceChildren();
   years.forEach(y => {
@@ -286,6 +290,7 @@ function renderAccountingRateHeader() {
   const s = window.accountingState.yearSettings || {};
   const elM = document.getElementById('accRateMonthly');
   const elL = document.getElementById('accRateLump');
+  const elLgNew = document.getElementById('accRateLeagueNew');
   const elLg = document.getElementById('accRateLeague');
   if (elM) elM.textContent = formatYen(s.monthly_amount);
   if (elL) {
@@ -303,6 +308,7 @@ function renderAccountingRateHeader() {
       elL.appendChild(sub);
     }
   }
+  if (elLgNew) elLgNew.textContent = formatYen(s.league_fee_new_amount);
   if (elLg) elLg.textContent = formatYen(s.league_fee_amount);
 }
 
@@ -702,6 +708,7 @@ function openAnnualFeeSettingsModal() {
   document.getElementById('accSetYear').value = String(year);
   document.getElementById('accSetMonthlyAmount').value = s.monthly_amount ? String(s.monthly_amount) : '';
   document.getElementById('accSetLumpAmount').value = s.annual_lump_amount ? String(s.annual_lump_amount) : '';
+  document.getElementById('accSetLeagueNewAmount').value = s.league_fee_new_amount ? String(s.league_fee_new_amount) : '';
   document.getElementById('accSetLeagueAmount').value = s.league_fee_amount ? String(s.league_fee_amount) : '';
   updateAccLumpMonthlyHint();
   const statusEl = document.getElementById('accFeeSettingsStatus');
@@ -714,6 +721,7 @@ function handleSaveAnnualFeeSettings() {
   const fiscalYear = Number(document.getElementById('accSetYear').value);
   const monthlyAmount = Number(document.getElementById('accSetMonthlyAmount').value) || 0;
   const annualLumpAmount = Number(document.getElementById('accSetLumpAmount').value) || 0;
+  const leagueFeeNewAmount = Number(document.getElementById('accSetLeagueNewAmount').value) || 0;
   const leagueFeeAmount = Number(document.getElementById('accSetLeagueAmount').value) || 0;
 
   const btn = document.getElementById('btnSaveAccSettings');
@@ -727,6 +735,7 @@ function handleSaveAnnualFeeSettings() {
     fiscalYear,
     monthlyAmount,
     annualLumpAmount,
+    leagueFeeNewAmount,
     leagueFeeAmount,
     notes: ''
   }, getAccountingActorMemberId())

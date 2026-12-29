@@ -917,6 +917,31 @@ function createScheduleAgendaCardElement(ev, options = {}) {
   if (options && options.showAttendanceButtons === false) {
     if (footerEl) footerEl.remove();
   } else {
+    const countTextEl = clone.querySelector('.schedule-agenda-count-text');
+    if (countTextEl) {
+      const details = ev.attendeesDetail || {};
+      const yesCount = Array.isArray(details.yes)
+        ? details.yes.length
+        : (ev.calendarAttended ? String(ev.calendarAttended).split(',').map(s => s.trim()).filter(Boolean).length : 0);
+      const noCount = Array.isArray(details.no) ? details.no.length : 0;
+      const maybeCount = Array.isArray(details.maybe) ? details.maybe.length : 0;
+      countTextEl.replaceChildren();
+
+      const addCountItem = (label, num) => {
+        const span = document.createElement('span');
+        span.className = 'schedule-agenda-count-item';
+        span.appendChild(document.createTextNode(label + ' '));
+        const strong = document.createElement('strong');
+        strong.className = 'schedule-agenda-count';
+        strong.textContent = String(num);
+        span.appendChild(strong);
+        countTextEl.appendChild(span);
+      };
+      addCountItem('出席', yesCount);
+      addCountItem('欠席', noCount);
+      addCountItem('未定', maybeCount);
+    }
+
     // 出欠ボタン（インライン）のアクティブ化＆クリックイベント
     const yesBtn = clone.querySelector('.btn-inline-yes');
     const noBtn = clone.querySelector('.btn-inline-no');

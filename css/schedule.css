@@ -2116,11 +2116,21 @@
 }
 
 .schedule-agenda-count-text {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   font-size: var(--fs-xs);
   color: var(--text-muted);
 }
+.schedule-agenda-count-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
 .schedule-agenda-count {
   font-weight: var(--fw-bold);
+  color: var(--text-heading, var(--text-main));
 }
 
 .schedule-agenda-buttons-container {

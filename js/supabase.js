@@ -3580,7 +3580,7 @@
       const sb = getClient();
       if (!sb) throw new Error('Supabase クライアントが利用できません。');
 
-      const targetYear = Number(fiscalYear) || new Date().getFullYear();
+      const targetYear = Number(fiscalYear) || Math.max(2027, new Date().getFullYear());
 
       const [resMembers, resSettings, resPayments, resOrders, resOrderItems] = await Promise.all([
         sb.from('members').select('member_id, name, number, role, avatar_url, is_past, is_suspended, member_type').order('number', { ascending: true, nullsFirst: false }),
@@ -3628,6 +3628,7 @@
         fiscal_year: targetYear,
         monthly_amount: 0,
         annual_lump_amount: 0,
+        league_fee_new_amount: 0,
         league_fee_amount: 0,
         notes: ''
       };
@@ -3659,6 +3660,7 @@
         fiscal_year: fiscalYear,
         monthly_amount: Math.max(0, Number(payload.monthlyAmount) || 0),
         annual_lump_amount: Math.max(0, Number(payload.annualLumpAmount) || 0),
+        league_fee_new_amount: Math.max(0, Number(payload.leagueFeeNewAmount) || 0),
         league_fee_amount: Math.max(0, Number(payload.leagueFeeAmount) || 0),
         notes: payload.notes ? String(payload.notes).trim() : '',
         updated_by_member_id: actorMemberId || null,

@@ -52,7 +52,11 @@
             <span id="accRateLump" class="acc-rate-val">未設定</span>
           </div>
           <div class="acc-rate-row">
-            <span class="acc-rate-label">リーグ参加費</span>
+            <span class="acc-rate-label">リーグ参加費（新規）</span>
+            <span id="accRateLeagueNew" class="acc-rate-val">未設定</span>
+          </div>
+          <div class="acc-rate-row">
+            <span class="acc-rate-label">リーグ参加費（継続）</span>
             <span id="accRateLeague" class="acc-rate-val">未設定</span>
           </div>
         </div>
@@ -223,8 +227,12 @@
           <input type="number" id="accSetLumpAmount" class="form-input" min="0" step="100" oninput="updateAccLumpMonthlyHint()">
           <div id="accSetLumpMonthlyHint" class="form-help hidden"></div>
         </div>
+        <div class="form-group mb-12">
+          <label class="form-label" for="accSetLeagueNewAmount">リーグ参加費（新規） <span class="text-xs text-muted font-normal">（円）</span></label>
+          <input type="number" id="accSetLeagueNewAmount" class="form-input" min="0" step="100">
+        </div>
         <div class="form-group mb-0">
-          <label class="form-label" for="accSetLeagueAmount">リーグ参加費 <span class="text-xs text-muted font-normal">（円）</span></label>
+          <label class="form-label" for="accSetLeagueAmount">リーグ参加費（継続） <span class="text-xs text-muted font-normal">（円）</span></label>
           <input type="number" id="accSetLeagueAmount" class="form-input" min="0" step="100">
         </div>
         <div id="accFeeSettingsStatus" class="form-status-msg hidden mt-12"></div>
