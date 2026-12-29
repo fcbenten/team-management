@@ -288,7 +288,7 @@ function renderHomeNoticeArea(data) {
         if (overdueMonths.length > 0) {
           subtext = '支払い期限を過ぎている月があります';
         } else if (curMonth === 1 && currentMonthPending.includes(1)) {
-          subtext = '月毎払いは1日まで、年間一括払いは1月中のお支払いとなります';
+          subtext = '月毎払いは1日まで、年間一括払いの期限は1月の初回活動日までとなります';
         } else if (nextMonthPending.length > 0 && currentMonthPending.length === 0) {
           subtext = `${curMonth + 1}月1日までにお支払いをお願いします`;
         }

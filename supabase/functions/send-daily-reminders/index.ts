@@ -830,7 +830,7 @@ Deno.serve(async (req: Request) => {
             }
             if (isJanEndPreDay && isMonthUnpaid(1)) {
               lines.push({
-                line: "1月分の活動費が未払いです（年間一括払いは1月中のお支払い期限です）",
+                line: "1月分の活動費が未払いです（年間一括払いの期限は1月の初回活動日までです）",
                 isActivity: true,
                 isOrder: false,
               });

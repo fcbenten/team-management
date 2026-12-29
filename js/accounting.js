@@ -1675,7 +1675,7 @@ function copyAccountingPaymentText(text, btn) {
 
 function resetAccountingState() {
   window.accountingState.subTab = 'annual';
-  window.accountingState.fiscalYear = new Date().getFullYear();
+  window.accountingState.fiscalYear = getDefaultAccountingFiscalYear();
   window.accountingState.availableYears = [];
   window.accountingState.yearSettings = null;
   window.accountingState.feePayments = [];

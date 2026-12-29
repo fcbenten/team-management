@@ -451,6 +451,25 @@ th.sort-active .sort-icon {
   border-color: #e4e0d6;
 }
 
+.btn-schedule-copy-sns {
+  background: var(--bg-card);
+  border-color: var(--border-color);
+  color: var(--text-main);
+}
+
+.btn-schedule-copy-sns:hover,
+.btn-schedule-copy-sns.is-touch-active {
+  background: var(--bg-hover-tint);
+  border-color: var(--border-strong);
+  color: var(--text-heading);
+}
+
+.btn-schedule-copy-sns.is-copied {
+  background: #eaf2eb !important;
+  border-color: #d5e4d7 !important;
+  color: #3e694a !important;
+}
+
 /* カテゴリバッジ・ピン留め・スケジュールタグ（ペールトーン統一） */
 .category-badge.badge-official,
 .schedule-agenda-badge.badge-official,

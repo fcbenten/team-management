@@ -72,12 +72,49 @@
   }
 }
 
-/* 予定リストタイトル */
+/* 予定リストタイトル・ヘッダー行 */
+.schedule-list-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
 .schedule-list-title {
   font-size: var(--fs-lg);
   font-weight: var(--fw-bold);
   color: var(--text-heading);
-  margin-bottom: 16px;
+  margin-bottom: 0;
+}
+
+.btn-schedule-copy-sns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  border-radius: var(--radius, 4px);
+  background: #ffffff;
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-schedule-copy-sns .material-symbols-outlined {
+  font-size: 15px !important;
+  line-height: 1;
+}
+
+.btn-schedule-copy-sns.is-copied {
+  background: #f0fdf4 !important;
+  border-color: #bbf7d0 !important;
+  color: #15803d !important;
 }
 
 /* 絞り込みフィルターバー */

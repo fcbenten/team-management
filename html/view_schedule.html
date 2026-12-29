@@ -51,7 +51,13 @@
          出欠状況（未入力/出席/欠席/未定）フィルター、直近予定カード一覧、ワンタップ出欠入力
          ========================================= -->
     <div id="scheduleListView" class="schedule-view-section">
-      <div class="schedule-list-title">今後の予定</div>
+      <div class="schedule-list-header-row">
+        <div class="schedule-list-title">今後の予定</div>
+        <button type="button" id="btnCopyScheduleForSns" class="btn-outline btn-schedule-copy-sns" onclick="copyUpcomingScheduleForSns(this)" title="今後の活動予定をSNS投稿用フォーマットでコピー">
+          <span class="material-symbols-outlined">content_copy</span>
+          <span>SNS用コピー</span>
+        </button>
+      </div>
       <!-- 絞り込みフィルターバー -->
       <div class="schedule-filter-bar mb-16">
         <button type="button" class="filter-pill-btn active" onclick="setScheduleFilter('all', this)">すべて</button>

@@ -3029,3 +3029,133 @@ document.addEventListener('click', function (e) {
   window.initLocationAutocomplete = initLocationAutocomplete;
   window.resetLocationAutocompleteState = resetLocationAutocompleteState;
 })();
+
+/**
+ * 今後の活動予定（TR・TRM・公式戦）をSNS投稿用フォーマットに整形
+ */
+function formatEventDateForSns(dateStr) {
+  const norm = normalizeDateStr(dateStr);
+  const m = norm.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+  if (!m) return norm;
+  const yy = m[1].slice(-2);
+  const mm = m[2].padStart(2, '0');
+  const dd = m[3].padStart(2, '0');
+  const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const weekDays = ['日', '月', '火', '水', '木', '金', '土'];
+  const w = !isNaN(dt.getTime()) ? weekDays[dt.getDay()] : '';
+  return w ? `${yy}/${mm}/${dd}(${w})` : `${yy}/${mm}/${dd}`;
+}
+
+function formatEventTimeForSns(ev) {
+  if (!ev || ev.isAllDay || ev.timeRange === '終日') return '終日';
+  const raw = String(ev.timeRange || '').trim();
+  if (raw) {
+    return raw.replace(/\s*[-〜～]\s*/g, '-');
+  }
+  if (ev.startTimeStr && ev.endTimeStr) {
+    return `${ev.startTimeStr}-${ev.endTimeStr}`;
+  }
+  return '終日';
+}
+
+function buildUpcomingScheduleSnsText() {
+  const allItems = (window.eventsData && Array.isArray(window.eventsData)) ? [...window.eventsData] : [];
+  const now = new Date();
+  const todayStr = formatDateStr(now.getFullYear(), now.getMonth() + 1, now.getDate());
+
+  const targetItems = allItems
+    .filter(ev => {
+      if (!ev || !ev.date) return false;
+      if (normalizeDateStr(ev.date) < todayStr) return false;
+      const cat = resolveEventCategory(ev).category;
+      return cat === 'TR' || cat === 'TRM' || cat === '公式戦';
+    })
+    .sort((a, b) => {
+      if (typeof window.compareEventsAsc === 'function') {
+        return window.compareEventsAsc(a, b);
+      }
+      return normalizeDateStr(a.date).localeCompare(normalizeDateStr(b.date));
+    });
+
+  if (targetItems.length === 0) return '';
+
+  const lines = targetItems.map(ev => {
+    const datePart = formatEventDateForSns(ev.date);
+    const timePart = formatEventTimeForSns(ev);
+    const cat = resolveEventCategory(ev).category;
+    const venueName = (typeof parseLocationDisplayParts === 'function')
+      ? parseLocationDisplayParts(ev.location).name
+      : String(ev.location || '').trim();
+    const locPart = venueName ? ` @${venueName}` : '';
+    return `${datePart} ${timePart} ${cat}${locPart}`;
+  });
+
+  return `【活動予定】\n${lines.join('\n')}`;
+}
+
+function fallbackCopyTextToClipboard(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.top = '-9999px';
+  ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch (e) {
+    ok = false;
+  }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+function copyUpcomingScheduleForSns(btn) {
+  const text = buildUpcomingScheduleSnsText();
+  if (!text) {
+    if (typeof showAppAlert === 'function') {
+      showAppAlert({ title: 'コピー対象なし', message: 'コピーできる今後の活動予定（TR・TRM・公式戦）がありません。' });
+    } else {
+      alert('コピーできる今後の活動予定がありません。');
+    }
+    return;
+  }
+
+  const markCopied = () => {
+    if (!btn) return;
+    const iconEl = btn.querySelector('.material-symbols-outlined');
+    const labelEl = btn.querySelector('span:last-child');
+    btn.classList.add('is-copied');
+    if (iconEl) iconEl.textContent = 'check';
+    if (labelEl) labelEl.textContent = 'コピーしました';
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => {
+      btn.classList.remove('is-copied');
+      if (iconEl) iconEl.textContent = 'content_copy';
+      if (labelEl) labelEl.textContent = 'SNS用コピー';
+    }, 1800);
+  };
+
+  const handleFailure = () => {
+    if (typeof showAppAlert === 'function') {
+      showAppAlert({ title: 'コピー失敗', message: 'クリップボードへのコピーに失敗しました。ブラウザの権限設定をご確認ください。', isError: true });
+    }
+  };
+
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(text)
+      .then(markCopied)
+      .catch(() => {
+        if (fallbackCopyTextToClipboard(text)) markCopied();
+        else handleFailure();
+      });
+  } else {
+    if (fallbackCopyTextToClipboard(text)) markCopied();
+    else handleFailure();
+  }
+}
+
+window.buildUpcomingScheduleSnsText = buildUpcomingScheduleSnsText;
+window.copyUpcomingScheduleForSns = copyUpcomingScheduleForSns;
