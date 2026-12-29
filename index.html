@@ -16,7 +16,7 @@
   <!-- Android / Chrome Standalone Settings -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#faf9f6">
-  <script>window.APP_BUILD_VERSION = "20261230-004336";</script>
+  <script>window.APP_BUILD_VERSION = "20261230-005105";</script>
 
   <meta charset="UTF-8">
   <base target="_top">
@@ -6546,28 +6546,20 @@ th.sort-active .sort-icon {
   }
 }
 
-/* 予定リストタイトル・ヘッダー行 */
-.schedule-list-header-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
+/* 予定リストタイトル */
 .schedule-list-title {
   font-size: var(--fs-lg);
   font-weight: var(--fw-bold);
   color: var(--text-heading);
-  margin-bottom: 0;
+  margin-bottom: 14px;
 }
 
 .btn-schedule-copy-sns {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 30px;
-  padding: 0 10px;
+  height: 28px;
+  padding: 0 9px;
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   border-radius: var(--radius, 4px);
@@ -6577,11 +6569,12 @@ th.sort-active .sort-icon {
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  margin-left: auto;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .btn-schedule-copy-sns .material-symbols-outlined {
-  font-size: 15px !important;
+  font-size: 14px !important;
   line-height: 1;
 }
 
@@ -6595,15 +6588,24 @@ th.sort-active .sort-icon {
 .schedule-filter-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  overflow-x: auto;
+  justify-content: space-between;
+  gap: 10px;
   padding-top: 6px;
   padding-bottom: 6px;
   margin-bottom: 16px;
+}
+
+.schedule-filter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
   scrollbar-width: none;
 }
 
-.schedule-filter-bar::-webkit-scrollbar {
+.schedule-filter-tabs::-webkit-scrollbar {
   display: none;
 }
 
@@ -7246,7 +7248,7 @@ th.sort-active .sort-icon {
     padding: 6px 0 8px !important;
     margin-top: 0 !important;
     margin-bottom: 8px !important;
-    gap: 6px !important;
+    gap: 8px !important;
     border-bottom: 1px solid var(--border-color) !important;
   }
   .schedule-filter-bar .filter-pill-btn {
@@ -14604,11 +14606,11 @@ body,
 }
 
 #tab-bulletin .bulletin-filter-pills,
-#tab-schedule .schedule-filter-bar,
+#tab-schedule .schedule-filter-tabs,
 #tab-personal .stats-main-subtabs {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
   border-bottom: none;
   flex-wrap: nowrap;
   overflow-x: auto;
@@ -14617,12 +14619,21 @@ body,
   max-width: 100%;
 }
 
+#tab-schedule .schedule-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: none;
+  max-width: 100%;
+}
+
 #tab-personal .stats-main-subtabs {
   margin-bottom: 12px;
 }
 
 #tab-bulletin .bulletin-filter-pills::-webkit-scrollbar,
-#tab-schedule .schedule-filter-bar::-webkit-scrollbar,
+#tab-schedule .schedule-filter-tabs::-webkit-scrollbar,
 #tab-personal .stats-main-subtabs::-webkit-scrollbar {
   display: none;
 }
@@ -15000,9 +15011,13 @@ th.sort-active .sort-icon {
   }
 
   #tab-schedule .schedule-filter-bar {
-    gap: 18px !important;
+    gap: 8px !important;
     border-bottom: none !important;
     padding: 6px 0 !important;
+  }
+
+  #tab-schedule .schedule-filter-tabs {
+    gap: 12px !important;
   }
 
   #tab-personal .stats-main-subtabs {
@@ -16654,20 +16669,20 @@ th.sort-active .sort-icon {
          出欠状況（未入力/出席/欠席/未定）フィルター、直近予定カード一覧、ワンタップ出欠入力
          ========================================= -->
     <div id="scheduleListView" class="schedule-view-section">
-      <div class="schedule-list-header-row">
-        <div class="schedule-list-title">今後の予定</div>
+      <div class="schedule-list-title">今後の予定</div>
+      <!-- 絞り込みフィルターバー -->
+      <div class="schedule-filter-bar mb-16">
+        <div class="schedule-filter-tabs">
+          <button type="button" class="filter-pill-btn active" onclick="setScheduleFilter('all', this)">すべて</button>
+          <button type="button" id="filterBtnUnanswered" class="filter-pill-btn" onclick="setScheduleFilter('unanswered', this)">未入力<span id="unansweredCountBadge" class="unanswered-count-badge hidden">0</span></button>
+          <button type="button" class="filter-pill-btn" onclick="setScheduleFilter('yes', this)">出席</button>
+          <button type="button" class="filter-pill-btn" onclick="setScheduleFilter('no', this)">欠席</button>
+          <button type="button" class="filter-pill-btn" onclick="setScheduleFilter('maybe', this)">未定</button>
+        </div>
         <button type="button" id="btnCopyScheduleForSns" class="btn-outline btn-schedule-copy-sns" onclick="copyUpcomingScheduleForSns(this)" title="今後の活動予定をSNS投稿用フォーマットでコピー">
           <span class="material-symbols-outlined">content_copy</span>
           <span>SNS用コピー</span>
         </button>
-      </div>
-      <!-- 絞り込みフィルターバー -->
-      <div class="schedule-filter-bar mb-16">
-        <button type="button" class="filter-pill-btn active" onclick="setScheduleFilter('all', this)">すべて</button>
-        <button type="button" id="filterBtnUnanswered" class="filter-pill-btn" onclick="setScheduleFilter('unanswered', this)">未入力<span id="unansweredCountBadge" class="unanswered-count-badge hidden">0</span></button>
-        <button type="button" class="filter-pill-btn" onclick="setScheduleFilter('yes', this)">出席</button>
-        <button type="button" class="filter-pill-btn" onclick="setScheduleFilter('no', this)">欠席</button>
-        <button type="button" class="filter-pill-btn" onclick="setScheduleFilter('maybe', this)">未定</button>
       </div>
 
       <div id="scheduleAgendaList" class="schedule-agenda-list">
