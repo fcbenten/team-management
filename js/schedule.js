@@ -1517,21 +1517,19 @@ function openEquipmentDutyAssignModal(ev, evEq, st) {
 
   const ctx = (window.SupabaseService && typeof window.SupabaseService.getEquipmentDutyContext === 'function')
     ? window.SupabaseService.getEquipmentDutyContext()
-    : { rawItems: [], dutyStatsByYear: {} };
+    : { rawItems: [] };
   const slotCodesSet = new Set(Array.isArray(st.slotCodes) && st.slotCodes.length > 0 ? st.slotCodes : [st.code]);
   const holderMemberIds = new Set(
     (ctx.rawItems || [])
       .filter(it => it && slotCodesSet.has(it.equipment_code) && it.member_id)
       .map(it => it.member_id)
   );
-  const eventYear = String(evEq.eventDate || '').slice(0, 4);
-  const yearStats = (ctx.dutyStatsByYear && ctx.dutyStatsByYear[eventYear]) || {};
 
-  const activePool = getScheduleRosterPool()
+  const holderPool = getScheduleRosterPool()
     .filter(m => {
       if (!m || !m.name) return false;
       const mId = m.memberId || m.id || '';
-      if (!mId) return false;
+      if (!mId || !holderMemberIds.has(mId)) return false;
       if (m.isPast || m.memberType === 'PAST' || m.memberType === 'SPECIAL' || m.isSuspended) return false;
       return true;
     })
@@ -1545,32 +1543,27 @@ function openEquipmentDutyAssignModal(ev, evEq, st) {
 
   const groups = {
     holderYes: [],
-    holderOther: [],
-    otherYes: [],
-    otherRest: []
+    holderOther: []
   };
   const attLabelMap = { yes: '出席', no: '欠席', maybe: '未定', unknown: '未回答' };
 
-  activePool.forEach(m => {
+  holderPool.forEach(m => {
     const mId = m.memberId || m.id;
-    const isHolder = holderMemberIds.has(mId);
     const att = getDutyMemberAttendanceStatus(ev, m);
-    const cnt = (yearStats[mId] && yearStats[mId].count) ? yearStats[mId].count : 0;
     const numPrefix = (m.number != null && m.number !== '' && Number(m.number) !== 999 && !isNaN(Number(m.number))) ? `#${m.number} ` : '';
-    const extraParts = [`今年度${cnt}回`];
-    if (att !== 'yes') extraParts.unshift(attLabelMap[att] || '未回答');
-    const optionLabel = `${numPrefix}${m.name}（${extraParts.join('・')}）`;
+    const optionLabel = att === 'yes'
+      ? `${numPrefix}${m.name}`
+      : `${numPrefix}${m.name}（${attLabelMap[att] || '未回答'}）`;
     const entry = { memberId: mId, label: optionLabel };
-    if (isHolder && att === 'yes') groups.holderYes.push(entry);
-    else if (isHolder) groups.holderOther.push(entry);
-    else if (att === 'yes') groups.otherYes.push(entry);
-    else groups.otherRest.push(entry);
+    if (att === 'yes') groups.holderYes.push(entry);
+    else groups.holderOther.push(entry);
   });
 
   sel.replaceChildren();
+  const hasHolders = groups.holderYes.length > 0 || groups.holderOther.length > 0;
   const placeholderOpt = document.createElement('option');
   placeholderOpt.value = '';
-  placeholderOpt.textContent = '担当者を選択してください...';
+  placeholderOpt.textContent = hasHolders ? '担当者を選択してください...' : '保管者が登録されていません';
   sel.appendChild(placeholderOpt);
 
   const appendGroup = (groupTitle, items) => {
@@ -1586,17 +1579,21 @@ function openEquipmentDutyAssignModal(ev, evEq, st) {
     sel.appendChild(grp);
   };
 
-  appendGroup('この備品の保管者（出席）', groups.holderYes);
-  appendGroup('この備品の他の保管者', groups.holderOther);
-  appendGroup('その他の出席メンバー', groups.otherYes);
-  appendGroup('その他の現役メンバー', groups.otherRest);
+  appendGroup('出席中の保管者', groups.holderYes);
+  appendGroup('その他の保管者', groups.holderOther);
 
-  if (st.assignedMemberId && st.assignedMemberId !== '代理') {
+  if (saveBtn) {
+    saveBtn.disabled = !hasHolders;
+  }
+
+  if (st.assignedMemberId && st.assignedMemberId !== '代理' && holderMemberIds.has(st.assignedMemberId)) {
     sel.value = st.assignedMemberId;
   } else {
     sel.value = '';
   }
 
+  const detailOverlay = document.getElementById('eventDetailModalOverlay');
+  if (detailOverlay) detailOverlay.classList.add('is-submodal-open');
   overlay.classList.add('active');
 }
 
@@ -1608,6 +1605,8 @@ function closeEquipmentDutyAssignModal(e) {
   }
   if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
   overlay.classList.remove('active');
+  const detailOverlay = document.getElementById('eventDetailModalOverlay');
+  if (detailOverlay) detailOverlay.classList.remove('is-submodal-open');
   _currentDutyAssignContext = null;
 }
 
@@ -1784,7 +1783,7 @@ function closeEventDetailModal(e) {
   closeEventDetailMenu();
   const overlay = document.getElementById('eventDetailModalOverlay');
   if (overlay) {
-    overlay.classList.remove('active');
+    overlay.classList.remove('active', 'is-submodal-open');
     if (typeof unlockBodyScroll === 'function') unlockBodyScroll();
     else document.body.classList.remove('no-scroll');
   }
