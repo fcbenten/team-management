@@ -51,20 +51,20 @@
          出欠状況（未入力/出席/欠席/未定）フィルター、直近予定カード一覧、ワンタップ出欠入力
          ========================================= -->
     <div id="scheduleListView" class="schedule-view-section">
-      <div class="schedule-list-header-row">
-        <div class="schedule-list-title">今後の予定</div>
+      <div class="schedule-list-title">今後の予定</div>
+      <!-- 絞り込みフィルターバー -->
+      <div class="schedule-filter-bar mb-16">
+        <div class="schedule-filter-tabs">
+          <button type="button" class="filter-pill-btn active" onclick="setScheduleFilter('all', this)">すべて</button>
+          <button type="button" id="filterBtnUnanswered" class="filter-pill-btn" onclick="setScheduleFilter('unanswered', this)">未入力<span id="unansweredCountBadge" class="unanswered-count-badge hidden">0</span></button>
+          <button type="button" class="filter-pill-btn" onclick="setScheduleFilter('yes', this)">出席</button>
+          <button type="button" class="filter-pill-btn" onclick="setScheduleFilter('no', this)">欠席</button>
+          <button type="button" class="filter-pill-btn" onclick="setScheduleFilter('maybe', this)">未定</button>
+        </div>
         <button type="button" id="btnCopyScheduleForSns" class="btn-outline btn-schedule-copy-sns" onclick="copyUpcomingScheduleForSns(this)" title="今後の活動予定をSNS投稿用フォーマットでコピー">
           <span class="material-symbols-outlined">content_copy</span>
           <span>SNS用コピー</span>
         </button>
-      </div>
-      <!-- 絞り込みフィルターバー -->
-      <div class="schedule-filter-bar mb-16">
-        <button type="button" class="filter-pill-btn active" onclick="setScheduleFilter('all', this)">すべて</button>
-        <button type="button" id="filterBtnUnanswered" class="filter-pill-btn" onclick="setScheduleFilter('unanswered', this)">未入力<span id="unansweredCountBadge" class="unanswered-count-badge hidden">0</span></button>
-        <button type="button" class="filter-pill-btn" onclick="setScheduleFilter('yes', this)">出席</button>
-        <button type="button" class="filter-pill-btn" onclick="setScheduleFilter('no', this)">欠席</button>
-        <button type="button" class="filter-pill-btn" onclick="setScheduleFilter('maybe', this)">未定</button>
       </div>
 
       <div id="scheduleAgendaList" class="schedule-agenda-list">
