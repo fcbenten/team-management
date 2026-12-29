@@ -925,6 +925,7 @@ function createScheduleAgendaCardElement(ev, options = {}) {
         : (ev.calendarAttended ? String(ev.calendarAttended).split(',').map(s => s.trim()).filter(Boolean).length : 0);
       const noCount = Array.isArray(details.no) ? details.no.length : 0;
       const maybeCount = Array.isArray(details.maybe) ? details.maybe.length : 0;
+      const unansweredCount = Array.isArray(details.unanswered) ? details.unanswered.length : 0;
       countTextEl.replaceChildren();
 
       const addCountItem = (label, num) => {
@@ -940,6 +941,7 @@ function createScheduleAgendaCardElement(ev, options = {}) {
       addCountItem('出席', yesCount);
       addCountItem('欠席', noCount);
       addCountItem('未定', maybeCount);
+      addCountItem('未入力', unansweredCount);
     }
 
     // 出欠ボタン（インライン）のアクティブ化＆クリックイベント
