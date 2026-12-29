@@ -794,12 +794,13 @@
           const dbUpdatedMs = new Date(existing.updated_at).getTime();
           const ageMs = Date.now() - dbUpdatedMs;
           if (!isNaN(ageMs) && ageMs >= 0 && ageMs < 5000) return;
+          if (myMemberId && mId === myMemberId && !isNaN(ageMs) && ageMs >= 0 && ageMs < 60000) return;
 
-          // Googleカレンダーの最終更新時刻がSupabase側より古い（または10秒以内の差）場合は、
+          // Googleカレンダーの最終更新時刻がSupabase側より古い（または30秒以内の差）場合は、
           // カレンダー側未反映や主催者変更の巻き戻しによる古いステータスでアプリ側の回答を上書きしない
           if (existing.status !== status && ev.calendarUpdatedAt) {
             const calUpdatedMs = new Date(ev.calendarUpdatedAt).getTime();
-            if (!isNaN(calUpdatedMs) && !isNaN(dbUpdatedMs) && calUpdatedMs <= dbUpdatedMs + 10000) {
+            if (!isNaN(calUpdatedMs) && !isNaN(dbUpdatedMs) && calUpdatedMs <= dbUpdatedMs + 30000) {
               return;
             }
           }

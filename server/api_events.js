@@ -819,36 +819,26 @@ function updateEventAttendance(payload) {
       refreshToken = GasSupabaseService.getMemberToken(userEmail);
     } catch (tokErr) {}
 
-    // 2. 既に招待済みで本人カレンダー連携がある場合は、まず本人の OAuth トークンで正規の RSVP 更新を実行
-    if (refreshToken && !wasNewlyInvited) {
-      try {
-        personalSyncOk = CalendarService.updateMemberCalendarAttendanceViaToken(refreshToken, actualEventId, userEmail, status, false);
-      } catch (tokenErr) {
-        SystemLogger.warn(`[CalendarSync] Personal calendar sync skipped or failed for ${userEmail}: ` + tokenErr.toString());
+    // 2. チームカレンダー本体（Config.CALENDAR_ID）の出欠ステータスを直接パッチ更新（既に同ステータスなら書き込みスキップ）
+    try {
+      patchOk = CalendarService.patchEventAttendance(Config.CALENDAR_ID, actualEventId, userEmail, userName, targetStatusStr);
+      if (patchOk) {
+        SystemLogger.info(`[CalendarSync] patchEventAttendance success for ${userEmail} -> ${targetStatusStr}`);
+      } else {
+        patchErrDetail = `patchEventAttendance returned false for ${userEmail} (${actualEventId}) -> ${targetStatusStr}`;
+        SystemLogger.warn(`[CalendarSync] ${patchErrDetail}`);
       }
+    } catch (patchErr) {
+      patchErrDetail = patchErr.toString();
+      SystemLogger.warn(`[CalendarSync] patchEventAttendance exception: ` + patchErrDetail);
     }
 
-    // 3. 未招待ゲストの追加、未連携メンバー、または個人カレンダー更新ができなかった場合はチームカレンダー側もパッチ
-    if (wasNewlyInvited || !personalSyncOk) {
+    // 3. 本人カレンダー連携がある場合は、個人の Google カレンダー側も同期更新
+    if (refreshToken) {
       try {
-        patchOk = CalendarService.patchEventAttendance(Config.CALENDAR_ID, actualEventId, userEmail, userName, targetStatusStr);
-        if (patchOk) {
-          SystemLogger.info(`[CalendarSync] patchEventAttendance success for ${userEmail} -> ${targetStatusStr}`);
-        } else {
-          patchErrDetail = `patchEventAttendance returned false for ${userEmail} (${actualEventId}) -> ${targetStatusStr}`;
-          SystemLogger.warn(`[CalendarSync] ${patchErrDetail}`);
-        }
-      } catch (patchErr) {
-        patchErrDetail = patchErr.toString();
-        SystemLogger.warn(`[CalendarSync] patchEventAttendance exception: ` + patchErrDetail);
-      }
-
-      if (refreshToken && wasNewlyInvited && !personalSyncOk) {
-        try {
-          personalSyncOk = CalendarService.updateMemberCalendarAttendanceViaToken(refreshToken, actualEventId, userEmail, status, true);
-        } catch (tokenErr) {
-          SystemLogger.warn(`[CalendarSync] Personal calendar sync skipped or failed for ${userEmail}: ` + tokenErr.toString());
-        }
+        personalSyncOk = CalendarService.updateMemberCalendarAttendanceViaToken(refreshToken, actualEventId, userEmail, status, wasNewlyInvited);
+      } catch (tokenErr) {
+        SystemLogger.warn(`[CalendarSync] Personal calendar sync skipped or failed for ${userEmail}: ` + tokenErr.toString());
       }
     }
 
